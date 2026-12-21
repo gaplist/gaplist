@@ -119,6 +119,7 @@ function renderSelection() {
   commandsSummary.setAttribute("aria-disabled", commandsEnabled ? "false" : "true");
   commandsSummary.title = commandsEnabled ? "" : "Select releases to use Actions";
   document.querySelector("#compare-download-torrents").textContent = count === 1 ? "Download torrent" : "Download torrents";
+  document.querySelector("#compare-copy-torrent-id").textContent = count === 1 ? "Copy torrent ID" : "Copy torrent IDs";
   document.querySelector("#compare-redcurry").textContent = count === 1 ? "View RedCurry command" : "View RedCurry commands";
   commandsSummary.tabIndex = commandsEnabled ? 0 : -1;
   if (!commandsEnabled) commands.open = false;
@@ -295,7 +296,10 @@ async function poll(id, version = viewVersion) {
 
 function formOptions() {
   const data = new FormData(form);
-  return Object.fromEntries(data.entries());
+  return {
+    ...Object.fromEntries(data.entries()),
+    recordTypes: data.getAll("recordType"),
+  };
 }
 
 form.addEventListener("submit", async (event) => {
@@ -305,6 +309,11 @@ form.addEventListener("submit", async (event) => {
   const options = formOptions();
   if (options.source === options.target) {
     error.textContent = "Choose two different trackers.";
+    error.hidden = false;
+    return;
+  }
+  if (!options.recordTypes.length) {
+    error.textContent = "Choose at least one release type.";
     error.hidden = false;
     return;
   }
@@ -596,6 +605,23 @@ document.querySelector("#compare-download-torrents").addEventListener("click", a
   }
 });
 
+document.querySelector("#compare-copy-torrent-id").addEventListener("click", async () => {
+  if (!comparison) return;
+  const items = selectedVisible().filter((item) => item.torrentId !== null && item.torrentId !== undefined && item.torrentId !== "");
+  document.querySelector("#compare-commands").open = false;
+  if (!items.length) {
+    window.showToast("The selected releases have no torrent ID.", null, 3000);
+    return;
+  }
+  const text = items.map((item) => String(item.torrentId)).join("\n");
+  try {
+    await navigator.clipboard.writeText(text);
+    window.showToast(items.length === 1 ? `Torrent ID ${text} copied.` : `${items.length} torrent IDs copied.`, null, 3000);
+  } catch {
+    await showMessage(`Copy the torrent ${items.length === 1 ? "ID" : "IDs"}:\n${text}`);
+  }
+});
+
 document.querySelector("#compare-redcurry").addEventListener("click", () => {
   if (!comparison || !commandItems().length) return;
   document.querySelector("#compare-commands").open = false;
@@ -707,6 +733,11 @@ function applySavedOptions(saved) {
   set("artist", options.artist || "");
   set("year-range", options.yearRange || "");
   set("media", options.media || "");
+  if (Array.isArray(options.recordTypes)) {
+    document.querySelectorAll('input[name="recordType"]').forEach((box) => {
+      box.checked = options.recordTypes.includes(box.value);
+    });
+  }
   if (options.artist || options.yearRange || options.media) document.querySelector("#compare-more").open = true;
 }
 
