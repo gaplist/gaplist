@@ -19,7 +19,7 @@ function decodeEntities(value) {
 export function bandcampDescription(html) {
   const match = String(html || "").match(/<div class="tralbumData tralbum-about">([\s\S]*?)<\/div>/i);
   if (!match) return "";
-  return decodeEntities(match[1].replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ")).replace(/[ \t]+/g, " ").trim();
+  return decodeEntities(withoutTags(match[1].replace(/<br\s*\/?>/gi, "\n"))).replace(/[ \t]+/g, " ").trim();
 }
 
 const GENERATED = /\b(ai[- ]generated|generated (?:by|with|using) (?:an? )?(?:ai|artificial intelligence)|artificial intelligence|procedurally[- ]generated|algorithmically (?:generated|composed)|generative (?:music|piece|pieces|track|tracks|song|songs|album|composition|compositions|system)|(?:music|piece|pieces|tracks?|songs?|album|audio|compositions?)[^.]{0,60}\b(?:all |entirely |fully |completely )?generated (?:using|by|with|from|through) (?:[^.]{0,40}\b)?(?:ai\b|artificial|algorithm|algorithms|computer|software|program|code|oscillator|sequencer|machine|model|suno|udio|generative))/i;
@@ -56,6 +56,17 @@ async function retry(task) {
     lastError = error;
   }
   throw lastError;
+}
+
+// Removes markup for title comparison. Repeating handles tags left behind by nested or broken markup.
+function withoutTags(value) {
+  let text = String(value || "");
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, " ");
+  } while (text !== previous);
+  return text.replace(/[<>]/g, " ");
 }
 
 function plain(value) {
@@ -118,7 +129,7 @@ async function bandcampFromArtistPages(album, signal) {
       if (plain(title) === wantedTitle) urls.push(new URL(item[1], page.url).href);
     }
     for (const item of page.html.matchAll(/<a href="(\/(?:album|track)\/[^"?#]+)[^"]*"[^>]*>[\s\S]*?<p class="title">\s*([\s\S]*?)\s*<\/p>/gi)) {
-      if (plain(item[2].replace(/<[^>]+>/g, "")) === wantedTitle) urls.push(new URL(item[1], page.url).href);
+      if (plain(withoutTags(item[2])) === wantedTitle) urls.push(new URL(item[1], page.url).href);
     }
     if (urls.length) break;
   }
@@ -131,7 +142,7 @@ async function bandcampFromMusicBrainz(album) {
 }
 
 function pageMatches(html, album) {
-  const title = plain((String(html).match(/<h2 class="trackTitle[^"]*"[^>]*>([\s\S]*?)<\/h2>/i) || [])[1]?.replace(/<[^>]+>/g, ""));
+  const title = plain(withoutTags((String(html).match(/<h2 class="trackTitle[^"]*"[^>]*>([\s\S]*?)<\/h2>/i) || [])[1]));
   if (!title) return false;
   const wanted = plain(album.title);
   const artist = plain((String(html).match(/"byArtist":\{[^}]*?"name":"((?:[^"\\]|\\.)*)"/i) || [])[1]);
