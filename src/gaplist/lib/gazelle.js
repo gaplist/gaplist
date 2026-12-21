@@ -438,13 +438,20 @@ export class GazelleClient {
 
   editionsOf(item) {
     const torrents = Array.isArray(item?.torrent) ? item.torrent : Array.isArray(item?.torrents) ? item.torrents : [];
-    return torrents.map((torrent) => ({
-      label: String(torrent?.remasterRecordLabel || item?.recordLabel || "").trim(),
-      media: String(torrent?.media || "").trim(),
-      catalogueNumber: String(torrent?.remasterCatalogueNumber || item?.catalogueNumber || "").trim(),
-      upc: String(torrent?.upc || torrent?.remasterUpc || "").trim(),
-      year: torrent?.remasterYear || item?.groupYear || null,
-    }));
+    return torrents.map((torrent) => {
+      const edition = {
+        label: String(torrent?.remasterRecordLabel || item?.recordLabel || "").trim(),
+        media: String(torrent?.media || "").trim(),
+        catalogueNumber: String(torrent?.remasterCatalogueNumber || item?.catalogueNumber || "").trim(),
+        upc: String(torrent?.upc || torrent?.remasterUpc || "").trim(),
+        year: torrent?.remasterYear || item?.groupYear || null,
+      };
+      const fileCount = Number(torrent?.fileCount);
+      const size = Number(torrent?.size);
+      if (Number.isInteger(fileCount) && fileCount > 0) edition.fileCount = fileCount;
+      if (Number.isFinite(size) && size > 0) edition.size = size;
+      return edition;
+    });
   }
 
   parseBrowse(response) {
