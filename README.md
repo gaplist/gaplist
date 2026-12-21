@@ -9,6 +9,8 @@ Find music that's on streaming services and still missing from music trackers.
 
 Gaplist picks up releases from Deezer, checks them on Redacted, Orpheus, and DIC, and shows you the ones that aren't there yet. Those are the gaps worth filling.
 
+![Gaplist discovery results in grid view](docs/images/discover.png)
+
 ## ✨ What's inside
 
 - **Discover** finds releases by artist, year, release type, and TIDAL quality. Pick the trackers you want checked.
@@ -171,7 +173,7 @@ node --test "tests/*.test.js"
 
 Found a bug or have an idea? Open an [issue](https://github.com/gaplist/gaplist/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) has the details. Leave API keys, tokens, cookies, and passwords out of issues.
 
-Report security problems privately through [security advisories](https://github.com/gaplist/gaplist/security/advisories/new).
+Report security problems privately through [security advisories](https://github.com/gaplist/gaplist/security/advisories/new). [SECURITY.md](SECURITY.md) has the details.
 
 ## Project layout
 
@@ -179,6 +181,7 @@ Report security problems privately through [security advisories](https://github.
 .github/      GitHub Actions, Dependabot, and issue templates
 docs/         Configuration
 CONTRIBUTING.md
+SECURITY.md   Security policy
 LICENSE       Apache License 2.0
 docker/       Container entrypoint
 src/gaplist/  Server and application code
