@@ -10,7 +10,7 @@ export const TRACKERS = {
     windowMs: 10_500,
     minGapMs: 0,
     windowMarginMs: 0,
-    scope: "API key access, 10 requests every 10.5 seconds, matching RedCurry",
+    scope: "API key access, 10 requests every 10.5 seconds",
   },
   orpheus: {
     id: "orpheus",
@@ -22,7 +22,7 @@ export const TRACKERS = {
     minGapMs: 0,
     windowMarginMs: 0,
     creditBucket: true,
-    scope: "endpoint costs and the remaining balance reported by Orpheus, matching RedCurry",
+    scope: "endpoint costs and the remaining balance reported by Orpheus",
   },
   dic: {
     id: "dic",
@@ -305,7 +305,7 @@ export class GazelleClient {
               }
               let waitSeconds = 10.5 * 2 ** attempt;
               if (Number.isFinite(retryAfter) && retryAfter > 0) waitSeconds = Math.max(retryAfter, 1);
-              // The retry already waits for this backoff, as RedCurry does before checking credits again.
+              // The retry already waits for this backoff before the credits are checked again.
               this.limiter.updateCredit(0, Date.now() + waitSeconds * 1000, 0);
               this.limiter.blockFor(waitSeconds * 1000);
             }

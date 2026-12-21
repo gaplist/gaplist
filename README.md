@@ -46,7 +46,14 @@ services:
     ports:
       - 3847:3847
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 ```
+
+The logging settings keep the container log to three files of 10 MB.
 
 ```bash
 docker compose up -d
@@ -54,11 +61,12 @@ docker compose up -d
 
 ### From the source
 
-The `stable` branch follows the latest release.
+The `stable` branch follows the latest release. Build the image from that source, then start it:
 
 ```bash
 git clone --branch stable https://github.com/gaplist/gaplist.git
 cd gaplist
+docker build -t ghcr.io/gaplist/gaplist:stable .
 docker compose up -d
 ```
 
@@ -152,7 +160,8 @@ From the source, stay on the `stable` branch:
 ```bash
 git switch stable
 git pull
-docker compose up -d --pull always
+docker build -t ghcr.io/gaplist/gaplist:stable .
+docker compose up -d
 ```
 
 New versions are listed on the [releases page](https://github.com/gaplist/gaplist/releases).
@@ -179,7 +188,7 @@ Report security problems privately through [security advisories](https://github.
 
 ```
 .github/      GitHub Actions, Dependabot, and issue templates
-docs/         Configuration
+docs/         Configuration and the README screenshot
 CONTRIBUTING.md
 SECURITY.md   Security policy
 LICENSE       Apache License 2.0
