@@ -29,6 +29,7 @@ To set a login password, create a `.env` file next to `docker-compose.yml` and a
 | --- | --- | --- |
 | `GAPLIST_PASSWORD` | empty | Password for the login page. Leave it empty for no login |
 | `GAPLIST_TRUST_PROXY` | empty | Set to `true` when Gaplist is behind a reverse proxy, so failed logins are counted for each visitor's address from `X-Forwarded-For` |
+| `GAPLIST_ALLOWED_HOSTS` | empty | Extra host names that can open Gaplist, separated by commas. Use this for a domain name such as `gaplist.example.com`. `localhost`, `127.0.0.1`, `::1`, IP addresses, and this machine's host name are always allowed |
 
 These can go in the environment section of `docker-compose.yml`:
 
@@ -47,6 +48,7 @@ services:
       - TZ=America/Chicago
       - GAPLIST_PASSWORD=${GAPLIST_PASSWORD:-}
       - GAPLIST_TRUST_PROXY=${GAPLIST_TRUST_PROXY:-}
+      - GAPLIST_ALLOWED_HOSTS=${GAPLIST_ALLOWED_HOSTS:-}
     volumes:
       - ./config:/config
       - ./data:/data
@@ -77,7 +79,9 @@ To store those folders somewhere else, change the paths on the left of the volum
 
 The port line `127.0.0.1:3847:3847` allows only the machine running Docker to open Gaplist. To reach it from other machines on your network, change the line to `3847:3847` and set `GAPLIST_PASSWORD`.
 
-If a reverse proxy such as Nginx Proxy Manager sits in front of Gaplist, set `GAPLIST_TRUST_PROXY=true` in the `.env` file. If the proxy runs on another machine, use `3847:3847` for the port line and set `GAPLIST_PASSWORD`. Login lockouts then use the visitor address that the proxy reports. Leave it unset when Gaplist is reached directly, because a visitor could otherwise send a made-up address.
+If a reverse proxy such as Nginx Proxy Manager sits in front of Gaplist, set `GAPLIST_TRUST_PROXY=true` in the `.env` file. If the proxy runs on another machine, use `3847:3847` for the port line and set `GAPLIST_PASSWORD`. Login lockouts then use the visitor address that the proxy reports. Leave it unset when Gaplist is reached directly, because a visitor could otherwise send a made-up address. This supports one trusted proxy. With two proxies in a row, such as Cloudflare in front of Nginx Proxy Manager, the address recorded is the one added by the last proxy.
+
+If you open Gaplist with a domain name, add that name to `GAPLIST_ALLOWED_HOSTS` in the `.env` file, for example `GAPLIST_ALLOWED_HOSTS=gaplist.example.com`. Separate several names with commas. Requests that use any other host name are refused. This keeps another website from reaching Gaplist through your browser when no password is set.
 
 Apply changes with:
 

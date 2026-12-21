@@ -6,6 +6,7 @@ services:
       - TZ=America/Chicago
       - GAPLIST_PASSWORD=${GAPLIST_PASSWORD:-}
       - GAPLIST_TRUST_PROXY=${GAPLIST_TRUST_PROXY:-}
+      - GAPLIST_ALLOWED_HOSTS=${GAPLIST_ALLOWED_HOSTS:-}
     volumes:
       - ./config:/config
       - ./data:/data

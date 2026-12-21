@@ -1,5 +1,6 @@
 import http from "node:http";
 import net from "node:net";
+import os from "node:os";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { WEBUI_DIR } from "./lib/paths.js";
@@ -1088,12 +1089,46 @@ async function handleLogin(req, res, url) {
   return null;
 }
 
+function normalizeHost(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, "")
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "");
+}
+
+function localAddresses() {
+  const addresses = new Set();
+  for (const entries of Object.values(os.networkInterfaces())) {
+    for (const entry of entries || []) {
+      const address = normalizeHost(entry.address.split("%")[0]);
+      if (address) addresses.add(address);
+      if (address.startsWith("::ffff:") && net.isIPv4(address.slice(7))) addresses.add(address.slice(7));
+    }
+  }
+  return addresses;
+}
+
+const ALLOWED_HOSTS = new Set([
+  "localhost",
+  "127.0.0.1",
+  "::1",
+  normalizeHost(os.hostname()),
+  ...localAddresses(),
+  ...String(process.env.GAPLIST_ALLOWED_HOSTS || "")
+    .split(",")
+    .map(normalizeHost)
+    .filter(Boolean),
+]);
+
 function hostAllowed(hostHeader) {
-  const host = String(hostHeader || "").toLowerCase().replace(/:\d+$/, "").replace(/^\[|\]$/g, "");
+  const raw = String(hostHeader || "").trim().toLowerCase();
+  if (!raw || /[\s/@\\]/.test(raw)) return false;
+  const host = normalizeHost(raw);
   if (!host) return false;
-  if (["localhost", "127.0.0.1", "::1"].includes(host)) return true;
-  if (net.isIP(host)) return true;
-  return /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host);
+  if (ALLOWED_HOSTS.has(host)) return true;
+  return net.isIP(host) !== 0;
 }
 
 function originAllowed(req) {
