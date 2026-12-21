@@ -5,6 +5,7 @@ import { albumKey } from "./match.js";
 import { LINK_SERVICES, readConfig } from "./config.js";
 
 export const LINK_CACHE_VERSION = 7;
+export const DISCOGS_LOOKUP_VERSION = 3;
 
 // Services whose links are looked up on their own. Other services come from shared lookups.
 export const SEPARATE_LINK_SERVICES = ["apple", "discogs"];
@@ -19,7 +20,11 @@ export function missingLinkServices(entry, enabled) {
   if (!entry) return enabled.filter((service) => SEPARATE_LINK_SERVICES.includes(service));
   // Entries saved before lookups followed the link settings included every service.
   const lookedUp = Array.isArray(entry.lookedUpServices) ? entry.lookedUpServices : LINK_SERVICES;
-  return enabled.filter((service) => SEPARATE_LINK_SERVICES.includes(service) && !lookedUp.includes(service));
+  return enabled.filter((service) => {
+    if (!SEPARATE_LINK_SERVICES.includes(service)) return false;
+    if (!lookedUp.includes(service)) return true;
+    return service === "discogs" && !entry.directLinks?.discogs && entry.discogsLookupVersion !== DISCOGS_LOOKUP_VERSION;
+  });
 }
 
 export function cacheCoversEnabled(entry, enabled) {
@@ -100,6 +105,8 @@ export async function writeCachedLinks(album, result) {
       ? previous.lookedUpServices
       : null;
   if (lookedUp) entry.lookedUpServices = lookedUp;
+  if (result.discogsLookupVersion) entry.discogsLookupVersion = result.discogsLookupVersion;
+  else if (previous?.discogsLookupVersion) entry.discogsLookupVersion = previous.discogsLookupVersion;
   const upc = result.upc || album.upc || previous?.upc;
   if (upc) entry.upc = String(upc);
   stored[linkCacheKey(album)] = entry;

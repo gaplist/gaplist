@@ -1,7 +1,7 @@
-import { titleSimilarity, artistSimilarity, splitArtists } from "./match.js";
+import { titleSimilarity, artistSimilarity, splitArtists, normalizeTitle } from "./match.js";
 import { readConfig } from "./config.js";
 import { logError } from "./log.js";
-import { readCachedLinks, writeCachedLinks, enabledLinkServices, missingLinkServices } from "./link-cache.js";
+import { readCachedLinks, writeCachedLinks, enabledLinkServices, missingLinkServices, DISCOGS_LOOKUP_VERSION } from "./link-cache.js";
 import { LINK_SERVICES } from "./config.js";
 import {
   deezerThrottle,
@@ -292,7 +292,10 @@ function discogsRequest(path, token) {
 function discogsArtist(title) {
   const text = String(title || "");
   const index = text.indexOf(" - ");
-  return (index > 0 ? text.slice(0, index) : "").replace(/\s+\(\d+\)$/, "");
+  return (index > 0 ? text.slice(0, index) : "")
+    .replace(/\s+\(\d+\)(?=\s*(?:,|&|$))/g, "")
+    .replace(/\*+$/, "")
+    .trim();
 }
 
 function discogsTitle(title) {
@@ -301,22 +304,45 @@ function discogsTitle(title) {
   return index > 0 ? text.slice(index + 3) : text;
 }
 
+function discogsSearchTitle(title) {
+  let text = String(title || "").trim();
+  const redundantLive = text.match(/^(.*\blive\b.*?)\s*[\(\[]\s*live\s*[\)\]]\s*$/i);
+  if (redundantLive) text = redundantLive[1].trim();
+  const simplified = normalizeTitle(text);
+  return simplified || text;
+}
+
+function discogsTitlesMatch(albumTitle, candidateTitle) {
+  if (titleSimilarity(albumTitle, candidateTitle) >= 92) return true;
+  const withoutRedundantLive = String(albumTitle || "").replace(/^(.*\blive\b.*?)\s*[\(\[]\s*live\s*[\)\]]\s*$/i, "$1");
+  if (withoutRedundantLive !== String(albumTitle || "") && titleSimilarity(withoutRedundantLive, candidateTitle) >= 92) return true;
+  const compact = (value) => normalizeTitle(value).replace(/\s+/g, "");
+  const left = compact(albumTitle);
+  const right = compact(candidateTitle);
+  return Boolean(left) && left === right;
+}
+
+function discogsUrl(item) {
+  return item.uri.startsWith("http") ? item.uri : `https://www.discogs.com${item.uri}`;
+}
+
 async function discogsLink(album, upc, token) {
   if (!token) return null;
   const digits = String(upc || "").replace(/\D/g, "").replace(/^0+/, "");
   const accept = (item) => {
     const barcodes = (item.barcode || []).map((code) => String(code).replace(/\D/g, "").replace(/^0+/, ""));
     const barcodeMatch = digits && barcodes.includes(digits);
-    const titleMatch = titleSimilarity(album.title, discogsTitle(item.title)) >= 92;
+    const titleMatch = discogsTitlesMatch(album.title, discogsTitle(item.title));
     const artistMatch = artistsMatch(album, discogsArtist(item.title));
     return (barcodeMatch && (titleMatch || artistMatch)) || (titleMatch && artistMatch);
   };
+  const findMatch = (json) => (json.results || []).find((item) => item.uri && accept(item));
 
   if (digits) {
     const barcode = String(upc).replace(/\D/g, "").padStart(13, "0");
     const json = await discogsRequest(`/database/search?${new URLSearchParams({ barcode, type: "release", per_page: "10" })}`, token);
-    const match = (json.results || []).find((item) => item.uri && accept(item));
-    if (match) return match.uri.startsWith("http") ? match.uri : `https://www.discogs.com${match.uri}`;
+    const match = findMatch(json);
+    if (match) return discogsUrl(match);
   }
 
   const artist = splitArtists(album.artist)[0] || album.artist;
@@ -324,9 +350,34 @@ async function discogsLink(album, upc, token) {
     `/database/search?${new URLSearchParams({ artist, release_title: album.title, type: "release", per_page: "10" })}`,
     token,
   );
-  const match = (json.results || []).find((item) => item.uri && accept(item));
-  if (!match) return null;
-  return match.uri.startsWith("http") ? match.uri : `https://www.discogs.com${match.uri}`;
+  const match = findMatch(json);
+  if (match) return discogsUrl(match);
+
+  const simplified = discogsSearchTitle(album.title);
+  if (simplified && basicDiscogsTitle(simplified) !== basicDiscogsTitle(album.title)) {
+    const retry = await discogsRequest(
+      `/database/search?${new URLSearchParams({ artist, release_title: simplified, type: "release", per_page: "10" })}`,
+      token,
+    );
+    const retryMatch = findMatch(retry);
+    if (retryMatch) return discogsUrl(retryMatch);
+  }
+
+  // Discogs search misses titles written without spaces, such as "BEASTMODE 2" for "Beast Mode 2".
+  const prefix = basicDiscogsTitle(simplified).split(" ")[0] || "";
+  if (prefix.length >= 4) {
+    const wildcard = await discogsRequest(
+      `/database/search?${new URLSearchParams({ artist, release_title: `${prefix.slice(0, 5)}*`, type: "release", per_page: "50" })}`,
+      token,
+    );
+    const wildcardMatch = findMatch(wildcard);
+    if (wildcardMatch) return discogsUrl(wildcardMatch);
+  }
+  return null;
+}
+
+function basicDiscogsTitle(value) {
+  return String(value || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
 let tidalToken = null;
@@ -599,6 +650,7 @@ function cachedResult(saved) {
     tidalQuality: saved.tidalQuality || null,
     lookedUpServices: Array.isArray(saved.lookedUpServices) ? saved.lookedUpServices : [...LINK_SERVICES],
     upc: saved.upc || null,
+    ...(saved.discogsLookupVersion ? { discogsLookupVersion: saved.discogsLookupVersion } : {}),
   };
 }
 
@@ -632,6 +684,9 @@ async function addMissingLinks(album, saved, missing) {
     tidalQuality: saved.tidalQuality || null,
     lookedUpServices: [...new Set([...previous, ...missing])],
     upc: upc || saved.upc || album.upc || null,
+    ...(missing.includes("discogs") && discogs.status === "fulfilled"
+      ? { discogsLookupVersion: DISCOGS_LOOKUP_VERSION }
+      : saved.discogsLookupVersion ? { discogsLookupVersion: saved.discogsLookupVersion } : {}),
   };
 }
 
@@ -749,7 +804,14 @@ export async function findDirectLinks(album, { force = false } = {}) {
     if (fromDeezer && album.link) direct.deezer = album.link;
     if (!quality && album.tidalQuality) quality = album.tidalQuality;
     const lookedUpServices = LINK_SERVICES.filter((service) => !["apple", "discogs"].includes(service) || enabled.includes(service));
-    return { directLinks: direct, incomplete, tidalQuality: quality, lookedUpServices, upc: upc || null };
+    return {
+      directLinks: direct,
+      incomplete,
+      tidalQuality: quality,
+      lookedUpServices,
+      upc: upc || null,
+      ...(enabled.includes("discogs") && discogs.status === "fulfilled" ? { discogsLookupVersion: DISCOGS_LOOKUP_VERSION } : {}),
+    };
   })();
 
   cache.set(key, pending);

@@ -49,8 +49,8 @@ import { HISTORY_DIR } from "./lib/history.js";
 import { rowsForList } from "./lib/results.js";
 import { RELEASE_TYPES } from "./lib/release-types.js";
 import { findDirectLinks, tidalAccessToken } from "./lib/links.js";
-import { applyCacheToJob, applyCachedLinksToListItems, seedCacheFromHistory, writeCachedLinks } from "./lib/link-cache.js";
-import { backfillHistoryLinks } from "./lib/backfill-links.js";
+import { applyCacheToJob, applyCachedLinksToListItems, seedCacheFromHistory, writeCachedLinks, readCachedLinks, enabledLinkServices, missingLinkServices, linkCacheKey, DISCOGS_LOOKUP_VERSION } from "./lib/link-cache.js";
+import { backfillHistoryLinks, scheduleAlbumLinks } from "./lib/backfill-links.js";
 import { discogsThrottle, DISCOGS_USER_AGENT, retryAfterMs } from "./lib/throttle.js";
 import { GazelleClient, TRACKERS, dicSessionCookie } from "./lib/gazelle.js";
 import { downloadComparisonTorrents } from "./lib/torrent-download.js";
@@ -383,6 +383,35 @@ async function renderNavigation(html) {
   }
   if (passwordEnabled()) page = showNavigationLink(page, "data-logout");
   return page;
+}
+
+const discogsRefreshAttempted = new Set();
+
+async function scheduleStaleDiscogsLinks(job, runId = job?.id || null) {
+  if (!job) return;
+  const enabled = await enabledLinkServices();
+  if (!enabled.includes("discogs")) return;
+  const stale = [];
+  for (const list of ["results", "differences", "excluded", "unverified"]) {
+    for (const album of job[list] || []) {
+      const key = linkCacheKey(album);
+      if (discogsRefreshAttempted.has(`${runId}:${key}`)) continue;
+      const links = { ...(album.partialLinks || {}), ...(album.directLinks || {}) };
+      if (links.discogs) continue;
+      const cached = await readCachedLinks(album);
+      const source = cached || {
+        lookedUpServices: Array.isArray(album.linkServices) ? album.linkServices : undefined,
+        directLinks: links,
+        discogsLookupVersion: album.discogsLookupVersion,
+      };
+      if (!missingLinkServices(source, ["discogs"]).includes("discogs")) continue;
+      if (cached?.directLinks?.discogs) continue;
+      if (!cached && source.discogsLookupVersion === DISCOGS_LOOKUP_VERSION) continue;
+      discogsRefreshAttempted.add(`${runId}:${key}`);
+      stale.push(album);
+    }
+  }
+  if (stale.length) scheduleAlbumLinks(stale, runId);
 }
 
 async function serveStatic(req, res, pathname) {
@@ -753,6 +782,8 @@ async function handleApi(req, res, url) {
       await applyCachedLinksToListItems(list.items);
       if (!includeCompare) list.items = list.items.filter((item) => !isCompareItem(item));
       list.items = list.items.filter((item) => !isCompareItem(item) || supportedCompareItem(item));
+      scheduleStaleDiscogsLinks({ results: list.items.filter((item) => !isCompareItem(item)) }, null)
+        .catch((error) => logError(`Could not refresh Discogs links: ${error.message}`));
     }
     return sendJson(res, 200, { ...lists, compareAvailable: includeCompare });
   }
@@ -987,10 +1018,10 @@ async function handleApi(req, res, url) {
     }
     if (!album) return sendJson(res, 404, { error: "That release was not found in this run." });
     try {
-      const { directLinks, incomplete, tidalQuality, lookedUpServices, upc } = await findDirectLinks(album, {
+      const { directLinks, incomplete, tidalQuality, lookedUpServices, upc, discogsLookupVersion } = await findDirectLinks(album, {
         force: url.searchParams.get("retry") === "1",
       });
-      await writeCachedLinks(album, { directLinks, incomplete, tidalQuality, lookedUpServices, upc });
+      await writeCachedLinks(album, { directLinks, incomplete, tidalQuality, lookedUpServices, upc, discogsLookupVersion });
       album.linkServices = lookedUpServices;
       if (upc && !album.upc) album.upc = upc;
       if (tidalQuality) album.tidalQuality = tidalQuality;
@@ -1022,6 +1053,9 @@ async function handleApi(req, res, url) {
     const found = await getJobOrHistory(jobMatch[1]);
     if (!found) return sendJson(res, 404, { error: "That discovery run was not found." });
     const job = await applyMarks(await applyCacheToJob(found));
+    if ((req.method === "GET" || req.method === "POST") && !jobMatch[2] && job.status !== "running" && job.status !== "queued") {
+      scheduleStaleDiscogsLinks(job).catch((error) => logError(`Could not refresh Discogs links: ${error.message}`));
+    }
 
     if (req.method === "POST" && jobMatch[2] === "/cancel") {
       cancelJob(jobMatch[1]);
