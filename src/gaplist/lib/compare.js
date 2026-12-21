@@ -7,6 +7,7 @@ import { readConfig } from "./config.js";
 import { DATA_DIR } from "./paths.js";
 import { isUncertainCheck } from "./results.js";
 import { yearInRange } from "./deezer.js";
+import { log, logError, shortId, duration, count } from "./log.js";
 function decodeCodePoint(entity, code) {
   return code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : entity;
 }
@@ -73,6 +74,7 @@ async function importLatestComparison() {
       const copy = { ...latest, kind: "compare" };
       if (copy.status === "running" || copy.status === "queued") {
         copy.status = "interrupted";
+        log(`[compare ${shortId(copy.id)}] Marked as interrupted because Gaplist restarted.`);
         copy.message = "This comparison stopped because Gaplist was restarted.";
       }
       const temporary = `${file}.tmp`;
@@ -484,6 +486,7 @@ export function cancelComparison(id) {
     job.status = "cancelled";
     job.message = `Stopped after checking ${job.checked} of ${job.options.count}.`;
     job.finishedAt = Date.now();
+    log(`[compare ${shortId(job.id)}] Stop requested.`);
   }
   return true;
 }
@@ -606,6 +609,9 @@ async function createComparison(input) {
   };
   comparisons.set(job.id, job);
   activeId = job.id;
+  const artist = options.artist ? `, artist "${options.artist}"` : "";
+  const year = options.yearRange ? `, release year ${options.yearRange}` : "";
+  log(`[compare ${shortId(job.id)}] Started: FLAC releases on ${TRACKERS[options.source].name}, missing FLAC on ${TRACKERS[options.target].name}, ${count(options.count, "release")} to check${artist}${year}.`);
   saveLatest(job);
   for (const [id, item] of comparisons) {
     if (id !== job.id && item.finishedAt && Date.now() - item.finishedAt > 6 * 60 * 60 * 1000) comparisons.delete(id);
@@ -616,9 +622,25 @@ async function createComparison(input) {
     job.error = error.name === "AbortError" ? null : error.message;
     job.message = error.name === "AbortError" ? `Stopped after checking ${job.checked} of ${job.options.count}.` : error.message;
     job.finishedAt = Date.now();
-  }).finally(() => {
+  }).finally(async () => {
     if (activeId === job.id) activeId = null;
-    saveLatest(job);
+    const id = shortId(job.id);
+    const elapsed = duration(job.startedAt, job.finishedAt);
+    if (job.status === "cancelled") {
+      log(`[compare ${id}] Stopped after checking ${job.checked} of ${count(job.options.count, "release")} (${elapsed}).`);
+    } else if (job.status === "error") {
+      logError(`[compare ${id}] Failed after ${elapsed}: ${job.error || job.message}`);
+    } else {
+      log(`[compare ${id}] Finished in ${elapsed}. Checked ${count(job.checked, "FLAC release")} from ${TRACKERS[job.options.source].name}: ${job.results.length} with no FLAC on ${TRACKERS[job.options.target].name}, ${job.present} with FLAC there, ${job.unverified.length} unverified.`);
+      const skipped = [];
+      if (job.skippedRecent) skipped.push(`${job.skippedRecent} uploaded recently`);
+      if (job.skippedPrevious) skipped.push(`${job.skippedPrevious} checked in an earlier comparison`);
+      if (job.skippedYear) skipped.push(`${job.skippedYear} outside the release year range`);
+      if (job.skippedUnknownTime) skipped.push(`${job.skippedUnknownTime} with an unknown upload time`);
+      if (skipped.length) log(`[compare ${id}] Skipped source releases: ${skipped.join(", ")}.`);
+    }
+    await saveLatest(job);
+    log(`[compare ${id}] Saved to history.`);
   });
   return publicJob(job);
 }
@@ -659,6 +681,7 @@ async function runComparison(job, config) {
   }
   if (signal.aborted) throw abortError();
   job.status = "running";
+  log(`[compare ${shortId(job.id)}] Loading FLAC releases from ${TRACKERS[options.source].name}.`);
 
   const sourceClient = new GazelleClient(options.source, config.keys[options.source]);
   const targetClient = new GazelleClient(options.target, config.keys[options.target]);
@@ -761,6 +784,8 @@ async function runComparison(job, config) {
       if (!multipleArtists && added) break;
     }
   }
+
+  log(`[compare ${shortId(job.id)}] Found ${count(candidates.length, "eligible FLAC release")} on ${TRACKERS[options.source].name}. Checking them on ${TRACKERS[options.target].name}.`);
 
   // Read the destination tracker again so a release uploaded since an earlier lookup is found.
   // Lookups made during this comparison are reused for later releases by the same artist.

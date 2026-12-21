@@ -53,6 +53,22 @@ import { discogsThrottle, DISCOGS_USER_AGENT, retryAfterMs } from "./lib/throttl
 import { GazelleClient, TRACKERS, dicSessionCookie } from "./lib/gazelle.js";
 import { downloadComparisonTorrents } from "./lib/torrent-download.js";
 import { readConfig, saveApiKey, saveHiddenLinkServices, saveHistoryRetention, saveHideMarkedReleases, configIsWritable, formatStoredConfig, saveSetupCompleted, initializeSetupState } from "./lib/config.js";
+import { log, logError, shortId } from "./lib/log.js";
+
+const SETUP_PAGES = new Set(["/", "/index.html", "/settings", "/settings.html", "/history", "/history.html", "/lists", "/lists.html", "/compare", "/compare.html"]);
+
+function setupPostponed(req) {
+  return String(req.headers.cookie || "")
+    .split(";")
+    .some((part) => part.trim() === "gaplist-setup-later=1");
+}
+
+async function setupRedirect(req, url) {
+  if (!SETUP_PAGES.has(url.pathname) || setupPostponed(req)) return false;
+  const config = await readConfig();
+  if (config.setupCompleted) return false;
+  return configIsWritable();
+}
 
 const PUBLIC_DIR = WEBUI_DIR;
 const PORT = Number(process.env.PORT || 3847);
@@ -421,6 +437,7 @@ async function handleApi(req, res, url) {
       }
     }
     await saveSetupCompleted(true);
+    log("[setup] Setup completed.");
     return sendJson(res, 200, await settingsSummary());
   }
   if (changesSettings && !(await configIsWritable())) {
@@ -685,6 +702,7 @@ async function handleApi(req, res, url) {
   if (req.method === "DELETE" && pathname === "/api/history") {
     const removedDiscovery = await clearHistory(listActiveJobs().map((run) => run.id));
     const removedCompare = (await compareAvailable()) ? await clearComparisonHistory() : 0;
+    log(`[history] Cleared ${removedDiscovery + removedCompare} saved ${removedDiscovery + removedCompare === 1 ? "run" : "runs"}.`);
     return sendJson(res, 200, { removed: removedDiscovery + removedCompare });
   }
 
@@ -878,6 +896,7 @@ async function handleApi(req, res, url) {
     });
     try {
       const download = await downloadComparisonTorrents(torrentDownloadMatch[1], body.keys, controller.signal);
+      log(`[compare ${shortId(torrentDownloadMatch[1])}] Prepared ${download.filename} for download.`);
       const ascii = download.filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
       res.writeHead(200, {
         "Content-Type": download.contentType,
@@ -888,6 +907,7 @@ async function handleApi(req, res, url) {
       return res.end(download.body);
     } catch (error) {
       if (controller.signal.aborted) return;
+      logError(`[compare ${shortId(torrentDownloadMatch[1])}] Torrent download failed: ${error.message || "unknown error"}`);
       return sendJson(res, error.statusCode || 502, { error: error.message || "The torrent files could not be downloaded." });
     }
   }
@@ -925,6 +945,7 @@ async function handleApi(req, res, url) {
           return sendJson(res, 409, { error: "Stop this comparison before deleting it from history." });
         }
         const deleted = await deleteComparisonHistory(historyMatch[1]);
+        if (deleted) log(`[history] Deleted comparison ${shortId(historyMatch[1])}.`);
         return sendJson(res, deleted ? 200 : 404, deleted ? { deleted: true } : { error: "That run was not found in history." });
       }
     }
@@ -932,6 +953,7 @@ async function handleApi(req, res, url) {
       return sendJson(res, 409, { error: "Stop this search before deleting it from history." });
     }
     const deleted = await deleteRun(historyMatch[1]);
+    if (deleted) log(`[history] Deleted discovery run ${shortId(historyMatch[1])}.`);
     return sendJson(res, deleted ? 200 : 404, deleted ? { deleted: true } : { error: "That run was not found in history." });
   }
 
@@ -1032,14 +1054,17 @@ async function handleLogin(req, res, url) {
   if (url.pathname === "/api/login" && req.method === "POST") {
     if (!passwordEnabled()) return sendJson(res, 200, { loggedIn: true });
     if (loginBlocked(address)) {
+      logError(`[login] Blocked a login attempt from ${address} after repeated failures.`);
       return sendJson(res, 429, { error: "Too many failed attempts. Try again in a few minutes." });
     }
     const body = await readBody(req);
     if (!passwordMatches(body.password)) {
       recordLoginFailure(address);
+      logError(`[login] Failed login attempt from ${address}.`);
       return sendJson(res, 401, { error: "That password is not correct." });
     }
     clearLoginFailures(address);
+    log(`[login] Signed in from ${address}.`);
     res.writeHead(200, {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
@@ -1048,7 +1073,10 @@ async function handleLogin(req, res, url) {
     return res.end(JSON.stringify({ loggedIn: true }));
   }
   if (url.pathname === "/api/logout" && req.method === "POST") {
-    if (passwordEnabled() && (await sessionValid(req))) await revokeSessions();
+    if (passwordEnabled() && (await sessionValid(req))) {
+      await revokeSessions();
+      log("[login] Signed out.");
+    }
     res.writeHead(200, {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
@@ -1120,6 +1148,10 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(302, { Location: "/" });
       return res.end();
     }
+    if ((req.method === "GET" || req.method === "HEAD") && (await setupRedirect(req, url))) {
+      res.writeHead(302, { Location: "/setup", "Cache-Control": "no-store" });
+      return res.end();
+    }
     if (url.pathname.startsWith("/api/")) {
       await handleApi(req, res, url);
       return;
@@ -1130,9 +1162,22 @@ const server = http.createServer(async (req, res) => {
     }
     res.writeHead(405).end("Method not allowed");
   } catch (error) {
+    if ((error.statusCode || 500) >= 500) logError(`[server] ${req.method} ${url.pathname} failed: ${error.message || "Server error."}`);
     if (!res.headersSent) sendJson(res, error.statusCode || 500, { error: error.message || "Server error." });
     else res.end();
   }
+});
+
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => {
+    log(`Gaplist is stopping (${signal}).`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 3000).unref();
+  });
+}
+
+process.on("unhandledRejection", (reason) => {
+  logError(`[server] Unhandled error: ${reason?.message || reason}`);
 });
 
 formatStoredConfig()
@@ -1154,7 +1199,16 @@ formatStoredConfig()
   .catch((error) => console.error(`Could not update interrupted runs: ${error.message}`))
   .finally(() => {
     server.listen(PORT, HOST, () => {
-      console.log(`Gaplist is running at http://${HOST}:${PORT}`);
+      log(`Gaplist is running at http://${HOST}:${PORT}`);
+      log(`Config file: ${process.env.GAPLIST_CONFIG || "config/config.json"}. Data folder: ${process.env.GAPLIST_DATA || "data"}.`);
+      log(passwordEnabled() ? "Login is required." : "Login is off. Set GAPLIST_PASSWORD to require a password.");
+      readConfig()
+        .then((config) => {
+          const saved = Object.entries(TRACKERS).filter(([id]) => config.keys[id]).map(([, tracker]) => tracker.name);
+          log(`Tracker access saved for: ${saved.length ? saved.join(", ") : "none"}.`);
+          if (!config.setupCompleted) log("[setup] First-time setup has not been completed. Opening Gaplist shows the setup steps.");
+        })
+        .catch((error) => logError(`Could not read the config file: ${error.message}`));
       backfillHistoryLinks().catch((error) => console.error(`Could not save store links for earlier runs: ${error.message}`));
     });
   });

@@ -13,16 +13,21 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build image
-        run: docker build -t gaplist:ci .
+        run: docker build -t ghcr.io/gaplist/gaplist:stable .
 
       - name: Start with Compose
-        run: docker compose up -d --build
+        run: docker compose up -d
 
       - name: Check the image name
-        run: docker compose config | grep -q "ghcr.io/gaplist/gaplist:latest"
+        run: |
+          docker compose config | grep -q "ghcr.io/gaplist/gaplist:stable"
+          if docker compose config | grep -q "build:"; then
+            echo "docker-compose.yml should use the published image."
+            exit 1
+          fi
 
       - name: Wait for health check
         run: |
@@ -39,8 +44,13 @@ jobs:
       - name: Check the page
         run: |
           curl -fsS http://127.0.0.1:3847/healthz
-          curl -fsS http://127.0.0.1:3847/ | grep -q "Gaplist"
+          curl -fsS http://127.0.0.1:3847/setup | grep -q "Gaplist"
           test -f config/config.json
+          location=$(curl -s -o /dev/null -w '%{redirect_url}' http://127.0.0.1:3847/)
+          test "$location" = "http://127.0.0.1:3847/setup"
+
+      - name: Check the startup log
+        run: docker compose logs | grep -q "Gaplist is running"
 
       - name: Check login
         run: |
@@ -52,7 +62,11 @@ jobs:
           curl -fsS http://127.0.0.1:3847/login | grep -q "Log in"
           curl -fsS -c /tmp/cookies -H 'Content-Type: application/json' \
             -d '{"password":"ci-password"}' http://127.0.0.1:3847/api/login
-          curl -fsS -b /tmp/cookies http://127.0.0.1:3847/ | grep -q "Gaplist"
+          location=$(curl -s -o /dev/null -w '%{redirect_url}' -b /tmp/cookies http://127.0.0.1:3847/)
+          test "$location" = "http://127.0.0.1:3847/setup"
+          curl -fsS -b /tmp/cookies http://127.0.0.1:3847/setup | grep -q "Welcome to Gaplist"
+          curl -fsS -b /tmp/cookies -b 'gaplist-setup-later=1' http://127.0.0.1:3847/ | grep -q "Gaplist"
+          docker compose logs | grep -q "Signed in"
 
       - name: Stop
         if: always()

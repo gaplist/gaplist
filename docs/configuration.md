@@ -40,8 +40,7 @@ These can go in the environment section of `docker-compose.yml`:
 ```yaml
 services:
   gaplist:
-    build: .
-    image: ghcr.io/gaplist/gaplist:latest
+    image: ghcr.io/gaplist/gaplist:stable
     container_name: gaplist
     environment:
       - TZ=America/Chicago
@@ -53,6 +52,12 @@ services:
       - 3847:3847
     restart: unless-stopped
 ```
+
+`ghcr.io/gaplist/gaplist:stable` follows the latest release. `ghcr.io/gaplist/gaplist:master` follows the `master` branch. The [README](../README.md#docker-images) lists every image tag.
+
+To build the image from the source in this folder, run `docker build -t ghcr.io/gaplist/gaplist:stable .` before starting Compose.
+
+See the container log with `docker compose logs -f gaplist`.
 
 | Folder | Contents |
 | --- | --- |
@@ -68,6 +73,8 @@ Apply changes with:
 ```bash
 docker compose up -d
 ```
+
+Container logs rotate after three files of 10 MB, as set in `docker-compose.yml`.
 
 ## Login
 

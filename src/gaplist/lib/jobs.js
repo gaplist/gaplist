@@ -9,6 +9,34 @@ import { saveRun, readRun, listRuns } from "./history.js";
 import { previousNewAlbumKeys } from "./history.js";
 import { readMarks, markKey } from "./marks.js";
 import { classifyChecks, isTrackerDifference, resultViews } from "./results.js";
+import { log, logError, shortId, duration, count } from "./log.js";
+
+function discoveryDescription(job) {
+  const artist = String(job.options?.artist || "").trim();
+  const trackers = (job.trackers || []).map((id) => ({ redacted: "Redacted", orpheus: "Orpheus", dic: "DIC" })[id] || id);
+  const years = job.options?.yearFrom || job.options?.yearTo
+    ? `, years ${job.options.yearFrom || "any"}-${job.options.yearTo || "any"}`
+    : "";
+  return `${artist ? `artist "${artist}"` : "any artist"}, ${count(job.requested, "release")} requested${years}, trackers: ${trackers.length ? trackers.join(", ") : "none"}`;
+}
+
+function logDiscoveryFinished(job) {
+  const id = shortId(job.id);
+  const elapsed = duration(job.startedAt, job.finishedAt);
+  if (job.status === "cancelled") {
+    log(`[discovery ${id}] Stopped after checking ${job.checked} of ${job.candidates.length} releases (${elapsed}).`);
+  } else if (job.status === "error") {
+    logError(`[discovery ${id}] Failed after ${elapsed}: ${job.error || job.message}`);
+  } else {
+    const views = resultViews(job);
+    const missingFlac = Array.isArray(views.missingFlac) ? views.missingFlac.length : 0;
+    const checkErrors = [...job.results, ...job.differences, ...job.excluded, ...job.unverified]
+      .flatMap((album) => album.checks || [])
+      .filter((check) => check.status === "error").length;
+    log(`[discovery ${id}] Finished in ${elapsed}. Checked ${job.checked} ${job.checked === 1 ? "release" : "releases"} from ${job.source || "Deezer"}: ${views.results.length} new, ${views.differences.length} tracker differences, ${views.excluded.length} excluded, ${missingFlac} missing FLAC, ${views.unverified.length} unverified.`);
+    if (checkErrors) logError(`[discovery ${id}] ${count(checkErrors, "tracker check")} failed. Those releases are listed as unverified or include the error.`);
+  }
+}
 
 const ALL_QUALITIES = ["24-bit", "16-bit", "unknown"];
 
@@ -307,12 +335,14 @@ export function cancelJob(id) {
     job.message = "Queued search stopped before it started.";
     job.finishedAt = Date.now();
     updateQueuePositions();
+    log(`[discovery ${shortId(job.id)}] Queued search stopped before it started.`);
     saveSnapshot(job).catch(() => undefined);
     return true;
   }
   if (job.status === "running") {
     job.controller.abort();
     job.message = "Stopping…";
+    log(`[discovery ${shortId(job.id)}] Stop requested.`);
   }
   return true;
 }
@@ -503,6 +533,7 @@ export function startJob(options) {
   if (queued) {
     queue.push(job.id);
     updateQueuePositions();
+    log(`[discovery ${shortId(job.id)}] Queued at position ${job.queuePosition || queue.length}: ${discoveryDescription(job)}.`);
     saveSnapshot(job).catch((error) => console.error(`Could not save run history: ${error.message}`));
     return publicJob(job);
   }
@@ -518,6 +549,7 @@ function launchJob(job) {
   job.message = "Starting discovery…";
   job.queuePosition = null;
   activeJobId = job.id;
+  log(`[discovery ${shortId(job.id)}] Started: ${discoveryDescription(job)}.`);
   saveSnapshot(job).catch((error) => console.error(`Could not save run history: ${error.message}`));
 
   const snapshotTimer = setInterval(() => {
@@ -557,10 +589,12 @@ function launchJob(job) {
     .finally(async () => {
       clearInterval(snapshotTimer);
       if (activeJobId === job.id) activeJobId = null;
+      logDiscoveryFinished(job);
       try {
         await saveSnapshot(job);
+        log(`[discovery ${shortId(job.id)}] Saved to history.`);
       } catch (error) {
-        console.error(`Could not save run history: ${error.message}`);
+        logError(`[discovery ${shortId(job.id)}] Could not save run history: ${error.message}`);
       }
       startNextQueued();
     });
@@ -580,6 +614,7 @@ function startNextQueued() {
 
 export async function markInterruptedRuns() {
   const runs = await listRuns();
+  let interrupted = 0;
   for (const summary of runs) {
     if (summary.status !== "running" && summary.status !== "queued") continue;
     if (jobs.has(summary.id)) continue;
@@ -589,7 +624,10 @@ export async function markInterruptedRuns() {
     run.message = "This search stopped because Gaplist was restarted.";
     run.finishedAt = run.finishedAt || Date.now();
     await saveRun(run, run.options || {});
+    interrupted += 1;
+    log(`[discovery ${shortId(run.id)}] Marked as interrupted because Gaplist restarted while it was ${summary.status}.`);
   }
+  return interrupted;
 }
 
 async function runJob(job, options) {
@@ -598,6 +636,8 @@ async function runJob(job, options) {
   const discovery = await collectCandidates(job, options, quality);
 
   job.candidates = discovery.albums;
+  log(`[discovery ${shortId(job.id)}] Found ${count(job.candidates.length, "release")} on ${discovery.source || "Deezer"}${job.candidates.length && options.trackers.length ? " to check on the selected trackers" : ""}.`);
+  if (discovery.note) log(`[discovery ${shortId(job.id)}] ${discovery.note}`);
   // Store links load alongside the tracker checks and do not hold up the end of the run.
   void prefetchJobLinks(job, () => [...jobs.values()].some((other) => other !== job && (other.status === "running" || other.status === "queued"))).catch((error) => {
     console.error(`Could not look up store links: ${error.message}`);

@@ -10,6 +10,7 @@ import { comparisonRunning } from "./compare.js";
 import { markKey } from "./marks.js";
 import { rowsForList } from "./results.js";
 import { scheduleAlbumLinks } from "./backfill-links.js";
+import { log, logError, shortId, count } from "./log.js";
 
 const rechecks = new Map();
 const queue = [];
@@ -119,6 +120,8 @@ async function checkCompareItem(item, config, threshold, signal, clientCache) {
 async function runRecheck(job) {
   job.status = "running";
   const updates = new Map();
+  const id = shortId(job.id);
+  log(`[recheck ${id}] Started: checking ${count(job.albums.length, "release")} again${job.listId ? " from a list" : job.runId ? " from history" : ""}.`);
   try {
     const config = await readConfig();
     const available = Object.keys(TRACKERS).filter((id) => config.keys[id]);
@@ -193,15 +196,18 @@ async function runRecheck(job) {
     job.trackers = [...usedTrackers];
     const names = job.trackers.map((id) => TRACKERS[id].name).join(" and ");
     job.message = `Checked ${job.checked} ${job.checked === 1 ? "release" : "releases"} against ${names}. ${job.missing} still missing, ${job.found} found, ${job.unverified} unverified.`;
+    log(`[recheck ${id}] Finished. ${job.message}${job.runId ? " Results saved to history." : job.listId ? " Results saved to the list." : ""}`);
   } catch (error) {
     if (job.runId && updates.size) await saveHistoryChecks(job.runId, updates).catch(() => undefined);
     if (error.name === "AbortError" || job.controller.signal.aborted) {
       job.status = "cancelled";
       job.message = `Stopped after checking ${job.checked} of ${job.albums.length}.`;
+      log(`[recheck ${id}] ${job.message}`);
     } else {
       job.status = "error";
       job.error = error.message || "The check failed.";
       job.message = job.error;
+      logError(`[recheck ${id}] Failed: ${job.error}`);
     }
   }
 }
@@ -251,6 +257,7 @@ async function enqueue({ albums, trackers, threshold, runId = null, listId = nul
   };
   rechecks.set(job.id, job);
   queue.push(job.id);
+  log(`[recheck ${shortId(job.id)}] Queued ${count(albums.length, "release")} to check again.`);
   // Check again looks up links for the selected releases, including services turned on later.
   // Wait while the check is queued or a discovery search is running, and stop if the check is stopped.
   if (runId) {
@@ -311,9 +318,11 @@ export function cancelRecheck(id) {
   if (job.status === "queued") {
     job.status = "cancelled";
     job.message = "Stopped before it started.";
+    log(`[recheck ${shortId(job.id)}] Stopped before it started.`);
   } else if (job.status === "running") {
     job.controller.abort();
     job.message = "Stopping…";
+    log(`[recheck ${shortId(job.id)}] Stop requested.`);
   }
   return true;
 }

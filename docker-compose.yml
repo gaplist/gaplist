@@ -1,7 +1,6 @@
 services:
   gaplist:
-    build: .
-    image: ghcr.io/gaplist/gaplist:latest
+    image: ghcr.io/gaplist/gaplist:stable
     container_name: gaplist
     environment:
       - TZ=America/Chicago
@@ -12,3 +11,8 @@ services:
     ports:
       - 3847:3847
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

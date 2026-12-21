@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest a change or a new feature for Gaplist.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the problem or the task you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: Describe the change you'd like.
+  - type: markdown
+    attributes:
+      value: Leave API keys, tokens, cookies, and passwords out of this request.
