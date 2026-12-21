@@ -17,6 +17,7 @@ Gaplist picks up releases from Deezer, checks them on Redacted, Orpheus, and DIC
 - **Compare** finds FLAC releases on one tracker that have no FLAC on another.
 - **Lists** holds the releases you want to upload, with notes and marks for uploaded or skipped.
 - **History** keeps your past searches and comparisons so you can open them again.
+- **Upload rules** flags releases on the Do Not Upload lists of Redacted and Orpheus.
 
 Each result comes with links to Deezer, TIDAL, Qobuz, and other stores, plus a 16-bit or 24-bit badge when TIDAL has that information. You can export results and lists as CSV, either all releases or only the selected ones.
 
@@ -119,6 +120,8 @@ The log shows startup, discovery searches and comparisons as they start and fini
 
 Results land in **New releases**, **Tracker differences**, **Excluded**, and **Unverified**. **Missing FLAC** shows up when a matched release is on a tracker without a FLAC copy.
 
+Releases on the Do Not Upload lists of Redacted and Orpheus go to **Excluded**, marked **Do Not Upload**. Releases that might be on those lists, or whose Bandcamp description says the music is generated, stay in place with a **Possible Do Not Upload match** warning. Check the tracker's rules before uploading.
+
 Select releases to add them to a list, mark them, or check them again. The **•••** menu on a release has the same actions for that one release, plus notes and **Copy release details**.
 
 ### Compare
@@ -133,6 +136,8 @@ Source releases are picked at random. Releases already checked in an earlier com
 Each result links to the FLAC torrent on the source tracker. Select releases, then open **Actions** to use **Copy torrent ID** or **Download torrent**.
 
 Select results and choose **Add to list**, then pick the list you want. Comparisons show up in History with the label **Compare**.
+
+Releases blocked by the destination tracker's Do Not Upload list move to **Unverified**. Possible matches stay in the results with a warning.
 
 Before uploading, check the destination tracker and see whether the source torrent asks you to keep the release exclusive.
 

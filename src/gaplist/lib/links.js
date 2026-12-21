@@ -26,7 +26,7 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function musicBrainz(path) {
+export function musicBrainz(path, { timeoutMs = 4000 } = {}) {
   const run = async () => {
     if (Date.now() < musicBrainzPausedUntil) {
       throw new Error("MusicBrainz is busy. Link lookup is paused briefly.");
@@ -37,7 +37,7 @@ function musicBrainz(path) {
     for (let attempt = 0; attempt < 1; attempt++) {
       const response = await fetch(`${MB}${path}`, {
         headers: { Accept: "application/json", "User-Agent": USER_AGENT },
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (response.status === 503) {
         musicBrainzBusyStreak += 1;
@@ -76,7 +76,7 @@ function artistsMatch(album, artist) {
   return false;
 }
 
-function sameRelease(album, artist, title) {
+export function sameRelease(album, artist, title) {
   return titleSimilarity(album.title, title) >= 92 && artistsMatch(album, artist);
 }
 
@@ -165,11 +165,11 @@ function platformFor(url) {
   return null;
 }
 
-async function groupByBarcode(upc, album) {
+async function groupByBarcode(upc, album, options = {}) {
   const variants = barcodeVariants(upc);
   if (!variants.length) return null;
   const query = variants.map((code) => `barcode:${code}`).join(" OR ");
-  const search = await musicBrainz(`/release?query=${encodeURIComponent(query)}&fmt=json&limit=5`);
+  const search = await musicBrainz(`/release?query=${encodeURIComponent(query)}&fmt=json&limit=5`, options);
   const barcodes = new Set(variants.map((code) => code.replace(/^0+/, "")));
   const release = (search.releases || []).find((item) => {
     const credit = creditName(item["artist-credit"]);
@@ -606,14 +606,15 @@ async function tidalLink(album, upc, clientId, clientSecret, knownUrl) {
   return null;
 }
 
-async function musicBrainzLinks(album, upc) {
+export async function musicBrainzLinks(album, upc, options = {}) {
+  const request = (path) => musicBrainz(path, options);
   const links = {};
   let groupId = null;
   let exactReleaseId = null;
 
   if (upc) {
     try {
-      const found = await groupByBarcode(upc, album);
+      const found = await groupByBarcode(upc, album, options);
       if (found) {
         groupId = found.groupId;
         exactReleaseId = found.releaseId;
@@ -625,13 +626,13 @@ async function musicBrainzLinks(album, upc) {
 
   if (!groupId) {
     const query = `releasegroup:"${luceneEscape(album.title)}" AND artist:"${luceneEscape(album.artist)}"`;
-    const search = await musicBrainz(`/release-group?query=${encodeURIComponent(query)}&fmt=json&limit=5`);
+    const search = await request(`/release-group?query=${encodeURIComponent(query)}&fmt=json&limit=5`);
     const group = (search["release-groups"] || []).find((item) => sameRelease(album, creditName(item["artist-credit"]), item.title));
     groupId = group?.id || null;
   }
   if (!groupId) return { links, groupId };
 
-  const browse = await musicBrainz(`/release?release-group=${groupId}&inc=url-rels+media&fmt=json&limit=25`);
+  const browse = await request(`/release?release-group=${groupId}&inc=url-rels+media+labels&fmt=json&limit=25`);
   const releases = [...(browse.releases || [])];
   releases.sort((a, b) => {
     if (a.id === exactReleaseId) return -1;
@@ -640,7 +641,19 @@ async function musicBrainzLinks(album, upc) {
     return digital(a) - digital(b);
   });
   collectLinks(releases, links);
-  return { links, groupId };
+  const bandcamp = [];
+  const labels = [];
+  for (const release of releases) {
+    for (const relation of release.relations || []) {
+      const url = relation.url?.resource || "";
+      if (/^https?:\/\/[^/]*bandcamp\.com\/album\//i.test(url) && !bandcamp.includes(url)) bandcamp.push(url.replace(/^http:/, "https:"));
+    }
+    for (const info of release["label-info"] || []) {
+      const name = String(info.label?.name || "").trim();
+      if (name && !labels.includes(name)) labels.push(name);
+    }
+  }
+  return { links, groupId, bandcamp, labels };
 }
 
 function cachedResult(saved) {

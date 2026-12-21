@@ -776,6 +776,9 @@ button.secondary, .button-link {
 }
 
 .match-info a { color: var(--accent-2); }
+.upload-restriction { margin-top: 4px; }
+.upload-restriction strong { color: var(--bad); }
+.upload-warning strong { color: var(--warn); }
 .match-info .found { color: var(--bad); }
 .match-info .missing { color: var(--good); }
 .match-info .failed { color: var(--warn); }

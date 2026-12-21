@@ -1,3 +1,5 @@
+import { discoveryRestriction } from "./upload-rules.js";
+
 export function isTrackerDifference(album) {
   const checks = album.checks || [];
   if (checks.length < 2) return false;
@@ -86,11 +88,22 @@ export function resultViews(run) {
   const unverified = [];
 
   const threshold = Number(run.threshold ?? run.options?.threshold) || 88;
+  const trackers = run.options?.trackers || run.trackers || [];
   for (const album of albums) {
     const checks = album.checks || [];
     const category = checks.length ? classifyChecks(checks, album, threshold) : album.category || null;
     const storedIn = (name) => (run[name] || []).includes(album);
     const bucket = category || (storedIn("unverified") ? "unverified" : storedIn("excluded") ? "excluded" : "new");
+
+    const restriction = discoveryRestriction(album, trackers);
+    delete album.uploadRestriction;
+    delete album.uploadWarning;
+    if (restriction?.warnings?.length) album.uploadWarning = restriction.warnings;
+    if (restriction?.excluded) {
+      album.uploadRestriction = restriction.reasons;
+      excluded.push(album);
+      continue;
+    }
 
     if (bucket === "unverified") {
       unverified.push(album);

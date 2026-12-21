@@ -47,6 +47,7 @@ import {
 import { isCompareItem, compareListItem, updateCompareListRecheck } from "./lib/lists.js";
 import { HISTORY_DIR } from "./lib/history.js";
 import { rowsForList } from "./lib/results.js";
+import { annotateListItem } from "./lib/upload-rules.js";
 import { RELEASE_TYPES } from "./lib/release-types.js";
 import { findDirectLinks, tidalAccessToken } from "./lib/links.js";
 import { applyCacheToJob, applyCachedLinksToListItems, seedCacheFromHistory, writeCachedLinks, readCachedLinks, enabledLinkServices, missingLinkServices, linkCacheKey, DISCOGS_LOOKUP_VERSION } from "./lib/link-cache.js";
@@ -305,6 +306,7 @@ function toCsv(rows, listName, hiddenLinkServices = []) {
     ...exportServices.filter(([key]) => key !== "deezer").map(([, name]) => `${name} search`),
     ...(hidden.has("amazon") ? [] : ["Amazon store page"]),
     "Tracker results",
+    "Upload rules",
     "Link lookup",
     "Cover",
     ...(rows.some(isCompareItem) ? ["Comparison", "Source FLAC", "Comparison result", "Destination release", "Torrent ID"] : []),
@@ -334,6 +336,10 @@ function toCsv(rows, listName, hiddenLinkServices = []) {
         ...searches,
         ...(hidden.has("amazon") ? [] : [links.amazonStore || ""]),
         trackerSummary(album),
+        [
+          ...(album.uploadRestriction || []).map((reason) => `Do Not Upload: ${reason}`),
+          ...(album.uploadWarning || []).map((reason) => `Possible Do Not Upload match: ${reason}`),
+        ].join(" | "),
         isCompareItem(album) ? "" : album.directLinks && album.directLinksVersion === 7 ? "complete" : album.partialLinks ? "partial" : "not looked up",
         album.cover || "",
         ...(rows.some(isCompareItem) ? compareExportCells(album) : []),
@@ -779,7 +785,7 @@ async function handleApi(req, res, url) {
     for (const list of lists.lists) {
       await applyCachedLinksToListItems(list.items);
       if (!includeCompare) list.items = list.items.filter((item) => !isCompareItem(item));
-      list.items = list.items.filter((item) => !isCompareItem(item) || supportedCompareItem(item));
+      list.items = list.items.filter((item) => !isCompareItem(item) || supportedCompareItem(item)).map(annotateListItem);
       scheduleStaleDiscogsLinks({ results: list.items.filter((item) => !isCompareItem(item)) }, null)
         .catch((error) => logError(`Could not refresh Discogs links: ${error.message}`));
     }
@@ -804,7 +810,7 @@ async function handleApi(req, res, url) {
     const rows = list.items
       .filter((item) => includeCompare || !isCompareItem(item))
       .filter((item) => !isCompareItem(item) || supportedCompareItem(item))
-      .map((item) => ({ ...item, mark: item.mark || null }));
+      .map((item) => annotateListItem({ ...item, mark: item.mark || null }));
     const filename = list.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 40) || "list";
     const { hiddenLinkServices } = await readConfig();
     res.writeHead(200, {
@@ -827,7 +833,7 @@ async function handleApi(req, res, url) {
       .filter((item) => includeCompare || !isCompareItem(item))
       .filter((item) => !isCompareItem(item) || supportedCompareItem(item))
       .filter((item) => selected.has(String(item.entryId || item.key)))
-      .map((item) => ({ ...item, mark: item.mark || null }));
+      .map((item) => annotateListItem({ ...item, mark: item.mark || null }));
     if (!rows.length) return sendJson(res, 400, { error: "The selected releases are not on this list." });
     const filename = `${list.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 40) || "list"}-selected`;
     const { hiddenLinkServices } = await readConfig();
