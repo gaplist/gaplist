@@ -371,6 +371,20 @@ function compareExportCells(album) {
   return details ? [details.comparison, details.sourceFlac, details.result, details.destinationRelease, details.command] : ["", "", "", "", ""];
 }
 
+function showNavigationLink(html, attribute) {
+  return html.replace(new RegExp(`(<a\\b[^>]*\\s${attribute}\\b[^>]*?)\\s+hidden(?=[\\s>])`), "$1");
+}
+
+async function renderNavigation(html) {
+  let page = html;
+  try {
+    if (await compareAvailable()) page = showNavigationLink(page, "data-compare-link");
+  } catch {
+  }
+  if (passwordEnabled()) page = showNavigationLink(page, "data-logout");
+  return page;
+}
+
 async function serveStatic(req, res, pathname) {
   const relative =
     pathname === "/"
@@ -393,7 +407,8 @@ async function serveStatic(req, res, pathname) {
     return;
   }
   try {
-    const data = await fs.readFile(filePath);
+    let data = await fs.readFile(filePath);
+    if (path.extname(filePath) === ".html") data = await renderNavigation(data.toString("utf8"));
     res.writeHead(200, {
       "Content-Type": MIME[path.extname(filePath)] || "application/octet-stream",
       "Cache-Control": "no-cache",
@@ -402,7 +417,7 @@ async function serveStatic(req, res, pathname) {
   } catch {
     if (String(req.headers.accept || "").includes("text/html") && !path.extname(pathname)) {
       try {
-        const page = await fs.readFile(path.join(PUBLIC_DIR, "not-found.html"));
+        const page = await renderNavigation(await fs.readFile(path.join(PUBLIC_DIR, "not-found.html"), "utf8"));
         res.writeHead(404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
         res.end(page);
         return;
