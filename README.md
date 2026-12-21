@@ -80,8 +80,8 @@ The images are on the [GitHub Container Registry](https://github.com/gaplist/gap
 
 | Image | Follows |
 | --- | --- |
-| `ghcr.io/gaplist/gaplist:stable` | The latest release, the same as the `stable` branch |
-| `ghcr.io/gaplist/gaplist:master` | The `master` branch, with the newest changes before they're released |
+| `ghcr.io/gaplist/gaplist:stable` | The latest release |
+| `ghcr.io/gaplist/gaplist:alpha` | The newest changes, before a release |
 
 ```bash
 docker pull ghcr.io/gaplist/gaplist:stable
@@ -180,7 +180,7 @@ Later runs skip groups whose uploaded torrents have not changed. **Stop** pauses
 
 A match needs a close title and artist, usually title 88 and artist 82. Titles of four characters or fewer need 96. Composer prefixes, punctuation, and classical number markers or ranges are ignored when the titles are compared. A **Presents** prefix is ignored when it matches the label, artist, or a credited name. Live titles with the same artist and date can match. Compact dates such as `51923` count only when the title contains `live`.
 
-A matching catalogue number or UPC with an overlapping year counts as a match, even when the titles or artists differ. The same identifier with a different year goes to review. The same artist, year, label, and media with a different title also goes to review. A contained multi-word title by the same artist goes to review. A different catalogue number keeps two releases apart, even when the label and year match. Labels ignore words such as Records and Ltd, a leading The, and text after a comma. A title score near the cutoff goes to **Unverified**.
+A distinctive catalogue number, or a UPC, with an overlapping year counts as a match even when the titles or artists differ. The catalogue number needs at least four characters and a digit, so values such as II, 1, CD, and LP do not count. When the title and artist scores are both under 50, that catalogue match also needs the same label or a matching UPC. The same identifier with a different year goes to review. The same artist, year, label, and media with a different title also goes to review. A contained multi-word title by the same artist goes to review. A different catalogue number keeps two releases apart, even when the label and year match. Labels ignore words such as Records and Ltd, a leading The, and text after a comma. A title score near the cutoff goes to **Unverified**.
 
 Review evidence can say same catalogue number, same UPC, same file name, same label and year, title contained, or same live date.
 

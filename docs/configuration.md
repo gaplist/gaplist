@@ -74,7 +74,7 @@ services:
         max-file: "3"
 ```
 
-`ghcr.io/gaplist/gaplist:stable` follows the latest release. `ghcr.io/gaplist/gaplist:master` follows the `master` branch.
+`ghcr.io/gaplist/gaplist:stable` is the latest release. `ghcr.io/gaplist/gaplist:alpha` is the newest code.
 
 `GAPLIST_PASSWORD=${GAPLIST_PASSWORD:-}` passes the optional password from `.env` into the container. Leave it in the Compose file so a password set in `.env` is used.
 

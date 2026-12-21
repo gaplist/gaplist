@@ -125,12 +125,12 @@ test("same artist, year, label, and media with a different title is sent for rev
 
 test("a different catalogue number keeps releases with the same label apart", () => {
   const match = findBestMatch(
-    { artist: "Example Artist", title: "An Entirely Different Title", year: 2021, label: "Example Records", media: "WEB", catalogueNumber: "ER-2" },
+    { artist: "Example Artist", title: "An Entirely Different Title", year: 2021, label: "Example Records", media: "WEB", catalogueNumber: "ER-1002" },
     [{
       title: "Original Title",
       artist: "Example Artist",
       year: 2021,
-      editions: [{ label: "Example Records", media: "WEB", year: 2021, catalogueNumber: "ER-1" }],
+      editions: [{ label: "Example Records", media: "WEB", year: 2021, catalogueNumber: "ER-1001" }],
     }],
     88,
   );
