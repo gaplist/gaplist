@@ -101,7 +101,7 @@ docker compose down
 ## Tests
 
 ```bash
-docker compose run --rm --entrypoint node gaplist --test tests/
+docker compose run --rm --entrypoint node gaplist --test "tests/*.test.js"
 ```
 
 ## Project layout
