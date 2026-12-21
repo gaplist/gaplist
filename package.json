@@ -1,0 +1,15 @@
+{
+  "name": "gaplist",
+  "version": "1.0.0",
+  "description": "Discover streamable releases and keep those missing from music trackers.",
+  "private": true,
+  "type": "module",
+  "main": "src/gaplist/server.js",
+  "scripts": {
+    "start": "node src/gaplist/server.js",
+    "test": "node --test tests/"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

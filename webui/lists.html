@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lists · Gaplist</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" title="Back to Discover">
+      <span class="disc" aria-hidden="true"></span>
+      <span>
+        <h1>Gaplist</h1>
+        <span class="brand-subtitle">Lists</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Discover</a>
+      <a href="/compare" data-compare-link hidden>Compare</a>
+      <a href="/lists" class="active" aria-current="page">Lists</a>
+      <a href="/history">History</a>
+      <a href="/settings">Settings</a>
+      <a href="/login" data-logout hidden>Log out</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel" aria-labelledby="lists-title">
+      <h2 id="lists-title" class="visually-hidden">Lists</h2>
+
+      <div class="list-tabs-row">
+        <div class="list-tabs" id="list-tabs" role="tablist" aria-label="Saved lists"></div>
+        <div class="list-tabs-actions">
+          <details class="selection-menu list-management-menu" id="list-management-menu">
+            <summary class="secondary" aria-label="List options" title="List options">•••</summary>
+            <div class="selection-menu-options">
+              <button type="button" class="link-button" id="new-list">New list</button>
+              <button type="button" class="link-button" id="rename-list">Rename list</button>
+              <button type="button" class="link-button" id="delete-list">Delete list</button>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="lists-toolbar" id="lists-toolbar">
+        <input id="list-filter" type="search" placeholder="Filter this list" aria-label="Filter this list" />
+        <label class="page-size">
+          <span>Sort</span>
+          <select id="list-sort">
+            <option value="added-desc">Recently added</option>
+            <option value="added-asc">First added</option>
+            <option value="artist">Artist A–Z</option>
+            <option value="title">Release A–Z</option>
+            <option value="year-desc">Year, newest first</option>
+            <option value="status">Status</option>
+          </select>
+        </label>
+        <label class="page-size">
+          <span>Marked</span>
+          <select id="list-status-filter">
+            <option value="all">All</option>
+            <option value="planned">Unmarked</option>
+            <option value="uploaded">Uploaded</option>
+            <option value="skipped">Skipped</option>
+          </select>
+        </label>
+      </div>
+      <div class="selection-bar list-selection-actions-row" id="list-selection-actions-row" hidden>
+        <div class="selection-actions" id="list-selection-actions">
+          <button type="button" class="link-button" id="list-recheck">Check selected again</button>
+          <details class="selection-menu" id="list-mark-menu">
+            <summary class="secondary">Mark</summary>
+            <div class="selection-menu-options">
+              <button type="button" class="link-button" id="list-planned">Clear mark</button>
+              <button type="button" class="link-button" id="list-uploaded">Mark as uploaded</button>
+              <button type="button" class="link-button" id="list-skipped">Mark as skipped</button>
+            </div>
+          </details>
+        </div>
+        <button type="button" class="link-button" id="list-stop-recheck" hidden>Stop</button>
+        <button type="button" class="secondary list-remove" id="list-remove">Remove from list</button>
+      </div>
+      <span class="key-status" id="list-status" role="status"></span>
+
+      <div class="selection-bar list-select-all-bar" id="list-selection-bar">
+        <label class="check"><input type="checkbox" id="list-select-all" /> Select all</label>
+        <span class="selection-count" id="list-selection-count" hidden>0 selected</span>
+        <div class="list-content-actions" id="list-content-actions">
+          <details class="export-menu" id="list-export-menu">
+            <summary class="button-link">Export</summary>
+            <div class="export-options">
+              <a id="list-export-csv" href="#" download>Export all</a>
+              <button type="button" id="list-export-selected" disabled>Export selected</button>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div id="list-items" class="results list-view"></div>
+      <p id="list-empty" class="empty" hidden></p>
+      <div class="pagination" id="list-pagination" hidden></div>
+    </section>
+  </main>
+  <dialog class="app-dialog compare-command-dialog" id="command-dialog" aria-labelledby="command-dialog-title">
+    <div class="app-dialog-body">
+      <h2 id="command-dialog-title">RedCurry command</h2>
+      <p class="compare-note">Run this from the folder that contains redcurry.rb. The tracker names must match the names in curry.yaml.</p>
+      <label class="field">
+        <span id="command-list-label">Command</span>
+        <textarea id="command-list" class="app-dialog-input compare-command-list" readonly spellcheck="false" aria-labelledby="command-list-label"></textarea>
+      </label>
+      <p class="note">Check the destination tracker for duplicates, and see whether the source torrent asks you to keep the release exclusive.</p>
+      <div class="app-dialog-actions">
+        <button type="button" class="secondary" id="command-close">Close</button>
+        <button type="button" class="primary" id="command-copy">Copy command</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/dialog.js"></script>
+  <script src="/lists.js"></script>
+</body>
+</html>

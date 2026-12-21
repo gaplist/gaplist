@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gaplist</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" title="Back to Discover">
+      <span class="disc" aria-hidden="true"></span>
+      <span>
+        <h1>Gaplist</h1>
+        <span class="brand-subtitle">Find streamable releases that are missing from music trackers</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="/" class="active" aria-current="page">Discover</a>
+      <a href="/compare" data-compare-link hidden>Compare</a>
+      <a href="/lists">Lists</a>
+      <a href="/history">History</a>
+      <a href="/settings">Settings</a>
+      <a href="/login" data-logout hidden>Log out</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel controls" id="controls" aria-labelledby="controls-title">
+      <div class="controls-head">
+        <div class="saved-run-title">
+          <h2 id="controls-title">Discover</h2>
+          <a class="history-back" id="history-back" href="/history" hidden>Back to History</a>
+        </div>
+        <button type="button" class="secondary" id="toggle-search" hidden>New search</button>
+      </div>
+      <form id="discover-form" autocomplete="off">
+        <div class="grid search-grid">
+          <label class="field">
+            <span>Artist <em>optional</em></span>
+            <input id="artist" name="artist" type="text" placeholder="Artists, separated by ;" autocomplete="off" title="Separate several artist names with semicolons." />
+          </label>
+          <label class="field">
+            <span>Releases to check <em>optional</em></span>
+            <input id="count" name="count" type="number" min="1" max="1000" placeholder="100" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Release year <em>optional</em></span>
+            <input id="year-range" name="yearRange" type="text" placeholder="2000-2026" inputmode="numeric" autocomplete="off" title="A range such as 2000-2026, or one year such as 1999. Leave blank for every year." />
+          </label>
+        </div>
+
+        <div class="grid options-grid">
+          <label class="field">
+            <span>Exclude words <em>optional</em></span>
+            <input id="exclude-words" name="excludeWords" type="text" placeholder="karaoke, tribute, instrumental" autocomplete="off" title="Separate words or phrases with commas." />
+          </label>
+          <label class="field">
+            <span>Fuzzy match threshold <em>%</em></span>
+            <input id="threshold" name="threshold" type="number" min="70" max="100" step="1" value="88" title="70 to 100. Higher values require a closer title match." />
+          </label>
+          <div class="field quality-field">
+            <span>TIDAL quality</span>
+            <details class="check-dropdown" id="quality-dropdown">
+              <summary id="quality-summary">24-bit, 16-bit, and unknown</summary>
+              <div class="check-dropdown-menu">
+                <label><input type="checkbox" name="quality" value="24-bit" checked /> 24-bit</label>
+                <label><input type="checkbox" name="quality" value="16-bit" checked /> 16-bit</label>
+                <label><input type="checkbox" name="quality" value="unknown" checked /> Unknown</label>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <div class="option-row">
+          <div class="field inline-options">
+            <span>Release types</span>
+            <div class="choices">
+              <label><input type="checkbox" name="recordType" value="album" checked /> Albums</label>
+              <label><input type="checkbox" name="recordType" value="ep" checked /> EPs</label>
+              <label><input type="checkbox" name="recordType" value="single" /> Singles</label>
+              <label><input type="checkbox" name="recordType" value="compile" /> Compilations</label>
+              <label><input type="checkbox" name="recordType" value="soundtrack" /> Soundtracks</label>
+              <label><input type="checkbox" name="recordType" value="anthology" /> Anthologies</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="trackers" role="group" aria-labelledby="trackers-label">
+          <span id="trackers-label" class="trackers-label">Exclude releases found on</span>
+          <div class="tracker-options">
+            <div class="tracker-choice">
+              <label class="check"><input type="checkbox" name="tracker" value="redacted" disabled /> Redacted</label>
+              <span class="key-status" id="status-redacted" hidden></span>
+            </div>
+            <div class="tracker-choice">
+              <label class="check"><input type="checkbox" name="tracker" value="orpheus" disabled /> Orpheus</label>
+              <span class="key-status" id="status-orpheus" hidden></span>
+            </div>
+            <div class="tracker-choice">
+              <label class="check"><input type="checkbox" name="tracker" value="dic" disabled /> DIC</label>
+              <span class="key-status" id="status-dic" hidden></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <div class="action-buttons">
+            <button id="discover" class="primary" type="submit">Discover</button>
+            <button id="stop" class="secondary" type="button" hidden>Stop</button>
+          </div>
+          <div class="action-options">
+            <label class="check earlier-run" title="Leave out releases that were listed as new in an earlier run.">
+              <input type="checkbox" name="skipPrevious" id="skip-previous" /> Skip previously found releases
+            </label>
+            <label class="check background-option" title="Start the search and let it continue while you use History or set up another search. Background searches wait in line and run one at a time.">
+              <input type="checkbox" id="run-background" /> Run in background
+            </label>
+          </div>
+        </div>
+        <p class="disclaimer search-disclaimer">Matching is approximate. Check the tracker yourself before uploading a release.</p>
+        <p class="background-note" id="background-note" hidden></p>
+        <p class="error start-error" id="start-error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section class="panel progress-panel" id="progress-panel" hidden aria-live="polite">
+      <div class="progress-head">
+        <strong id="progress-message">Working…</strong>
+        <span id="progress-count"></span>
+      </div>
+      <div class="bar"><div id="progress-bar"></div></div>
+      <p class="note run-timing" id="run-timing" hidden></p>
+      <p class="note" id="note" hidden></p>
+      <p class="error" id="error" hidden></p>
+      <div class="stats">
+        <div><span id="stat-checked">0</span><small>Checked</small></div>
+        <div><span id="stat-new">0</span><small>New</small></div>
+        <div id="stat-differences-box" hidden><span id="stat-differences">0</span><small>Differences</small></div>
+        <div><span id="stat-excluded">0</span><small>Excluded</small></div>
+        <div><span id="stat-unverified">0</span><small>Unverified</small></div>
+      </div>
+    </section>
+
+    <section class="panel results-panel" id="results-panel" hidden>
+      <div class="results-head">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-list="new" role="tab" aria-selected="true">New releases <span id="tab-new">0</span></button>
+          <button type="button" class="tab" data-list="differences" role="tab" aria-selected="false" hidden>Tracker differences <span id="tab-differences">0</span></button>
+          <button type="button" class="tab" data-list="excluded" role="tab" aria-selected="false">Excluded <span id="tab-excluded">0</span></button>
+          <button type="button" class="tab" data-list="missing-flac" role="tab" aria-selected="false" hidden>Missing FLAC <span id="tab-missing-flac">0</span></button>
+          <button type="button" class="tab" data-list="unverified" role="tab" aria-selected="false">Unverified <span id="tab-unverified">0</span></button>
+        </div>
+        <div class="results-view">
+          <div class="view-toggle" role="group" aria-label="Result layout">
+            <button type="button" class="secondary view-button active" data-view="list">List</button>
+            <button type="button" class="secondary view-button" data-view="grid">Grid</button>
+          </div>
+        </div>
+        <div class="results-tools">
+          <input id="filter" type="search" placeholder="Filter this list" aria-label="Filter this list" />
+          <label class="page-size">
+            <span>Sort</span>
+            <select id="sort">
+              <option value="default">Original order</option>
+              <option value="artist">Artist A–Z</option>
+              <option value="title">Release A–Z</option>
+              <option value="year-desc">Year, newest first</option>
+              <option value="year-asc">Year, oldest first</option>
+              <option value="quality">TIDAL quality, 24-bit first</option>
+            </select>
+          </label>
+          <div class="page-size">
+            <span>TIDAL quality</span>
+            <details class="check-dropdown" id="result-quality-dropdown">
+              <summary id="result-quality-summary">All</summary>
+              <div class="check-dropdown-menu">
+                <label><input type="checkbox" name="resultQuality" value="24-bit" checked /> 24-bit</label>
+                <label><input type="checkbox" name="resultQuality" value="16-bit" checked /> 16-bit</label>
+                <label><input type="checkbox" name="resultQuality" value="unknown" checked /> Unknown</label>
+              </div>
+            </details>
+          </div>
+          <label class="page-size">
+            <span>Marked</span>
+            <select id="mark-filter">
+              <option value="all">All</option>
+              <option value="unmarked">Unmarked</option>
+              <option value="uploaded">Uploaded</option>
+              <option value="skipped">Skipped</option>
+            </select>
+          </label>
+          <label class="page-size difference-filter" id="difference-filter-wrap" hidden>
+            <span>Missing from</span>
+            <select id="difference-filter" aria-label="Missing from">
+              <option value="all">Any checked tracker</option>
+              <option value="orpheus">Orpheus</option>
+              <option value="redacted">Redacted</option>
+            </select>
+          </label>
+          <label class="page-size">
+            <span>Per page</span>
+            <select id="page-size">
+              <option value="10">10</option>
+              <option value="20" selected>20</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <p class="disclaimer results-disclaimer">Matching is approximate. Check the tracker yourself before uploading a release.</p>
+      <p class="note links-loading" id="links-loading" role="status" hidden>Store links are still loading…</p>
+      <div class="selection-bar" id="selection-bar">
+        <label class="check"><input type="checkbox" id="select-all-filtered" /> Select all</label>
+        <span class="selection-count" id="selection-count" hidden>0 selected</span>
+        <span class="key-status" id="selection-status" role="status"></span>
+        <div class="selection-actions selection-actions-right" id="selection-actions" hidden>
+          <button type="button" class="link-button" id="recheck-run" hidden>Check selected again</button>
+          <details class="selection-menu" id="bulk-mark-menu">
+            <summary class="secondary">Mark</summary>
+            <div class="selection-menu-options">
+              <button type="button" class="link-button" id="bulk-uploaded">Mark as uploaded</button>
+              <button type="button" class="link-button" id="bulk-skipped">Mark as skipped</button>
+              <button type="button" class="link-button" id="bulk-clear-mark">Clear mark</button>
+            </div>
+          </details>
+          <button type="button" class="secondary selection-add-list" id="bulk-add-list" hidden>Add to list</button>
+        </div>
+        <details class="export-menu" id="export-menu">
+          <summary class="button-link">Export</summary>
+          <div class="export-options">
+            <a id="export-csv" href="#" download>Export all</a>
+            <button type="button" id="export-selected" disabled>Export selected</button>
+          </div>
+        </details>
+      </div>
+      <div id="results" class="results list-view"></div>
+      <p id="empty" class="empty" hidden></p>
+      <div class="pagination" id="pagination-bottom" hidden></div>
+    </section>
+  </main>
+
+  <script src="/dialog.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

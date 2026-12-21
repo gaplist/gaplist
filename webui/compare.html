@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Compare · Gaplist</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" title="Back to Discover">
+      <span class="disc" aria-hidden="true"></span>
+      <span>
+        <h1>Gaplist</h1>
+        <span class="brand-subtitle">Compare</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Discover</a>
+      <a href="/compare" class="active" aria-current="page" data-compare-link hidden>Compare</a>
+      <a href="/lists">Lists</a>
+      <a href="/history">History</a>
+      <a href="/settings">Settings</a>
+      <a href="/login" data-logout hidden>Log out</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel controls" id="compare-controls" aria-labelledby="compare-title">
+      <div class="controls-head">
+        <div class="saved-run-title">
+          <h2 id="compare-title">Compare trackers</h2>
+          <a class="history-back" id="history-back" href="/history" hidden>Back to History</a>
+        </div>
+        <button type="button" class="secondary" id="compare-new" hidden>New comparison</button>
+      </div>
+      <p class="compare-intro">Find FLAC releases on one music tracker that have no FLAC on another.</p>
+      <form id="compare-form" autocomplete="off">
+        <div class="grid compare-grid">
+          <label class="field">
+            <span>FLAC releases on</span>
+            <select id="source" name="source"></select>
+            <template id="tracker-options">
+              <option value="orpheus">Orpheus</option>
+              <option value="redacted">Redacted</option>
+            </template>
+          </label>
+          <label class="field">
+            <span>Missing FLAC on</span>
+            <select id="target" name="target"></select>
+          </label>
+          <label class="field">
+            <span>Releases to check</span>
+            <input id="count" name="count" type="number" min="1" max="100" step="1" value="25" />
+          </label>
+        </div>
+
+        <div class="grid compare-grid compare-options">
+          <div class="field compare-recent-field">
+            <label for="exclude-amount" id="exclude-label" title="Enter 0 to include recent uploads. Releases with no upload date are left out while a period is set.">Exclude uploads from the past</label>
+            <div class="compare-recent">
+              <input id="exclude-amount" class="compare-amount" name="excludeAmount" type="number" min="0" max="1000" step="1" value="1" />
+              <select id="exclude-unit" class="compare-unit" name="excludeUnit" aria-label="Period">
+                <option value="days">days</option>
+                <option value="weeks" selected>weeks</option>
+                <option value="months">months</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <details class="compare-more" id="compare-more">
+          <summary>More options</summary>
+          <div class="grid compare-grid compare-more-grid">
+            <label class="field">
+              <span>Artist <em>optional</em></span>
+              <input id="artist" name="artist" type="text" placeholder="Artists, separated by ;" autocomplete="off" title="Separate several artist names with semicolons." />
+            </label>
+            <label class="field">
+              <span>Release year <em>optional</em></span>
+              <input id="year-range" name="yearRange" type="text" placeholder="2000-2026" inputmode="numeric" autocomplete="off" title="A range such as 2000-2026, or one year such as 1999. Leave blank for every year." />
+            </label>
+            <label class="field">
+              <span>Media</span>
+              <select id="media" name="media">
+                <option value="">Any</option>
+                <option value="WEB">WEB</option>
+                <option value="CD">CD</option>
+                <option value="Vinyl">Vinyl</option>
+                <option value="Cassette">Cassette</option>
+                <option value="SACD">SACD</option>
+                <option value="DVD">DVD</option>
+                <option value="Blu-Ray">Blu-Ray</option>
+              </select>
+            </label>
+          </div>
+        </details>
+
+        <div class="actions">
+          <div class="action-buttons">
+            <button id="compare-start" class="primary" type="submit">Compare</button>
+            <button id="compare-stop" class="secondary" type="button" hidden>Stop</button>
+          </div>
+        </div>
+        <p class="disclaimer search-disclaimer">Matching is approximate. Check the destination tracker yourself before uploading a release.</p>
+        <p class="error start-error" id="compare-error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <p class="error saved-run-error" id="saved-compare-error" role="alert" hidden></p>
+
+    <section class="panel progress-panel" id="compare-progress" hidden aria-live="polite">
+      <div class="progress-head">
+        <strong id="compare-message">Working…</strong>
+        <span id="compare-count"></span>
+      </div>
+      <div class="bar"><div id="compare-bar"></div></div>
+    </section>
+
+    <section class="panel results-panel" id="compare-results" hidden aria-labelledby="compare-results-title">
+      <div class="results-head compare-results-head">
+        <h2 id="compare-results-title">Results</h2>
+      </div>
+      <p class="note" id="compare-summary"></p>
+      <div class="results-tools compare-tools" id="compare-tools">
+        <input id="compare-filter" type="search" placeholder="Filter this list" aria-label="Filter this list" />
+        <label class="page-size">
+          <span>Sort</span>
+          <select id="compare-sort">
+            <option value="default">Original order</option>
+            <option value="artist">Artist A–Z</option>
+            <option value="title">Release A–Z</option>
+            <option value="year-desc">Year, newest first</option>
+            <option value="year-asc">Year, oldest first</option>
+            <option value="uploaded-desc">Upload date, newest first</option>
+            <option value="uploaded-asc">Upload date, oldest first</option>
+          </select>
+        </label>
+      </div>
+      <div class="selection-bar" id="compare-selection-bar">
+        <label class="check"><input type="checkbox" id="compare-select-all" /> Select all</label>
+        <span class="selection-count" id="compare-selection-count" hidden>0 selected</span>
+        <span class="key-status" id="compare-selection-status" role="status"></span>
+        <div class="selection-actions selection-actions-right compare-selection-actions">
+          <details class="selection-menu compare-commands-menu" id="compare-commands">
+            <summary class="secondary" aria-disabled="true" aria-haspopup="menu" title="Select releases to use Actions">Actions</summary>
+            <div class="selection-menu-options" role="menu">
+              <button type="button" class="link-button" id="compare-download-torrents" role="menuitem">Download torrent</button>
+              <button type="button" class="link-button" id="compare-redcurry" role="menuitem">View RedCurry command</button>
+            </div>
+          </details>
+          <button type="button" class="secondary selection-add-list" id="compare-add-list" hidden>Add to list</button>
+        </div>
+        <details class="export-menu" id="compare-export-menu">
+          <summary class="button-link">Export</summary>
+          <div class="export-options">
+            <button type="button" id="compare-export-csv">Export all</button>
+            <button type="button" id="compare-export-selected" disabled>Export selected</button>
+          </div>
+        </details>
+      </div>
+      <p id="compare-filter-empty" class="empty" hidden>No releases match the filter.</p>
+      <div id="compare-items" class="results list-view"></div>
+      <p id="compare-empty" class="empty" hidden>No FLAC releases from the source tracker were missing FLAC on the destination tracker.</p>
+      <details class="compare-unverified" id="compare-unverified" hidden>
+        <summary><span id="compare-unverified-count">0</span> unverified</summary>
+        <div id="compare-unverified-items" class="results list-view"></div>
+      </details>
+    </section>
+  </main>
+
+  <dialog class="app-dialog compare-command-dialog" id="command-dialog" aria-labelledby="command-dialog-title">
+    <div class="app-dialog-body">
+      <h2 id="command-dialog-title">RedCurry commands</h2>
+      <p class="compare-note">Run these from the folder that contains redcurry.rb. The tracker names must match the names in curry.yaml.</p>
+      <details class="compare-more compare-label-options" id="command-label-options">
+        <summary>Tracker names in curry.yaml</summary>
+        <div class="compare-labels">
+          <label class="field">
+            <span>Source name in curry.yaml</span>
+            <input id="command-source-label" type="text" maxlength="30" />
+          </label>
+          <label class="field">
+            <span>Destination name in curry.yaml</span>
+            <input id="command-target-label" type="text" maxlength="30" />
+          </label>
+        </div>
+      </details>
+      <label class="field">
+        <span id="command-list-label">Commands</span>
+        <textarea id="command-list" class="app-dialog-input compare-command-list" readonly spellcheck="false" aria-labelledby="command-list-label"></textarea>
+      </label>
+      <p class="note">Check the destination tracker for duplicates, and see whether the source torrent asks you to keep the release exclusive.</p>
+      <p class="error" id="command-label-error" hidden></p>
+      <div class="app-dialog-actions">
+        <button type="button" class="secondary" id="command-close">Close</button>
+        <button type="button" class="primary" id="command-copy">Copy commands</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/dialog.js"></script>
+  <script src="/compare.js"></script>
+</body>
+</html>

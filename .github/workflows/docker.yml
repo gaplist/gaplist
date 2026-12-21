@@ -1,0 +1,59 @@
+name: Docker
+
+on:
+  push:
+    branches:
+      - master
+      - stable
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t gaplist:ci .
+
+      - name: Start with Compose
+        run: docker compose up -d --build
+
+      - name: Check the image name
+        run: docker compose config | grep -q "ghcr.io/gaplist/gaplist:latest"
+
+      - name: Wait for health check
+        run: |
+          for i in $(seq 1 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' gaplist)
+            if [ "$status" = "healthy" ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Check the page
+        run: |
+          curl -fsS http://127.0.0.1:3847/healthz
+          curl -fsS http://127.0.0.1:3847/ | grep -q "Gaplist"
+          test -f config/config.json
+
+      - name: Check login
+        run: |
+          docker compose down
+          GAPLIST_PASSWORD=ci-password docker compose up -d
+          sleep 5
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3847/)
+          test "$code" = "302"
+          curl -fsS http://127.0.0.1:3847/login | grep -q "Log in"
+          curl -fsS -c /tmp/cookies -H 'Content-Type: application/json' \
+            -d '{"password":"ci-password"}' http://127.0.0.1:3847/api/login
+          curl -fsS -b /tmp/cookies http://127.0.0.1:3847/ | grep -q "Gaplist"
+
+      - name: Stop
+        if: always()
+        run: docker compose down

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>History · Gaplist</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" title="Back to Discover">
+      <span class="disc" aria-hidden="true"></span>
+      <span>
+        <h1>Gaplist</h1>
+        <span class="brand-subtitle">History</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Discover</a>
+      <a href="/compare" data-compare-link hidden>Compare</a>
+      <a href="/lists">Lists</a>
+      <a href="/history" class="active" aria-current="page">History</a>
+      <a href="/settings">Settings</a>
+      <a href="/login" data-logout hidden>Log out</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Previous runs</h2>
+      <p class="hint" id="history-retention-note">Finished and stopped runs. The latest 100 runs are kept.</p>
+      <div class="history-toolbar" id="history-toolbar">
+        <input id="history-search" type="search" placeholder="Search artist, tracker, or status" aria-label="Search history" />
+        <label class="page-size" id="history-type-filter" hidden>
+          <span>Type</span>
+          <select id="history-type">
+            <option value="all">All</option>
+            <option value="discover">Discover</option>
+            <option value="compare">Compare</option>
+          </select>
+        </label>
+        <label class="page-size">
+          <span>Sort</span>
+          <select id="history-sort">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </label>
+        <label class="page-size" id="history-page-size-field">
+          <span>Per page</span>
+          <select id="history-page-size">
+            <option value="15" selected>15</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </label>
+      </div>
+      <div class="history-table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Started</th>
+              <th id="history-type-heading" hidden>Type</th>
+              <th>Duration</th>
+              <th>Artist</th>
+              <th>Release year</th>
+              <th>Trackers</th>
+              <th class="history-number">Checked</th>
+              <th class="history-number" id="history-new-heading">New</th>
+              <th class="history-number">Differences</th>
+              <th class="history-number">Excluded</th>
+              <th class="history-number">Unverified</th>
+              <th>Status</th>
+              <th><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="history-rows"></tbody>
+        </table>
+      </div>
+      <p id="history-empty" class="empty" hidden>No runs have been saved yet.</p>
+      <p id="history-no-match" class="empty" hidden>No runs match your search or filters.</p>
+      <div class="pagination" id="history-pagination-bottom" hidden></div>
+    </section>
+  </main>
+  <script src="/dialog.js"></script>
+  <script src="/history.js"></script>
+</body>
+</html>

@@ -1,0 +1,847 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { GazelleClient, TRACKERS } from "./gazelle.js";
+import { lookupAlbum, hasPendingJobs, splitArtistNames } from "./jobs.js";
+import { readConfig } from "./config.js";
+import { DATA_DIR } from "./paths.js";
+import { isUncertainCheck } from "./results.js";
+import { yearInRange } from "./deezer.js";
+function decodeCodePoint(entity, code) {
+  return code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : entity;
+}
+
+function decodeEntities(value) {
+  return String(value ?? "")
+    .replace(/&#(\d+);/g, (entity, code) => decodeCodePoint(entity, Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (entity, code) => decodeCodePoint(entity, parseInt(code, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+const RESULT_FILE = path.join(DATA_DIR, "tracker-comparison.json");
+const CHECKED_FILE = path.join(DATA_DIR, "tracker-comparison-checked.json");
+const COMPARE_HISTORY_DIR = path.join(DATA_DIR, "compare-history");
+
+function compareHistoryFile(id) {
+  if (!/^[a-f0-9-]{36}$/.test(String(id || ""))) return null;
+  return path.join(COMPARE_HISTORY_DIR, `${id}.json`);
+}
+
+let historyWriteQueue = Promise.resolve();
+let importedLatest = false;
+
+export function saveComparisonHistory(snapshot) {
+  const file = compareHistoryFile(snapshot?.id);
+  if (!file) return Promise.resolve();
+  const record = { ...snapshot, kind: "compare" };
+  historyWriteQueue = historyWriteQueue
+    .catch(() => undefined)
+    .then(async () => {
+      await fs.mkdir(COMPARE_HISTORY_DIR, { recursive: true });
+      const temporary = `${file}.tmp`;
+      await fs.writeFile(temporary, JSON.stringify(record, null, 2));
+      await fs.rename(temporary, file);
+    })
+    .catch((error) => {
+      console.error(`Could not save the comparison in history: ${error.message}`);
+    });
+  return historyWriteQueue;
+}
+
+async function importLatestComparison() {
+  if (importedLatest) return;
+  importedLatest = true;
+  try {
+    const latest = JSON.parse(await fs.readFile(RESULT_FILE, "utf8"));
+    const file = compareHistoryFile(latest?.id);
+    if (!file || !Array.isArray(latest.results)) return;
+    const marker = path.join(COMPARE_HISTORY_DIR, ".imported-latest");
+    try {
+      await fs.access(marker);
+      return;
+    } catch {
+    }
+    await fs.mkdir(COMPARE_HISTORY_DIR, { recursive: true });
+    await fs.writeFile(marker, latest.id);
+    try {
+      await fs.access(file);
+    } catch {
+      const copy = { ...latest, kind: "compare" };
+      if (copy.status === "running" || copy.status === "queued") {
+        copy.status = "interrupted";
+        copy.message = "This comparison stopped because Gaplist was restarted.";
+      }
+      const temporary = `${file}.tmp`;
+      await fs.writeFile(temporary, JSON.stringify(copy, null, 2));
+      await fs.rename(temporary, file);
+    }
+  } catch {
+  }
+}
+
+export async function readComparisonHistory(id) {
+  await historyWriteQueue;
+  await importLatestComparison();
+  const file = compareHistoryFile(id);
+  if (!file) return null;
+  try {
+    const saved = JSON.parse(await fs.readFile(file, "utf8"));
+    if (saved.status === "running" || saved.status === "queued") {
+      const live = comparisons.get(id);
+      if (!live) {
+        saved.status = "interrupted";
+        saved.message = "This comparison stopped because Gaplist was restarted.";
+      }
+    }
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+export async function listComparisonHistory() {
+  await historyWriteQueue;
+  await importLatestComparison();
+  let files = [];
+  try {
+    files = (await fs.readdir(COMPARE_HISTORY_DIR)).filter((name) => name.endsWith(".json"));
+  } catch {
+    return [];
+  }
+  const runs = [];
+  for (const name of files) {
+    const saved = await readComparisonHistory(name.slice(0, -5));
+    if (!saved || !isSupportedComparison(saved)) continue;
+    runs.push({
+      id: saved.id,
+      kind: "compare",
+      status: saved.status,
+      startedAt: saved.startedAt,
+      finishedAt: saved.finishedAt,
+      source: saved.source || saved.options?.source,
+      sourceName: saved.sourceName || TRACKERS[saved.options?.source]?.name,
+      target: saved.target || saved.options?.target,
+      targetName: saved.targetName || TRACKERS[saved.options?.target]?.name,
+      options: saved.options,
+      checked: saved.checked || 0,
+      results: Array.isArray(saved.results) ? saved.results.length : 0,
+      unverified: Array.isArray(saved.unverified) ? saved.unverified.length : 0,
+      present: saved.present || 0,
+    });
+  }
+  return runs;
+}
+
+export function deleteComparisonHistory(id) {
+  const file = compareHistoryFile(id);
+  if (!file) return Promise.resolve(false);
+  const removal = historyWriteQueue
+    .catch(() => undefined)
+    .then(async () => {
+      try {
+        await fs.unlink(file);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+  historyWriteQueue = removal.catch(() => undefined);
+  return removal;
+}
+
+async function readComparisonHistoryFiles() {
+  let files = [];
+  try {
+    files = (await fs.readdir(COMPARE_HISTORY_DIR)).filter((name) => name.endsWith(".json"));
+  } catch {
+    return [];
+  }
+  const entries = [];
+  for (const name of files) {
+    const file = path.join(COMPARE_HISTORY_DIR, name);
+    let startedAt = 0;
+    let active = false;
+    try {
+      const saved = JSON.parse(await fs.readFile(file, "utf8"));
+      startedAt = Number(saved.startedAt) || 0;
+      active = (saved.status === "running" || saved.status === "queued") && comparisons.has(saved.id);
+    } catch {
+    }
+    if (!startedAt) {
+      try {
+        startedAt = (await fs.stat(file)).mtimeMs;
+      } catch {
+      }
+    }
+    entries.push({ file, id: name.slice(0, -5), time: startedAt, active, compare: true });
+  }
+  return entries;
+}
+
+export function clearComparisonHistory() {
+  const removal = historyWriteQueue
+    .catch(() => undefined)
+    .then(async () => {
+      await importLatestComparison();
+      const entries = await readComparisonHistoryFiles();
+      let removed = 0;
+      for (const entry of entries) {
+        if (entry.active) continue;
+        try {
+          await fs.unlink(entry.file);
+          removed += 1;
+        } catch {
+        }
+      }
+      return removed;
+    });
+  historyWriteQueue = removal.catch(() => undefined);
+  return removal;
+}
+export function pruneComparisonHistoryFiles(keep) {
+  const removal = historyWriteQueue
+    .catch(() => undefined)
+    .then(async () => {
+      await importLatestComparison();
+      const entries = await readComparisonHistoryFiles();
+      if (entries.length <= keep) return 0;
+      const finished = entries
+        .filter((entry) => !entry.active)
+        .sort((a, b) => a.time - b.time);
+      const remove = finished.slice(0, Math.max(0, entries.length - keep));
+      let removed = 0;
+      for (const entry of remove) {
+        try {
+          await fs.unlink(entry.file);
+          removed += 1;
+        } catch {
+        }
+      }
+      return removed;
+    });
+  historyWriteQueue = removal.catch(() => undefined);
+  return removal;
+}
+
+const comparisons = new Map();
+let activeId = null;
+let starting = false;
+
+const ACRONYMS = { redacted: "RED", orpheus: "OPS" };
+export const COMPARE_TRACKERS = ["redacted", "orpheus"];
+
+export function isSupportedComparison(comparison) {
+  const source = comparison?.source || comparison?.options?.source;
+  const target = comparison?.target || comparison?.options?.target;
+  return COMPARE_TRACKERS.includes(source) && COMPARE_TRACKERS.includes(target) && source !== target;
+}
+const MEDIA = ["WEB", "CD", "Vinyl", "Cassette", "SACD", "DVD", "Blu-Ray"];
+const UNITS = { days: 1, weeks: 7, months: 30 };
+
+export function trackerAcronym(id) {
+  return ACRONYMS[id] || String(id || "").toUpperCase();
+}
+
+function abortError() {
+  const error = new Error("Comparison stopped.");
+  error.name = "AbortError";
+  return error;
+}
+
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(abortError());
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortError());
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+export function parseUploadTime(value) {
+  const text = String(value || "").trim();
+  if (!text) return null;
+  const time = Date.parse(text.includes("T") ? text : `${text.replace(" ", "T")}Z`);
+  return Number.isFinite(time) ? time : null;
+}
+
+function torrentsOf(item) {
+  if (Array.isArray(item?.torrents)) return item.torrents;
+  if (Array.isArray(item?.torrent)) return item.torrent;
+  return [];
+}
+
+export function chooseFlacTorrent(item, { media = "", cutoff = null } = {}) {
+  const flac = torrentsOf(item).filter((torrent) => String(torrent?.format || "").trim().toUpperCase() === "FLAC");
+  const matchingMedia = media ? flac.filter((torrent) => String(torrent?.media || "").toLowerCase() === media.toLowerCase()) : flac;
+  if (!matchingMedia.length) return { torrent: null, recent: false, unknownTime: false };
+
+  const dated = matchingMedia.map((torrent) => ({ torrent, time: parseUploadTime(torrent.time) }));
+  if (cutoff === null) {
+    const chosen = [...dated].sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity))[0];
+    return { torrent: chosen.torrent, recent: false, unknownTime: false };
+  }
+
+  const oldEnough = dated.filter((entry) => entry.time !== null && entry.time <= cutoff);
+  if (oldEnough.length) {
+    const chosen = [...oldEnough].sort((a, b) => a.time - b.time)[0];
+    return { torrent: chosen.torrent, recent: false, unknownTime: false };
+  }
+  if (dated.some((entry) => entry.time === null)) return { torrent: null, recent: false, unknownTime: true };
+  return { torrent: null, recent: true, unknownTime: false };
+}
+
+function publicJob(job) {
+  return {
+    id: job.id,
+    status: job.status,
+    message: job.message,
+    error: job.error,
+    source: job.options.source,
+    sourceName: TRACKERS[job.options.source]?.name,
+    target: job.options.target,
+    targetName: TRACKERS[job.options.target]?.name,
+    sourceLabel: job.options.sourceLabel,
+    targetLabel: job.options.targetLabel,
+    options: job.options,
+    checked: job.checked,
+    total: job.options.count,
+    skippedRecent: job.skippedRecent,
+    skippedUnknownTime: job.skippedUnknownTime,
+    skippedYear: job.skippedYear,
+    skippedPrevious: job.skippedPrevious,
+    present: job.present,
+    unverified: job.unverified,
+    results: job.results,
+    startedAt: job.startedAt,
+    finishedAt: job.finishedAt,
+  };
+}
+
+let saveQueue = Promise.resolve();
+
+function saveLatest(job) {
+  const newest = [...comparisons.values()].sort((a, b) => b.startedAt - a.startedAt)[0];
+  if (newest && newest.id !== job.id) return saveQueue;
+  const current = publicJob(job);
+  const snapshot = JSON.stringify(current, null, 2);
+  saveComparisonHistory(current);
+  saveQueue = saveQueue
+    .then(async () => {
+      await fs.mkdir(DATA_DIR, { recursive: true });
+      const temporary = `${RESULT_FILE}.tmp`;
+      await fs.writeFile(temporary, snapshot);
+      await fs.rename(temporary, RESULT_FILE);
+    })
+    .catch((error) => {
+      console.error(`Could not save the tracker comparison: ${error.message}`);
+    });
+  return saveQueue;
+}
+
+function comparisonPair(source, target) {
+  return `${source}:${target}`;
+}
+
+function groupKey(item) {
+  return String(item.groupId ?? "") || `${item.artist}\u0000${item.title}`;
+}
+
+async function readCheckedGroups() {
+  let saved = {};
+  try {
+    const parsed = JSON.parse(await fs.readFile(CHECKED_FILE, "utf8"));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) saved = parsed;
+  } catch {
+    saved = {};
+  }
+  try {
+    const latest = JSON.parse(await fs.readFile(RESULT_FILE, "utf8"));
+    if (latest?.options?.source && latest?.options?.target) {
+      const pair = comparisonPair(latest.options.source, latest.options.target);
+      const previous = Array.isArray(saved[pair]) ? saved[pair] : [];
+      const known = [...(latest.results || []), ...(latest.unverified || [])].map(groupKey);
+      saved[pair] = [...new Set([...previous, ...known])];
+    }
+  } catch {
+  }
+  return saved;
+}
+
+let checkedWriteQueue = Promise.resolve();
+
+function rememberCheckedGroups(job) {
+  const pair = comparisonPair(job.options.source, job.options.target);
+  const groups = [...job.checkedGroups];
+  checkedWriteQueue = checkedWriteQueue
+    .catch(() => undefined)
+    .then(async () => {
+      const saved = await readCheckedGroups();
+      const previous = Array.isArray(saved[pair]) ? saved[pair] : [];
+      saved[pair] = [...new Set([...previous, ...groups])];
+      await fs.mkdir(DATA_DIR, { recursive: true });
+      const temporary = `${CHECKED_FILE}.tmp`;
+      await fs.writeFile(temporary, JSON.stringify(saved, null, 2));
+      await fs.rename(temporary, CHECKED_FILE);
+    })
+    .catch((error) => {
+      console.error(`Could not save previously checked comparison releases: ${error.message}`);
+    });
+  return checkedWriteQueue;
+}
+
+async function comparisonRemovedFromHistory(comparison) {
+  if (!comparison?.id || comparison.status === "running" || comparison.status === "queued") return false;
+  await historyWriteQueue;
+  await importLatestComparison();
+  const file = compareHistoryFile(comparison.id);
+  if (!file) return false;
+  try {
+    await fs.access(file);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+export async function latestComparison() {
+  let latest = null;
+  if (activeId && comparisons.has(activeId)) latest = publicJob(comparisons.get(activeId));
+  else {
+    const memory = [...comparisons.values()].sort((a, b) => b.startedAt - a.startedAt)[0];
+    if (memory) latest = publicJob(memory);
+  }
+  if (!latest) {
+    try {
+      const saved = JSON.parse(await fs.readFile(RESULT_FILE, "utf8"));
+      if (saved && typeof saved === "object" && Array.isArray(saved.results)) {
+        if (saved.status === "running" || saved.status === "queued") {
+          saved.status = "interrupted";
+          saved.message = "This comparison stopped because Gaplist was restarted.";
+        }
+        latest = saved;
+      }
+    } catch {
+      return null;
+    }
+  }
+  if (latest && await comparisonRemovedFromHistory(latest)) return null;
+  if (latest && !isSupportedComparison(latest)) return null;
+  return latest;
+}
+
+export function listActiveComparisons() {
+  return [...comparisons.values()]
+    .filter((job) => job.status === "running" || job.status === "queued")
+    .filter((job) => isSupportedComparison(publicJob(job)))
+    .map((job) => {
+      const saved = publicJob(job);
+      return {
+        id: saved.id,
+        kind: "compare",
+        status: saved.status,
+        startedAt: saved.startedAt,
+        finishedAt: saved.finishedAt,
+        source: saved.source,
+        sourceName: saved.sourceName,
+        target: saved.target,
+        targetName: saved.targetName,
+        options: saved.options,
+        checked: saved.checked || 0,
+        results: Array.isArray(saved.results) ? saved.results.length : 0,
+        unverified: Array.isArray(saved.unverified) ? saved.unverified.length : 0,
+        present: saved.present || 0,
+      };
+    });
+}
+
+export function getComparison(id) {
+  const job = comparisons.get(id);
+  return job ? publicJob(job) : null;
+}
+
+export async function savedComparison(id) {
+  const comparison = getComparison(id) || (await readComparisonHistory(id));
+  if (comparison && await comparisonRemovedFromHistory(comparison)) return null;
+  if (comparison && !isSupportedComparison(comparison)) return null;
+  return comparison;
+}
+
+export function cancelComparison(id) {
+  const job = comparisons.get(id);
+  if (!job) return false;
+  if (job.status === "queued" || job.status === "running") {
+    job.controller.abort();
+    job.status = "cancelled";
+    job.message = `Stopped after checking ${job.checked} of ${job.options.count}.`;
+    job.finishedAt = Date.now();
+  }
+  return true;
+}
+
+export function comparisonRunning() {
+  return Boolean(activeId && comparisons.get(activeId) && ["queued", "running"].includes(comparisons.get(activeId).status));
+}
+
+function normalizeOptions(input) {
+  const source = String(input.source || "");
+  const target = String(input.target || "");
+  if (!COMPARE_TRACKERS.includes(source) || !COMPARE_TRACKERS.includes(target)) throw new Error("Compare supports Redacted and Orpheus.");
+  if (source === target) throw new Error("Choose two different trackers.");
+
+  const countNumber = input.count === "" || input.count === undefined || input.count === null ? 25 : Number(input.count);
+  if (!Number.isInteger(countNumber) || countNumber < 1 || countNumber > 100) {
+    throw new Error("Releases to check must be a whole number from 1 to 100.");
+  }
+
+  const excludeAmount = input.excludeAmount === "" || input.excludeAmount === undefined || input.excludeAmount === null ? 1 : Number(input.excludeAmount);
+  if (!Number.isFinite(excludeAmount) || excludeAmount < 0 || excludeAmount > 1000) {
+    throw new Error("The recent-upload period must be from 0 to 1000.");
+  }
+  const excludeUnit = UNITS[input.excludeUnit] ? input.excludeUnit : "weeks";
+
+  let yearFrom = null;
+  let yearTo = null;
+  const yearRange = String(input.yearRange ?? "").trim();
+  if (yearRange) {
+    const currentYear = new Date().getFullYear();
+    const match = yearRange.match(/^(\d{4})?\s*(?:[-–—]|to)\s*(\d{4})?$|^(\d{4})$/i);
+    if (!match || (!match[1] && !match[2] && !match[3])) {
+      throw new Error("Enter the release year as a range such as 2000-2026, or as a single year such as 1999.");
+    }
+    if (match[3]) {
+      yearFrom = Number(match[3]);
+      yearTo = Number(match[3]);
+    } else {
+      yearFrom = match[1] ? Number(match[1]) : null;
+      yearTo = match[2] ? Number(match[2]) : null;
+    }
+    for (const year of [yearFrom, yearTo]) {
+      if (year !== null && (year < 1000 || year > currentYear + 1)) {
+        throw new Error(`Release years must be from 1000 to ${currentYear + 1}.`);
+      }
+    }
+    if (yearFrom && yearTo && yearFrom > yearTo) {
+      throw new Error("The first year in the range must be the same as or earlier than the second year.");
+    }
+  }
+  const artistNames = splitArtistNames(input.artist);
+  if (artistNames.length > 20) {
+    throw new Error("Enter up to 20 artist names, separated by semicolons.");
+  }
+
+  const media = MEDIA.includes(input.media) ? input.media : "";
+  const order = "random";
+  const label = (value, fallback) => {
+    const text = String(value ?? "").trim();
+    if (!text) return fallback;
+    if (!/^[A-Za-z0-9_-]{1,30}$/.test(text)) throw new Error("RedCurry tracker names can use letters, numbers, hyphens, and underscores.");
+    return text;
+  };
+
+  return {
+    source,
+    target,
+    count: countNumber,
+    artist: artistNames.join("; ").slice(0, 2000),
+    media,
+    order,
+    excludeAmount,
+    excludeUnit,
+    yearRange,
+    yearFrom,
+    yearTo,
+    sourceLabel: label(input.sourceLabel, trackerAcronym(source)),
+    targetLabel: label(input.targetLabel, trackerAcronym(target)),
+    threshold: 88,
+  };
+}
+
+export async function startComparison(input) {
+  if (comparisonRunning() || starting) throw new Error("A tracker comparison is already running.");
+  starting = true;
+  try {
+    return await createComparison(input);
+  } finally {
+    starting = false;
+  }
+}
+
+async function createComparison(input) {
+  const options = normalizeOptions(input || {});
+  const config = await readConfig();
+  if (comparisonRunning()) throw new Error("A tracker comparison is already running.");
+  for (const id of [options.source, options.target]) {
+    if (!config.keys[id]) {
+      throw new Error(`Add access for ${TRACKERS[id].name} on the Settings page before comparing it.`);
+    }
+  }
+  const job = {
+    id: randomUUID(),
+    status: "queued",
+    message: "Queued.",
+    error: null,
+    options,
+    checked: 0,
+    skippedRecent: 0,
+    skippedUnknownTime: 0,
+    skippedYear: 0,
+    skippedPrevious: 0,
+    checkedGroups: [],
+    present: 0,
+    unverified: [],
+    results: [],
+    startedAt: Date.now(),
+    finishedAt: null,
+    controller: new AbortController(),
+  };
+  comparisons.set(job.id, job);
+  activeId = job.id;
+  saveLatest(job);
+  for (const [id, item] of comparisons) {
+    if (id !== job.id && item.finishedAt && Date.now() - item.finishedAt > 6 * 60 * 60 * 1000) comparisons.delete(id);
+  }
+  runComparison(job, config).catch((error) => {
+    if (job.status === "cancelled") return;
+    job.status = error.name === "AbortError" ? "cancelled" : "error";
+    job.error = error.name === "AbortError" ? null : error.message;
+    job.message = error.name === "AbortError" ? `Stopped after checking ${job.checked} of ${job.options.count}.` : error.message;
+    job.finishedAt = Date.now();
+  }).finally(() => {
+    if (activeId === job.id) activeId = null;
+    saveLatest(job);
+  });
+  return publicJob(job);
+}
+
+function sourceGroup(item, torrent, source) {
+  const artist = String(item.artist || "").trim() || torrentsOf(item)
+    .flatMap((entry) => (Array.isArray(entry.artists) ? entry.artists : []))
+    .map((entry) => entry?.name)
+    .filter(Boolean)
+    .join(", ");
+  return {
+    groupId: item.groupId ?? item.groupid ?? null,
+    torrentId: torrent.torrentId ?? torrent.id ?? null,
+    title: decodeEntities(String(item.groupName ?? item.groupname ?? "").trim()),
+    artist: decodeEntities(artist),
+    year: item.groupYear ?? null,
+    releaseType: item.releaseType ?? null,
+    media: torrent.media || "",
+    encoding: torrent.encoding || "",
+    format: "FLAC",
+    uploadedAt: parseUploadTime(torrent.time),
+    sourceUrl: torrent.torrentId || torrent.id
+      ? `${TRACKERS[source].baseUrl}/torrents.php?torrentid=${encodeURIComponent(torrent.torrentId ?? torrent.id)}`
+      : `${TRACKERS[source].baseUrl}/torrents.php?id=${encodeURIComponent(item.groupId ?? item.groupid ?? "")}`,
+  };
+}
+
+function hasFlac(formats) {
+  return Array.isArray(formats) && formats.some((format) => String(format).trim().toUpperCase() === "FLAC");
+}
+
+async function runComparison(job, config) {
+  const signal = job.controller.signal;
+  const { options } = job;
+  while (hasPendingJobs()) {
+    job.message = "Waiting for the discovery search to finish…";
+    await sleep(1500, signal);
+  }
+  if (signal.aborted) throw abortError();
+  job.status = "running";
+
+  const sourceClient = new GazelleClient(options.source, config.keys[options.source]);
+  const targetClient = new GazelleClient(options.target, config.keys[options.target]);
+  const cutoff = options.excludeAmount > 0
+    ? Date.now() - options.excludeAmount * UNITS[options.excludeUnit] * 24 * 60 * 60 * 1000
+    : null;
+  const seen = new Set();
+  const candidates = [];
+  const filterByYear = Boolean(options.yearFrom || options.yearTo);
+  const maxPages = cutoff === null && !filterByYear ? 20 : 40;
+
+  const checkedBefore = await readCheckedGroups();
+  const previouslyChecked = new Set(checkedBefore[comparisonPair(options.source, options.target)] || []);
+  const artistNames = splitArtistNames(options.artist);
+  const multipleArtists = artistNames.length > 1;
+  const artistQueries = (artistNames.length ? artistNames : [""]).map((artist) => ({
+    artist,
+    page: 1,
+    done: false,
+    seen: new Set(),
+    pending: [],
+    index: 0,
+  }));
+
+  const consider = (query, item) => {
+    const groupId = String(item.groupId ?? item.groupid ?? "");
+    const key = groupId || `${item.artist}\u0000${item.groupName}`;
+    if (query.seen.has(key)) return false;
+    query.seen.add(key);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    if (previouslyChecked.has(key)) {
+      job.skippedPrevious += 1;
+      return false;
+    }
+    if (filterByYear && !yearInRange({ year: item.groupYear }, options.yearFrom, options.yearTo)) {
+      job.skippedYear += 1;
+      return false;
+    }
+    const choice = chooseFlacTorrent(item, { media: options.media, cutoff });
+    if (!choice.torrent) {
+      if (choice.recent) job.skippedRecent += 1;
+      if (choice.unknownTime) job.skippedUnknownTime += 1;
+      return false;
+    }
+    const group = sourceGroup(item, choice.torrent, options.source);
+    if (!group.title || !group.torrentId) return false;
+    candidates.push(group);
+    return true;
+  };
+
+  const loadPage = async (query) => {
+    if (signal.aborted) throw abortError();
+    job.message = query.artist && multipleArtists
+      ? `Loading FLAC releases by ${query.artist} from ${TRACKERS[options.source].name}…`
+      : `Loading FLAC releases from ${TRACKERS[options.source].name}…`;
+    const params = {
+      action: "browse",
+      format: "FLAC",
+      order_by: "random",
+      order_way: "desc",
+      group_results: 1,
+      page: query.page,
+    };
+    if (query.artist) params.artistname = query.artist;
+    if (options.media) params.media = options.media;
+    const response = await sourceClient.request(params, signal);
+    const results = Array.isArray(response?.results) ? response.results : [];
+    const seenBefore = query.seen.size;
+    query.pending = results;
+    query.index = 0;
+    query.page += 1;
+    query.pageEmpty = !results.length;
+    query.seenBefore = seenBefore;
+  };
+
+  const finishPageIfRepeated = (query) => {
+    if (query.pageEmpty || query.seen.size === query.seenBefore || query.page > maxPages) query.done = true;
+  };
+
+  // Random browse results can report a single page even when later pages return more releases.
+  // Several artists take turns adding one release, so each artist can contribute.
+  while (candidates.length < options.count && artistQueries.some((query) => !query.done || query.index < query.pending.length)) {
+    for (const query of artistQueries) {
+      if (candidates.length >= options.count) break;
+      if (query.index >= query.pending.length) {
+        if (query.done) continue;
+        await loadPage(query);
+      }
+      let added = false;
+      while (query.index < query.pending.length && candidates.length < options.count) {
+        const item = query.pending[query.index];
+        query.index += 1;
+        if (consider(query, item)) {
+          added = true;
+          if (multipleArtists) break;
+        }
+      }
+      if (query.index >= query.pending.length) finishPageIfRepeated(query);
+      if (!multipleArtists && added) break;
+    }
+  }
+
+  // Read the destination tracker again so a release uploaded since an earlier lookup is found.
+  // Lookups made during this comparison are reused for later releases by the same artist.
+  targetClient.cache.clear();
+
+  for (const candidate of candidates) {
+    if (signal.aborted) throw abortError();
+    while (hasPendingJobs()) {
+      job.message = "Waiting for the discovery search to finish…";
+      await sleep(1500, signal);
+    }
+    job.message = `Checking ${job.checked + 1} of ${candidates.length} on ${TRACKERS[options.target].name}: ${candidate.artist} – ${candidate.title}`;
+    const album = {
+      artist: candidate.artist,
+      title: candidate.title,
+      year: candidate.year,
+      releaseType: candidate.releaseType,
+    };
+    let match;
+    try {
+      match = await lookupAlbum(targetClient, album, options.threshold, signal);
+    } catch (error) {
+      if (error.name === "AbortError" || signal.aborted) throw error;
+      if (error.auth) throw error;
+      job.unverified.push({ ...candidate, reason: error.message });
+      job.checked += 1;
+      job.checkedGroups.push(groupKey(candidate));
+      await rememberCheckedGroups(job);
+      await saveLatest(job);
+      continue;
+    }
+
+    const check = {
+      status: match?.matched ? "found" : "missing",
+      titleScore: match?.titleScore ?? null,
+      artistScore: match?.artistScore ?? null,
+    };
+    if (isUncertainCheck(check, album, options.threshold)) {
+      job.unverified.push({
+        ...candidate,
+        reason: `The closest match on ${TRACKERS[options.target].name} is near the fuzzy match threshold.`,
+        targetUrl: match?.group?.url || null,
+      });
+    } else if (!match?.matched) {
+      job.results.push({ ...candidate, destination: "missing", targetUrl: null, targetFormats: [] });
+    } else {
+      const formats = Array.isArray(match.group.formats) ? match.group.formats : null;
+      if (formats === null || formats.length === 0) {
+        job.unverified.push({
+          ...candidate,
+          reason: `${TRACKERS[options.target].name} did not list the formats for the matching release.`,
+          targetUrl: match.group.url || null,
+        });
+      } else if (hasFlac(formats)) {
+        job.present += 1;
+      } else {
+        job.results.push({
+          ...candidate,
+          destination: "missing-flac",
+          targetUrl: match.group.url || null,
+          targetFormats: formats,
+          targetTitle: decodeEntities(match.group.title || ""),
+        });
+      }
+    }
+    job.checked += 1;
+    job.checkedGroups.push(groupKey(candidate));
+    await rememberCheckedGroups(job);
+    await saveLatest(job);
+  }
+
+  if (signal.aborted) throw abortError();
+  job.status = "done";
+  job.finishedAt = Date.now();
+  const found = job.results.length;
+  job.message = `Checked ${job.checked} FLAC ${job.checked === 1 ? "release" : "releases"} from ${TRACKERS[options.source].name}. ${found} ${found === 1 ? "has" : "have"} no FLAC on ${TRACKERS[options.target].name}.`;
+  if (job.checked < options.count) {
+    job.message += ` ${job.checked === 0 ? "No" : `Only ${job.checked}`} eligible FLAC ${job.checked === 1 ? "release was" : "releases were"} found among the source releases read for these options.`;
+  }
+}
+
+export function redcurryCommand(torrentUrl, sourceLabel, targetLabel) {
+  return `./redcurry.rb "${torrentUrl}" ${sourceLabel} ${targetLabel}`;
+}

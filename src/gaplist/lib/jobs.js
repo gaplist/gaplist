@@ -1,0 +1,702 @@
+import { randomUUID } from "node:crypto";
+import { discoverAlbums, abortError } from "./deezer.js";
+import { discoverFromTidal, discoverFromDiscogs } from "./fallback.js";
+import { lookupTidalAlbum } from "./links.js";
+import { prefetchJobLinks } from "./prefetch-links.js";
+import { GazelleClient } from "./gazelle.js";
+import { findBestMatch, normalizeArtist, normalizeTitle, dupeCheckSearchStrings } from "./match.js";
+import { saveRun, readRun, listRuns } from "./history.js";
+import { previousNewAlbumKeys } from "./history.js";
+import { readMarks, markKey } from "./marks.js";
+import { classifyChecks, isTrackerDifference, resultViews } from "./results.js";
+
+const ALL_QUALITIES = ["24-bit", "16-bit", "unknown"];
+
+function qualityKey(album) {
+  return album.tidalQuality === "24-bit" || album.tidalQuality === "16-bit" ? album.tidalQuality : "unknown";
+}
+
+function createQualityFilter(options, job) {
+  const selected = new Set(Array.isArray(options.qualities) && options.qualities.length ? options.qualities : ALL_QUALITIES);
+  const filtering = ALL_QUALITIES.some((quality) => !selected.has(quality));
+  let unavailable = false;
+  const cache = new Map();
+
+  const accept = async (album) => {
+    const key = `${album.streamingSource || "Deezer"}:${album.id}`;
+    // When every quality is selected, the store-link lookup supplies the TIDAL quality later.
+    if (!filtering && album.streamingSource !== "TIDAL") {
+      return true;
+    }
+    if (!album.tidalQualityChecked) {
+      if (cache.has(key)) {
+        Object.assign(album, cache.get(key));
+      } else if (!unavailable || album.streamingSource === "TIDAL") {
+        if (job) job.message = `Checking TIDAL quality: ${album.artist} – ${album.title}`;
+        const result = await lookupTidalAlbum(album);
+        if (result.unavailable) unavailable = true;
+        album.tidalQuality = result.quality || null;
+        album.tidalQualityChecked = !result.unavailable;
+        if (result.url) album.tidalUrl = result.url;
+        cache.set(key, {
+          tidalQuality: album.tidalQuality,
+          tidalQualityChecked: album.tidalQualityChecked,
+          tidalUrl: album.tidalUrl,
+        });
+      } else {
+        album.tidalQuality = null;
+        album.tidalQualityChecked = false;
+      }
+    }
+    if (!filtering) return true;
+    return selected.has(qualityKey(album));
+  };
+
+  return {
+    accept,
+    filtering,
+    unavailable: () => unavailable,
+    selected: [...selected],
+  };
+}
+
+export function splitArtistNames(value) {
+  return [...new Set(String(value || "").split(";").map((name) => name.trim()).filter(Boolean))];
+}
+
+async function collectCandidates(job, options, quality) {
+  const names = splitArtistNames(options.artist);
+  if (names.length <= 1) {
+    return collectForArtist(job, { ...options, artist: names[0] || "" }, quality);
+  }
+
+  const groups = [];
+  const notes = [];
+  const sources = new Set();
+  const missing = [];
+
+  for (const name of names) {
+    if (job.controller.signal.aborted) throw abortError();
+    job.message = `Looking for releases by ${name}…`;
+    const result = await collectForArtist(job, { ...options, artist: name, count: options.count }, quality);
+    const albums = result.albums || [];
+    groups.push(albums);
+    if (!albums.length) missing.push(name);
+    for (const source of String(result.source || "").split(",").map((item) => item.trim()).filter(Boolean)) {
+      if (albums.length) sources.add(source);
+    }
+  }
+
+  const combined = [];
+  const keys = new Set();
+  let index = 0;
+  let added = true;
+  while (combined.length < options.count && added) {
+    added = false;
+    for (const albums of groups) {
+      if (combined.length >= options.count) break;
+      const album = albums[index];
+      if (!album) continue;
+      added = true;
+      if (keys.has(album.key)) continue;
+      keys.add(album.key);
+      combined.push(album);
+    }
+    index += 1;
+  }
+
+  if (missing.length) {
+    notes.push(`No matching releases were found for ${missing.join(", ")}.`);
+  }
+  if (combined.length < options.count) {
+    notes.push(`Found ${combined.length} release${combined.length === 1 ? "" : "s"} for these artists, fewer than the ${options.count} requested.`);
+  }
+
+  return {
+    albums: combined,
+    artistName: names.join("; "),
+    note: notes.length ? notes.join(" ") : null,
+    source: [...sources].join(", ") || "Deezer",
+  };
+}
+
+async function collectForArtist(job, options, quality) {
+  const signal = job.controller.signal;
+  const shared = {
+    count: options.count,
+    artist: options.artist,
+    recordTypes: options.recordTypes,
+    yearFrom: options.yearFrom,
+    yearTo: options.yearTo,
+    skipKeys: options.skipKeys,
+    skipMarked: Boolean(options.skipMarked),
+    skipPrevious: Boolean(options.skipPrevious),
+    excludeWords: options.excludeWords,
+    qualityAccept: quality.filtering ? quality.accept : null,
+    signal,
+    onProgress: ({ message }) => {
+      job.message = message;
+    },
+  };
+
+  const failures = [];
+  let discovery = null;
+  try {
+    discovery = await discoverAlbums(shared);
+    if (discovery.unavailable) failures.push("Deezer");
+  } catch (error) {
+    if (error.name === "AbortError" || signal.aborted) throw abortError();
+    failures.push("Deezer");
+  }
+
+  if (discovery?.albums?.length >= options.count || (discovery?.albums?.length && options.artist?.trim())) {
+    return { ...discovery, source: "Deezer" };
+  }
+
+  const combined = [...(discovery?.albums || [])];
+  const combinedKeys = new Set(combined.map((album) => album.key));
+  const sources = combined.length ? ["Deezer"] : [];
+  let fallbackNote = null;
+  let fallbackArtist = null;
+
+  const fallbacks = [
+    ["TIDAL", discoverFromTidal],
+    ["Discogs", discoverFromDiscogs],
+  ];
+  for (const [name, discover] of fallbacks) {
+    if (signal.aborted) throw abortError();
+    job.message = `Looking for releases on ${name}…`;
+    try {
+      const result = await discover({
+        ...shared,
+        count: Math.max(1, options.count - combined.length),
+        skipKeys: new Set([...(options.skipKeys instanceof Set ? options.skipKeys : []), ...combinedKeys, ...combined.flatMap((album) => (album.id ? [`id:${album.id}`] : []))]),
+      });
+      if (result.albums.length) {
+        const before = combined.length;
+        for (const album of result.albums) {
+          if (combined.length >= options.count) break;
+          if (combinedKeys.has(album.key)) continue;
+          combinedKeys.add(album.key);
+          combined.push(album);
+        }
+        if (combined.length > before) {
+          sources.push(name);
+          if (!fallbackNote) fallbackNote = result.note;
+          if (!fallbackArtist) fallbackArtist = result.artistName;
+        }
+        if (combined.length >= options.count) break;
+      }
+    } catch (error) {
+      if (error.name === "AbortError" || signal.aborted) throw abortError();
+      failures.push(name);
+    }
+  }
+
+  if (combined.length) {
+    let reason = null;
+    if (!sources.includes("Deezer")) {
+      reason = failures.length
+        ? `${failures.join(" and ")} ${failures.length === 1 ? "was" : "were"} unavailable, so candidates came from ${sources.join(" and ")}.`
+        : `Deezer returned no matching releases, so candidates came from ${sources.join(" and ")}.`;
+    } else if (sources.length > 1) {
+      reason = `Candidates came from ${sources.join(", ")}.`;
+    }
+    const deezerNote = sources.includes("Deezer") && combined.length < options.count ? discovery?.note : null;
+    const reached = combined.length >= options.count;
+    return {
+      albums: combined,
+      artistName: discovery?.artistName || fallbackArtist || null,
+      note: [reason, reached ? null : deezerNote, reached ? null : fallbackNote].filter(Boolean).join(" ") || null,
+      source: sources.join(", "),
+    };
+  }
+
+  if (failures.length >= 3 || (failures.includes("Deezer") && !discovery?.albums?.length && failures.length > 1)) {
+    return {
+      albums: discovery?.albums || [],
+      artistName: discovery?.artistName || null,
+      note: `No releases could be collected. Unavailable sources: ${failures.join(", ")}.`,
+      source: discovery?.source || "Deezer",
+    };
+  }
+  return discovery || { albums: [], artistName: null, note: "No releases were found.", source: "Deezer" };
+}
+
+const jobs = new Map();
+const queue = [];
+let activeJobId = null;
+
+function publicJob(job) {
+  const views = resultViews(job);
+  return {
+    id: job.id,
+    status: job.status,
+    phase: job.phase,
+    message: job.message,
+    error: job.error,
+    note: job.note,
+    source: job.source || "Deezer",
+    artistName: job.artistName,
+    requested: job.requested,
+    trackers: job.trackers,
+    threshold: job.threshold,
+    collected: job.candidates.length,
+    checked: job.checked,
+    startedAt: job.startedAt,
+    finishedAt: job.finishedAt,
+    background: Boolean(job.background),
+    queuePosition: job.status === "queued" ? job.queuePosition || null : null,
+    counts: {
+      new: views.results.length,
+      differences: views.differences.length,
+      excluded: views.excluded.length,
+      missingFlac: views.missingFlac.length,
+      unverified: views.unverified.length,
+    },
+    results: views.results,
+    differences: views.differences,
+    excluded: views.excluded,
+    missingFlac: views.missingFlac,
+    unverified: views.unverified,
+  };
+}
+
+export function getJob(id) {
+  const job = jobs.get(id);
+  return job ? publicJob(job) : null;
+}
+
+export async function getJobOrHistory(id) {
+  return getJob(id) || (await readRun(id));
+}
+
+export function applyRecheckToJob(id, updates, apply) {
+  const job = jobs.get(id);
+  if (!job || job.status === "running" || job.status === "queued") return;
+  apply(job, updates);
+}
+
+export function findAlbumInJob(id, albumId) {
+  const job = jobs.get(id);
+  if (!job) return null;
+  for (const list of [job.results, job.differences, job.excluded, job.unverified]) {
+    const album = list.find((item) => String(item.id) === String(albumId));
+    if (album) return album;
+  }
+  return null;
+}
+
+export function hasRunningJob() {
+  const job = activeJobId ? jobs.get(activeJobId) : null;
+  return Boolean(job && job.status === "running");
+}
+
+export function hasPendingJobs() {
+  return hasRunningJob() || queue.length > 0;
+}
+
+export function cancelJob(id) {
+  const job = jobs.get(id);
+  if (!job) return false;
+  if (job.status === "queued") {
+    const index = queue.indexOf(id);
+    if (index >= 0) queue.splice(index, 1);
+    job.status = "cancelled";
+    job.phase = "done";
+    job.message = "Queued search stopped before it started.";
+    job.finishedAt = Date.now();
+    updateQueuePositions();
+    saveSnapshot(job).catch(() => undefined);
+    return true;
+  }
+  if (job.status === "running") {
+    job.controller.abort();
+    job.message = "Stopping…";
+  }
+  return true;
+}
+
+export function isJobActive(id) {
+  const job = jobs.get(id);
+  return Boolean(job && (job.status === "running" || job.status === "queued"));
+}
+
+export function listActiveJobs() {
+  return [...jobs.values()]
+    .filter((job) => job.status === "running" || job.status === "queued")
+    .map((job) => ({
+      ...publicJob(job),
+      options: savedOptions(job.options),
+      results: undefined,
+      excluded: undefined,
+      unverified: undefined,
+    }));
+}
+
+function savedOptions(options = {}) {
+  return {
+    artist: options.artist || "",
+    count: options.count,
+    yearFrom: options.yearFrom ?? null,
+    yearTo: options.yearTo ?? null,
+    recordTypes: options.recordTypes,
+    trackers: options.trackers,
+    threshold: options.threshold,
+    skipPrevious: Boolean(options.skipPrevious),
+    excludeWords: options.excludeWords || [],
+    qualities: options.qualities || ["24-bit", "16-bit", "unknown"],
+    background: Boolean(options.background),
+  };
+}
+
+const snapshotWrites = new Map();
+
+function saveSnapshot(job) {
+  const previous = snapshotWrites.get(job.id) || Promise.resolve();
+  const write = previous
+    .catch(() => undefined)
+    .then(() => {
+      const snapshot = { ...publicJob(job), background: Boolean(job.background), queuePosition: job.queuePosition || null };
+      delete snapshot.missingFlac;
+      return saveRun(snapshot, job.options);
+    });
+  snapshotWrites.set(job.id, write);
+  return write;
+}
+
+function updateQueuePositions() {
+  queue.forEach((id, index) => {
+    const job = jobs.get(id);
+    if (!job) return;
+    job.queuePosition = index + 1;
+    job.message = index === 0
+      ? "Queued. This search starts when the current search finishes."
+      : `Queued. ${index} ${index === 1 ? "search is" : "searches are"} ahead of this one.`;
+  });
+}
+
+function matchGroups(album, groups, threshold) {
+  const expanded = groups.map((group) => ({
+    ...group,
+    artist: group.artist || (group.artists || []).join(", "),
+  }));
+  return findBestMatch(album, expanded, threshold);
+}
+
+export async function lookupAlbum(client, album, threshold, signal) {
+  const artist = album.artist.trim();
+  const collected = [];
+  const isVarious = normalizeArtist(artist) === "various artists";
+  let artistFound = false;
+  if (artist && !isVarious) {
+    const releases = await client.artistReleases(artist, signal);
+    artistFound = releases.found;
+    collected.push(...releases.groups);
+    const match = matchGroups(album, collected, threshold);
+    if (match?.matched) return match;
+
+    if (!releases.found) {
+      collected.push(...(await client.browse({ artistname: artist }, signal, 2)));
+      const browseMatch = matchGroups(album, collected, threshold);
+      if (browseMatch?.matched) return browseMatch;
+    }
+
+    const contributors = Array.isArray(album.contributors) ? album.contributors : [];
+    for (const contributor of contributors) {
+      if (normalizeArtist(contributor) === normalizeArtist(artist)) continue;
+      const contributorReleases = await client.artistReleases(contributor, signal);
+      if (contributorReleases.found) artistFound = true;
+      collected.push(...contributorReleases.groups);
+      const contributorMatch = matchGroups(album, collected, threshold);
+      if (contributorMatch?.matched) return contributorMatch;
+    }
+  }
+
+  const title = album.title.trim();
+  let incomplete = false;
+  if (title && normalizeTitle(title)) {
+    // Search by title first. When that search returns every page, it already includes
+    // the releases an artist-and-title search would return, so that request is skipped.
+    const titleOnly = await client.browse({ groupname: title }, signal, 2);
+    collected.push(...titleOnly);
+    incomplete = Boolean(titleOnly.incomplete);
+    let match = matchGroups(album, collected, threshold);
+    if (match?.matched) return match;
+
+    if (!isVarious && titleOnly.incomplete) {
+      try {
+        const search = await client.browse({ artistname: artist, groupname: title }, signal, 1);
+        collected.push(...search);
+        match = matchGroups(album, collected, threshold);
+        if (match?.matched) return match;
+      } catch (error) {
+        if (!/bad artistname/i.test(error.message || "")) throw error;
+      }
+    }
+
+    const baseTitle = title.replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g, " ").replace(/\s+/g, " ").trim();
+    if (baseTitle && normalizeTitle(baseTitle) && baseTitle !== title) {
+      const baseSearch = await client.browse({ groupname: baseTitle }, signal, 2);
+      collected.push(...baseSearch);
+      if (!artistFound) incomplete = incomplete || Boolean(baseSearch.incomplete);
+    }
+  }
+  let match = matchGroups(album, collected, threshold);
+
+  if (!match?.matched) {
+    for (const searchstr of dupeCheckSearchStrings(album).slice(0, 3)) {
+      if (signal.aborted) throw abortError();
+      const search = await client.browse({ searchstr }, signal, 2);
+      collected.push(...search);
+      if (!artistFound) incomplete = incomplete || Boolean(search.incomplete);
+      match = matchGroups(album, collected, threshold);
+      if (match?.matched) return match;
+    }
+  }
+
+  if (!match?.matched && incomplete) {
+    const error = new Error(
+      `${client.tracker.name} returned more title-search pages than were checked, so this release could not be confirmed as missing.`,
+    );
+    error.incomplete = true;
+    throw error;
+  }
+  return match;
+}
+
+export function startJob(options) {
+  for (const [id, job] of jobs) {
+    if (job.status !== "running" && job.status !== "queued" && Date.now() - (job.finishedAt || job.startedAt) > 6 * 60 * 60 * 1000) {
+      jobs.delete(id);
+      snapshotWrites.delete(id);
+    }
+  }
+
+  const queued = Boolean(options.background) && hasPendingJobs();
+  const job = {
+    id: randomUUID(),
+    status: queued ? "queued" : "running",
+    phase: queued ? "queued" : "discover",
+    message: queued ? "Queued." : "Starting discovery…",
+    error: null,
+    note: null,
+    artistName: null,
+    requested: options.count,
+    trackers: options.trackers,
+    threshold: options.threshold,
+    candidates: [],
+    checked: 0,
+    results: [],
+    differences: [],
+    excluded: [],
+    unverified: [],
+    startedAt: Date.now(),
+    finishedAt: null,
+    controller: new AbortController(),
+    background: Boolean(options.background),
+    options,
+    queuePosition: null,
+  };
+  jobs.set(job.id, job);
+
+  if (queued) {
+    queue.push(job.id);
+    updateQueuePositions();
+    saveSnapshot(job).catch((error) => console.error(`Could not save run history: ${error.message}`));
+    return publicJob(job);
+  }
+
+  launchJob(job);
+  return publicJob(job);
+}
+
+function launchJob(job) {
+  const options = job.options;
+  job.status = "running";
+  job.phase = "discover";
+  job.message = "Starting discovery…";
+  job.queuePosition = null;
+  activeJobId = job.id;
+  saveSnapshot(job).catch((error) => console.error(`Could not save run history: ${error.message}`));
+
+  const snapshotTimer = setInterval(() => {
+    if (job.status === "running") saveSnapshot(job).catch(() => undefined);
+  }, 5000);
+  snapshotTimer.unref?.();
+
+  const prepare = async () => {
+    if (options.skipPrevious) {
+      options.skipKeys = await previousNewAlbumKeys();
+    }
+    if (options.hideMarkedReleases) {
+      const marks = await readMarks();
+      const skipKeys = options.skipKeys instanceof Set ? options.skipKeys : new Set();
+      for (const [key, mark] of Object.entries(marks)) {
+        if (mark === "uploaded" || mark === "skipped") skipKeys.add(key);
+      }
+      options.skipKeys = skipKeys;
+      options.skipMarked = true;
+    }
+    if (job.controller.signal.aborted) throw abortError();
+    await runJob(job, options);
+  };
+
+  prepare()
+    .catch((error) => {
+      if (error.name === "AbortError" || job.controller.signal.aborted) {
+        job.status = "cancelled";
+        job.message = "Discovery stopped. Results checked so far are shown below.";
+      } else {
+        job.status = "error";
+        job.error = error.message || "Discovery failed.";
+        job.message = job.error;
+      }
+      job.finishedAt = Date.now();
+    })
+    .finally(async () => {
+      clearInterval(snapshotTimer);
+      if (activeJobId === job.id) activeJobId = null;
+      try {
+        await saveSnapshot(job);
+      } catch (error) {
+        console.error(`Could not save run history: ${error.message}`);
+      }
+      startNextQueued();
+    });
+}
+
+function startNextQueued() {
+  if (hasRunningJob()) return;
+  while (queue.length) {
+    const id = queue.shift();
+    const next = jobs.get(id);
+    if (!next || next.status !== "queued") continue;
+    updateQueuePositions();
+    launchJob(next);
+    return;
+  }
+}
+
+export async function markInterruptedRuns() {
+  const runs = await listRuns();
+  for (const summary of runs) {
+    if (summary.status !== "running" && summary.status !== "queued") continue;
+    if (jobs.has(summary.id)) continue;
+    const run = await readRun(summary.id);
+    if (!run) continue;
+    run.status = "interrupted";
+    run.message = "This search stopped because Gaplist was restarted.";
+    run.finishedAt = run.finishedAt || Date.now();
+    await saveRun(run, run.options || {});
+  }
+}
+
+async function runJob(job, options) {
+  const signal = job.controller.signal;
+  const quality = createQualityFilter(options, job);
+  const discovery = await collectCandidates(job, options, quality);
+
+  job.candidates = discovery.albums;
+  // Store links load alongside the tracker checks and do not hold up the end of the run.
+  void prefetchJobLinks(job, () => [...jobs.values()].some((other) => other !== job && (other.status === "running" || other.status === "queued"))).catch((error) => {
+    console.error(`Could not look up store links: ${error.message}`);
+  });
+  job.artistName = discovery.artistName;
+  job.note = discovery.note;
+  job.source = discovery.source || "Deezer";
+  if (quality.filtering && quality.unavailable()) {
+    const unavailableNote = "TIDAL quality could not be checked for some releases, so those releases were treated as unknown quality.";
+    job.note = job.note ? `${job.note} ${unavailableNote}` : unavailableNote;
+  }
+
+  if (!job.candidates.length) {
+    job.status = "done";
+    job.phase = "done";
+    job.message = discovery.note || "No releases were found.";
+    job.finishedAt = Date.now();
+    return;
+  }
+
+  const clients = options.trackers.map((id) => new GazelleClient(id, options.keys[id]));
+
+  if (!clients.length) {
+    job.results = job.candidates.map((album) => ({ ...album, checks: [] }));
+    job.checked = job.candidates.length;
+    job.status = "done";
+    job.phase = "done";
+    job.message = `Found ${job.results.length} streamable releases. No tracker was selected, so none were excluded.`;
+    job.finishedAt = Date.now();
+    return;
+  }
+
+  job.phase = "check";
+  const names = clients.map((client) => client.tracker.name).join(" and ");
+
+  const ordered = [...job.candidates].sort((a, b) => normalizeArtist(a.artist).localeCompare(normalizeArtist(b.artist)));
+
+  for (const album of ordered) {
+    if (signal.aborted) throw abortError();
+    job.message = `Checking ${job.checked + 1} of ${ordered.length} against ${names}: ${album.artist} – ${album.title}`;
+
+    const checks = [];
+
+    // Each tracker has its own request limit, so the selected trackers are checked at the same time.
+    const outcomes = await Promise.all(clients.map(async (client) => {
+      try {
+        return { client, match: await lookupAlbum(client, album, options.threshold, signal) };
+      } catch (error) {
+        return { client, error };
+      }
+    }));
+
+    for (const { client, match, error } of outcomes) {
+      if (error) {
+        if (error.name === "AbortError") throw error;
+        if (error.auth) throw error;
+        checks.push({
+          tracker: client.tracker.id,
+          trackerName: client.tracker.name,
+          status: "error",
+          error: error.message,
+        });
+        continue;
+      }
+      checks.push({
+          tracker: client.tracker.id,
+          trackerName: client.tracker.name,
+          status: match?.matched ? "found" : "missing",
+          titleScore: match?.titleScore ?? null,
+          artistScore: match?.artistScore ?? null,
+          match: match?.matched
+            ? {
+                title: match.group.title,
+                artist: match.group.artist || (match.group.artists || []).join(", "),
+                year: match.group.year,
+                url: match.group.url || null,
+                groupId: match.group.groupId,
+                formats: Array.isArray(match.group.formats) ? match.group.formats : null,
+              }
+            : null,
+        });
+    }
+
+    const entry = { ...album, checks };
+    const category = classifyChecks(checks, entry, options.threshold);
+    if (category === "unverified") {
+      job.unverified.push(entry);
+    } else if (category === "excluded" && isTrackerDifference(entry)) {
+      job.differences.push(entry);
+    } else if (category === "excluded") {
+      job.excluded.push(entry);
+    } else {
+      job.results.push(entry);
+    }
+    job.checked += 1;
+  }
+
+  job.status = "done";
+  job.phase = "done";
+  job.finishedAt = Date.now();
+  job.message = `Finished. ${job.results.length} release${job.results.length === 1 ? "" : "s"} had no fuzzy match on ${names}.`;
+}

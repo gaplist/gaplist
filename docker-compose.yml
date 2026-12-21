@@ -1,0 +1,14 @@
+services:
+  gaplist:
+    build: .
+    image: ghcr.io/gaplist/gaplist:latest
+    container_name: gaplist
+    environment:
+      - TZ=America/Chicago
+      - GAPLIST_PASSWORD=${GAPLIST_PASSWORD:-}
+    volumes:
+      - ./config:/config
+      - ./data:/data
+    ports:
+      - 3847:3847
+    restart: unless-stopped

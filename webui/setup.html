@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Setup · Gaplist</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
+</head>
+<body class="setup-page">
+  <main class="setup-main">
+    <section class="panel setup-panel" aria-labelledby="setup-title">
+      <div class="login-brand">
+        <span class="disc" aria-hidden="true"></span>
+        <h1>Gaplist</h1>
+      </div>
+      <p class="setup-step" id="setup-step">Step 1 of 4</p>
+      <ol class="setup-progress" id="setup-progress" aria-label="Setup steps"></ol>
+      <h2 id="setup-title">Welcome to Gaplist</h2>
+      <div id="setup-content"></div>
+      <p class="error" id="setup-error" role="alert" hidden></p>
+      <div class="setup-actions">
+        <div class="setup-actions-left">
+          <button type="button" class="link-button" id="setup-later">Continue later</button>
+          <button type="button" class="link-button" id="setup-skip">Skip setup</button>
+          <a class="link-button" id="setup-exit" href="/settings" hidden>Exit setup</a>
+        </div>
+        <div class="setup-actions-right">
+          <button type="button" class="secondary" id="setup-back" hidden>Back</button>
+          <button type="button" class="primary" id="setup-next">Next</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="/dialog.js"></script>
+  <script src="/setup.js"></script>
+</body>
+</html>

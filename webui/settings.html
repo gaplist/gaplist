@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Settings · Gaplist</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" title="Back to Discover">
+      <span class="disc" aria-hidden="true"></span>
+      <span>
+        <h1>Gaplist</h1>
+        <span class="brand-subtitle">Settings</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Discover</a>
+      <a href="/compare" data-compare-link hidden>Compare</a>
+      <a href="/lists">Lists</a>
+      <a href="/history">History</a>
+      <a href="/settings" class="active" aria-current="page">Settings</a>
+      <a href="/login" data-logout hidden>Log out</a>
+    </nav>
+  </header>
+
+  <main>
+    <p class="error readonly-alert" id="readonly-alert" role="alert" hidden>Settings are read-only because the config file can't be written.</p>
+    <section class="panel" aria-labelledby="keys-title">
+      <h2 id="keys-title">Tracker access</h2>
+      <p class="hint">Each key, token, or session cookie is checked before it is saved.</p>
+
+      <div class="tracker-grid settings-grid">
+        <form class="tracker" data-key-form="redacted">
+          <h3>Redacted</h3>
+          <p class="key-status" id="saved-redacted">Loading…</p>
+          <label class="field">
+            <span>API key</span>
+            <input id="key-redacted" type="password" placeholder="Paste the Redacted API key" autocomplete="off" spellcheck="false" />
+          </label>
+          <div class="key-row">
+            <button type="submit" class="secondary">Save key</button>
+            <button type="button" class="link-button" data-test="redacted">Test key</button>
+            <button type="button" class="link-button" data-clear="redacted">Remove key</button>
+          </div>
+          <span class="key-status" id="status-redacted" role="status"></span>
+          <p class="hint">Create an API token in your Redacted account settings with torrent lookup permissions.</p>
+        </form>
+
+        <form class="tracker" data-key-form="orpheus">
+          <h3>Orpheus</h3>
+          <p class="key-status" id="saved-orpheus">Loading…</p>
+          <label class="field">
+            <span>API token</span>
+            <input id="key-orpheus" type="password" placeholder="Paste the Orpheus API token" autocomplete="off" spellcheck="false" />
+          </label>
+          <div class="key-row">
+            <button type="submit" class="secondary">Save token</button>
+            <button type="button" class="link-button" data-test="orpheus">Test token</button>
+            <button type="button" class="link-button" data-clear="orpheus">Remove token</button>
+          </div>
+          <span class="key-status" id="status-orpheus" role="status"></span>
+          <p class="hint">Create an API token in your Orpheus account settings.</p>
+        </form>
+
+        <form class="tracker" data-key-form="dic">
+          <h3>DIC</h3>
+          <p class="key-status" id="saved-dic">Loading…</p>
+          <label class="field">
+            <span>Session cookie</span>
+            <input id="key-dic" type="password" placeholder="Paste the DIC session cookie" autocomplete="off" spellcheck="false" />
+          </label>
+          <div class="key-row">
+            <button type="submit" class="secondary">Save cookie</button>
+            <button type="button" class="link-button" data-test="dic">Test cookie</button>
+            <button type="button" class="link-button" data-clear="dic">Remove cookie</button>
+          </div>
+          <span class="key-status" id="status-dic" role="status"></span>
+          <p class="hint">Copy the value of the cookie named session from dicmusic.com while you're signed in. Replace it if it expires.</p>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="links-title">
+      <h2 id="links-title">Release link sources</h2>
+      <p class="hint">Optional. Discovery continues if one of these services is unavailable.</p>
+      <div class="tracker-grid settings-grid">
+        <form class="tracker" data-key-form="discogs">
+          <h3>Discogs</h3>
+          <p class="key-status" id="saved-discogs">Loading…</p>
+          <label class="field">
+            <span>Personal access token</span>
+            <input id="key-discogs" type="password" placeholder="Paste the Discogs personal access token" autocomplete="off" spellcheck="false" />
+          </label>
+          <div class="key-row">
+            <button type="submit" class="secondary">Save token</button>
+            <button type="button" class="link-button" data-test="discogs">Test token</button>
+            <button type="button" class="link-button" data-clear="discogs">Remove token</button>
+          </div>
+          <span class="key-status" id="status-discogs" role="status"></span>
+          <p class="hint">Used for Discogs release links and as a discovery fallback after Deezer and TIDAL.</p>
+        </form>
+
+        <form class="tracker" data-key-form="tidal">
+          <h3>TIDAL</h3>
+          <p class="key-status" id="saved-tidal">Loading…</p>
+          <label class="field">
+            <span>Client ID</span>
+            <input id="key-tidalClientId" type="password" placeholder="TIDAL client ID" autocomplete="off" spellcheck="false" />
+          </label>
+          <label class="field">
+            <span>Client secret</span>
+            <input id="key-tidalClientSecret" type="password" placeholder="TIDAL client secret" autocomplete="off" spellcheck="false" />
+          </label>
+          <div class="key-row">
+            <button type="submit" class="secondary">Save credentials</button>
+            <button type="button" class="link-button" data-test="tidal">Test credentials</button>
+            <button type="button" class="link-button" data-clear="tidal">Remove credentials</button>
+          </div>
+          <span class="key-status" id="status-tidal" role="status"></span>
+          <p class="hint">Used for TIDAL release links, 16-bit and 24-bit quality, and discovery when Deezer is unavailable. Create an app at <a href="https://developer.tidal.com/" target="_blank" rel="noopener noreferrer">developer.tidal.com</a>.</p>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="visible-links-title">
+      <h2 id="visible-links-title">Links shown on releases</h2>
+      <p class="hint">Unchecked services are hidden on releases and left out of exports. After turning Apple Music or Discogs back on, use <strong>Check selected again</strong> on a saved run to look up those links. Discogs needs a saved personal access token.</p>
+      <div class="choices link-visibility" id="link-visibility">
+        <label><input type="checkbox" name="visibleLink" value="deezer" checked /> Deezer</label>
+        <label><input type="checkbox" name="visibleLink" value="tidal" checked /> TIDAL</label>
+        <label><input type="checkbox" name="visibleLink" value="qobuz" checked /> Qobuz</label>
+        <label><input type="checkbox" name="visibleLink" value="apple" /> Apple Music</label>
+        <label><input type="checkbox" name="visibleLink" value="amazon" /> Amazon Music</label>
+        <label><input type="checkbox" name="visibleLink" value="spotify" /> Spotify</label>
+        <label><input type="checkbox" name="visibleLink" value="discogs" /> Discogs</label>
+      </div>
+      <span class="key-status" id="link-visibility-status" role="status"></span>
+    </section>
+
+    <section class="panel" aria-labelledby="marked-settings-title">
+      <h2 id="marked-settings-title">Marked releases</h2>
+      <label class="check">
+        <input type="checkbox" id="hide-marked" />
+        Hide releases marked as uploaded or skipped from new searches
+      </label>
+      <p class="hint">Marked releases stay in earlier runs and on your lists.</p>
+      <span class="key-status" id="marked-settings-status" role="status"></span>
+    </section>
+
+    <section class="panel" aria-labelledby="history-settings-title">
+      <h2 id="history-settings-title">History</h2>
+      <form id="history-retention-form" class="history-settings">
+        <label class="field history-retention">
+          <span>Runs to keep</span>
+          <input id="history-retention" type="number" min="0" max="10000" step="1" value="100" />
+        </label>
+        <button type="submit" class="secondary">Save</button>
+        <button type="button" class="secondary" id="clear-history">Clear history</button>
+      </form>
+      <p class="hint" id="history-retention-hint">Older runs are removed when the number of saved runs exceeds this limit. 0 keeps no history. The default is 100.</p>
+      <span class="key-status" id="history-settings-status" role="status"></span>
+    </section>
+  </main>
+
+  <script src="/dialog.js"></script>
+  <script src="/settings.js"></script>
+</body>
+</html>
