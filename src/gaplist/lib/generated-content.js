@@ -259,13 +259,22 @@ async function readBandcampDiscography(pageUrl, signal) {
   return { count: releases.size, titles: [...releases.values()], firstYear: years.length ? Math.min(...years) : null, genres };
 }
 
+function hostMatches(host, domain) {
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
 function storeName(url) {
-  const host = new URL(url).hostname.toLowerCase();
-  if (host.endsWith("bandcamp.com")) return "Bandcamp";
-  if (host.endsWith("qobuz.com")) return "Qobuz";
-  if (host.endsWith("deezer.com")) return "Deezer";
-  if (host.endsWith("discogs.com")) return "Discogs";
-  if (host.endsWith("musicbrainz.org")) return "MusicBrainz";
+  let host;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return "The store";
+  }
+  if (hostMatches(host, "bandcamp.com")) return "Bandcamp";
+  if (hostMatches(host, "qobuz.com")) return "Qobuz";
+  if (hostMatches(host, "deezer.com")) return "Deezer";
+  if (hostMatches(host, "discogs.com")) return "Discogs";
+  if (hostMatches(host, "musicbrainz.org")) return "MusicBrainz";
   return "The store";
 }
 
