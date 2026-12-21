@@ -87,6 +87,72 @@ const REDACTED_BLACKLIST = [
   { label: "Sip It & Trip It Records", note: "Not a real label, and its files come from existing rips." },
   { artist: "Viper", possible: true, note: "New uploads need staff approval." },
   { artist: "J.R.R. Tolkien", note: "Works by this author are prohibited." },
+  { album: "Adobe Master Collection (Creative Cloud)", note: "Unofficial application pack." },
+  { album: "Cellebrite Hacking Utilities", note: "Unlawfully obtained and released." },
+  { album: "Microsoft COFEE", note: "Listed on the release blacklist." },
+  { album: "J.D Salinger's Leaked Stories", note: "Leaked stories prohibited out of respect for the estate." },
+];
+
+// Problematic labels listed with the rules for prohibited streaming-only and generated music.
+// The list is for reference, to warn about labels known for GSC or AIGM content.
+const PROBLEMATIC_LABELS = [
+  "101 Dance Hits",
+  "Avocado Mango Soup",
+  "Be Yourself Music",
+  "Berry Parfait",
+  "City of Sea Recordings",
+  "Clepsydra",
+  "Club Sessions",
+  "ClubLyfe",
+  "Complex Textures",
+  "Compulsiva Records",
+  "Deepmode Records",
+  "EDM Records",
+  "Energy 4 Fitness Digital",
+  "Fashion Music",
+  "Feel The Vibe",
+  "Fiesta Records",
+  "Futurefunk Recordings",
+  "G&S House Music",
+  "Giverny Music",
+  "Good Vibes Only",
+  "HITMIX Music",
+  "IBIZA PARTY SQUAD",
+  "JB Production CH",
+  "Kontrgerilla",
+  "Legacy Recordings",
+  "LW Recordings",
+  "MORE Music",
+  "Newlife",
+  "Nidra Music",
+  "Nothing But",
+  "Paradise City",
+  "Pink Revolver",
+  "Re:vibe Music",
+  "REAL MAGIC",
+  "Recovery House",
+  "Recovery Tech",
+  "RH2",
+  "RNM Bundles",
+  "Shona Records",
+  "Sony Music Catalog (Web-compilations)",
+  "Sounds and Frequencies Recordings",
+  "Stereoheaven",
+  "Treasure Records",
+  "UME - Global Clearing House",
+  "Unique House Records",
+  "Unworthy",
+  "Urban GorillazY",
+  "Variety Music",
+  "Vested Recordings",
+  "Voltaire Music",
+  "Weekend Warriors",
+  "Weekend Warriors Day",
+  "Weekend Warriors Night",
+  "WOK Records",
+  "X5 Music Group",
+  "XTR records",
+  "YHV Records",
 ];
 
 const ORPHEUS_BLACKLIST = [
@@ -240,6 +306,99 @@ function categoryMatches(album, tracker) {
   }
   if (/\b(proper techno bangers|raw techno tracks)\b/.test(title)) {
     add("warn", "The title matches an example of procedurally generated music in the rules for prohibited streaming-only and generated music.");
+  }
+
+  const media = String(album.media || "").trim().toUpperCase();
+  const physical = Boolean(media) && !["WEB", "DIGITAL", "DOWNLOAD"].includes(media);
+  const labels = labelNames(album);
+  const hasLabel = (wanted) => labels.some((label) => label === normalize(wanted) || containsPhrase(label, wanted));
+
+  // An official physical release is excluded from the streaming-only and generated music rules.
+  if (!physical) {
+    const gscTitles = [
+      "Bass Songs for Car",
+      "Cleaning Motivation",
+      "Feel Good Music",
+      "2022 Football Rock Hits",
+      "Memes for Teens",
+      "Mental Health Awareness Month",
+      "Metal for Kids",
+      "New Music for Cooking",
+      "Pastel Goth",
+      "Shush Up and Dance",
+      "Old Town Country Road",
+      "Hot Girl Summer",
+      "2019 Mix",
+    ];
+    if (gscTitles.some((example) => containsPhrase(title, example))) {
+      add("warn", "The title matches an example of generic streaming-only compilations, which are prohibited under rule 2.1.26.");
+    }
+    for (const label of ["X5", "U5"]) {
+      if (labels.includes(normalize(label))) {
+        add("warn", `The label ${label} is named in the rules for generic streaming-only compilations, which are prohibited under rule 2.1.26.`);
+      }
+    }
+    for (const label of PROBLEMATIC_LABELS) {
+      if (labels.includes(normalize(label))) {
+        add("warn", `The label ${label} is on the list of problematic labels known for generic streaming-only compilations or AI-generated music under rule 2.1.26.`);
+      }
+    }
+    if (/\bchapters?\b/.test(title)) {
+      add("warn", "The title contains Chapter, which can mark a service-only album excerpt prohibited under rule 2.1.26.");
+    }
+    if (/\bplaylist\b/.test(title) && !(type === "compilation" || type === "compile")) {
+      add("warn", "The title contains Playlist, which can mark a generic streaming-only compilation or a service-only album excerpt prohibited under rule 2.1.26.");
+    }
+    if (artists.has(normalize("Pierre Deutschmann")) || hasLabel("K:lender Recordings")) {
+      add("warn", "Pierre Deutschmann and K:lender Recordings are named as an example of procedurally generated music, which is prohibited under rule 2.1.26.");
+    }
+    if (containsPhrase(title, "Energetic Awakening") || containsPhrase(title, "HOWL OF THE WILD")) {
+      add("warn", "The title matches an example of AI-generated music in the rules for prohibited streaming-only and generated music.");
+    }
+    if (/\bvocal swaps?\b/.test(title)) {
+      add("warn", "The title mentions a vocal swap. AI vocal swaps are prohibited as AI-generated music under rule 2.1.26 unless the music and lyrics are new creations.");
+    }
+  }
+
+  for (const label of ["Corn-Fed", "Creel Pone"]) {
+    if (hasLabel(label)) {
+      add("warn", `The label ${label} is named as an unofficial CD-R label. Unofficial CD-Rs are off limits.`);
+    }
+  }
+  if (hasLabel("Crystal Cat")) {
+    add("warn", "Crystal Cat is named as a bootleg label. Bootlegs must meet the quality rules, and unofficial audience and radio recordings are not allowed.");
+  }
+  if (/\baud\b/.test(title)) {
+    add("warn", "The title is marked AUD, which can mean an audience recording. Unofficial audience recordings are not allowed.");
+  }
+  if (/\bunofficial\b/.test(title)) {
+    add("warn", "This release is marked Unofficial. Check the pirate release rules before uploading.");
+  }
+  if (/\baudience\b/.test(title)) {
+    add("warn", "The title names an audience recording. Unofficial audience recordings are not allowed.");
+  }
+  if (/(\(|\[|-|–)\s*fm\s*(\)|\]|$)|\bfm (broadcast|recording|rip)\b/i.test([rawTitle, album.edition, album.remasterTitle, album.editionTitle].filter(Boolean).join(" "))) {
+    add("warn", "The title marks an FM recording. Unofficial recordings sourced from FM or radio are not allowed.");
+  }
+  if (/\byou ?tube\b/.test(title)) {
+    add("warn", "The title names YouTube. YouTube content is on the Do Not Upload list.");
+  }
+  if (media === "CD-R" || /(\(|\[)\s*cd-?r\s*(\)|\])/i.test(rawTitle)) {
+    add("warn", "This release is marked CD-R. Rips must come from official CD-R sources, and unofficial CD-Rs are off limits.");
+  }
+  if (type === "interview" && (media === "WEB" || (!media && album.origin !== "compare" && !album.torrentId))) {
+    add("warn", "Interview content from the internet should generally not be uploaded unless it was released on physical media or sold on a web store.");
+  }
+  for (const label of ["CD-Maximum", "Akarma"]) {
+    if (labels.includes(normalize(label))) {
+      add("warn", `The label ${label} is named as a greymarket label, where official and unofficial releases are hard to tell apart. Check whether this release is official.`);
+    }
+  }
+  if (/\bpirate release\b/.test(title)) {
+    add("warn", "The edition is marked Pirate Release. Pirate releases are allowed only under strict conditions and can be replaced by official releases.");
+  }
+  if (/\bbootleg\b/.test(title) || type === "bootleg") {
+    add("warn", "This release is marked as a bootleg. Bootlegs must meet the quality rules, and unofficial audience and radio recordings are not allowed.");
   }
   return matches;
 }
