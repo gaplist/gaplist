@@ -60,7 +60,7 @@
             <span>Fuzzy match threshold <em>%</em></span>
             <input id="threshold" name="threshold" type="number" min="70" max="100" step="1" value="88" title="70 to 100. Higher values require a closer title match." />
           </label>
-          <div class="field quality-field">
+          <div class="field quality-field" id="quality-field" hidden>
             <span>TIDAL quality</span>
             <details class="check-dropdown" id="quality-dropdown">
               <summary id="quality-summary">24-bit, 16-bit, and unknown</summary>
@@ -168,10 +168,10 @@
               <option value="title">Release A–Z</option>
               <option value="year-desc">Year, newest first</option>
               <option value="year-asc">Year, oldest first</option>
-              <option value="quality">TIDAL quality, 24-bit first</option>
+              <option value="quality" id="sort-quality" hidden>TIDAL quality, 24-bit first</option>
             </select>
           </label>
-          <div class="page-size">
+          <div class="page-size" id="result-quality-field" hidden>
             <span>TIDAL quality</span>
             <details class="check-dropdown" id="result-quality-dropdown">
               <summary id="result-quality-summary">All</summary>

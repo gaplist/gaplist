@@ -1,6 +1,6 @@
 {
   "name": "gaplist",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "Discover streamable releases and keep those missing from music trackers.",
   "private": true,
   "type": "module",

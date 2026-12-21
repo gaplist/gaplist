@@ -10,6 +10,9 @@ let activeList = "new";
 let pollTimer = null;
 
 let hiddenLinkServices = new Set();
+let tidalQualityAvailable = false;
+const qualitySortOption = document.querySelector("#sort-quality");
+qualitySortOption.remove();
 
 const serviceNames = {
   deezer: "Deezer",
@@ -85,10 +88,27 @@ threshold.addEventListener("change", () => {
   else threshold.value = String(Math.min(100, Math.max(70, Math.round(value))));
 });
 
+function showTidalQualityControls(available) {
+  tidalQualityAvailable = available;
+  document.querySelector("#quality-field").hidden = !available;
+  document.querySelector("#result-quality-field").hidden = !available;
+  const sort = document.querySelector("#sort");
+  if (available && !qualitySortOption.isConnected) sort.append(qualitySortOption);
+  if (!available && qualitySortOption.isConnected) qualitySortOption.remove();
+  qualitySortOption.hidden = false;
+  if (!available) {
+    document.querySelectorAll('input[name="quality"], input[name="resultQuality"]').forEach((box) => {
+      box.checked = true;
+    });
+    if (sort.value === "quality") sort.value = "default";
+  }
+}
+
 async function loadSettings() {
   try {
     const settings = await api("/api/settings");
     hiddenLinkServices = new Set(Array.isArray(settings.hiddenLinkServices) ? settings.hiddenLinkServices : []);
+    showTidalQualityControls(Boolean(settings.tidalClientId?.saved && settings.tidalClientSecret?.saved));
     if (currentJob) renderList();
     for (const id of ["redacted", "orpheus", "dic"]) {
       const status = document.querySelector(`#status-${id}`);
@@ -181,7 +201,9 @@ form.addEventListener("submit", async (event) => {
         yearRange: document.querySelector("#year-range").value.trim(),
         skipPrevious: document.querySelector("#skip-previous").checked,
         excludeWords: document.querySelector("#exclude-words").value,
-        qualities: [...document.querySelectorAll('input[name="quality"]:checked')].map((box) => box.value),
+        qualities: tidalQualityAvailable
+          ? [...document.querySelectorAll('input[name="quality"]:checked')].map((box) => box.value)
+          : ["24-bit", "16-bit", "unknown"],
         background: document.querySelector("#run-background").checked,
       }),
     });
@@ -548,7 +570,7 @@ function selectedResultQualities() {
 }
 
 function resultQualityIsFiltered() {
-  return selectedResultQualities().length < 3;
+  return tidalQualityAvailable && selectedResultQualities().length < 3;
 }
 
 function albumQuality(album) {
