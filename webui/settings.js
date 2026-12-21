@@ -203,6 +203,7 @@ function showLinkVisibility(settings) {
     box.checked = !unavailable && !hiddenServices.has(box.value);
     box.disabled = readOnly || unavailable;
     box.closest("label").title = unavailable ? "Save a Discogs personal access token to show Discogs links." : "";
+    if (box.value === "discogs") box.closest("label").hidden = unavailable;
   });
 }
 
