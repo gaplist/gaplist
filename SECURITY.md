@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Fixes go into the latest release. `ghcr.io/gaplist/gaplist:stable` and `:latest` follow it. `ghcr.io/gaplist/gaplist:alpha` is the unreleased master branch.
+Fixes go into the latest release. The `ghcr.io/gaplist/gaplist:stable` image follows it.
 
 ## Reporting a vulnerability
 

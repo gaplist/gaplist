@@ -74,7 +74,7 @@ services:
         max-file: "3"
 ```
 
-`ghcr.io/gaplist/gaplist:stable` and `:latest` follow the latest release. `ghcr.io/gaplist/gaplist:alpha` follows the `master` branch. `:master` is a backup name for that same alpha image. Pin a release, such as `ghcr.io/gaplist/gaplist:1.0.20`, when the tag should not move.
+`ghcr.io/gaplist/gaplist:stable` is the latest release. `ghcr.io/gaplist/gaplist:alpha` is the newest code.
 
 `GAPLIST_PASSWORD=${GAPLIST_PASSWORD:-}` passes the optional password from `.env` into the container. Leave it in the Compose file so a password set in `.env` is used.
 
