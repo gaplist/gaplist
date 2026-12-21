@@ -412,7 +412,13 @@ function uploadRulesHtml(item) {
   const warning = Array.isArray(item.uploadWarning) && item.uploadWarning.length
     ? `<div class="upload-restriction upload-warning"><strong>Possible Do Not Upload match:</strong> ${item.uploadWarning.map(escapeHtml).join(" ")} Check the tracker's rules before uploading.${bandcamp}</div>`
     : "";
-  return `${blocked}${warning}`;
+  const extra = [...(item.creditWarnings || []), ...(item.traitWarnings || [])]
+    .map((text) => `<div class="upload-restriction upload-warning"><strong>Warning:</strong> ${escapeHtml(text)}</div>`)
+    .join("");
+  const hiddenLabel = item.hidden && blocked
+    ? blocked.replace("<strong>Do Not Upload:</strong>", "<strong>Hidden:</strong>")
+    : blocked;
+  return `${hiddenLabel}${warning}${extra}`;
 }
 
 function cardHtml(album) {

@@ -4,7 +4,7 @@ import { discoverFromTidal, discoverFromDiscogs } from "./fallback.js";
 import { lookupTidalAlbum } from "./links.js";
 import { prefetchJobLinks } from "./prefetch-links.js";
 import { GazelleClient } from "./gazelle.js";
-import { findBestMatch, normalizeArtist, normalizeTitle, dupeCheckSearchStrings } from "./match.js";
+import { findBestMatch, normalizeArtist, normalizeTitle, dupeCheckSearchStrings, stripCreditedPrefix } from "./match.js";
 import { saveRun, readRun, listRuns } from "./history.js";
 import { previousNewAlbumKeys } from "./history.js";
 import { readMarks, markKey } from "./marks.js";
@@ -451,6 +451,10 @@ export async function lookupAlbum(client, album, threshold, signal) {
     // Search by title first. When that search returns every page, it already includes
     // the releases an artist-and-title search would return, so that request is skipped.
     const titleOnly = await client.browse({ groupname: title }, signal, 2);
+    const withoutPrefix = stripCreditedPrefix(title, [artist, ...(Array.isArray(album.contributors) ? album.contributors : [])]);
+    if (withoutPrefix !== title && normalizeTitle(withoutPrefix)) {
+      collected.push(...(await client.browse({ groupname: withoutPrefix }, signal, 2)));
+    }
     collected.push(...titleOnly);
     incomplete = Boolean(titleOnly.incomplete);
     let match = matchGroups(album, collected, threshold);
@@ -650,6 +654,8 @@ async function checkUploadRules(job, candidates, signal) {
       if (generated.labels?.length) {
         album.labels = [...new Set([...(album.label ? [album.label] : []), ...(album.labels || []), ...generated.labels])];
       }
+      if (generated.store) album.store = generated.store;
+      if (generated.discography) album.discography = generated.discography;
     } catch (error) {
       if (error.name === "AbortError" || signal.aborted) throw error;
     }

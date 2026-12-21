@@ -1,4 +1,5 @@
-import { discoveryRestriction } from "./upload-rules.js";
+import { discoveryRestriction, ruleTrackers } from "./upload-rules.js";
+import { annotateUploadChecks } from "./upload-checks.js";
 
 export function isTrackerDifference(album) {
   const checks = album.checks || [];
@@ -96,8 +97,18 @@ export function resultViews(run) {
     const bucket = category || (storedIn("unverified") ? "unverified" : storedIn("excluded") ? "excluded" : "new");
 
     const restriction = discoveryRestriction(album, trackers);
+    const checked = annotateUploadChecks(album);
+    for (const field of ["creditWarnings", "traitWarnings", "blocklist", "hidden", "hiddenReasons", "riskSummary"]) {
+      if (checked[field] !== undefined) album[field] = checked[field];
+    }
     delete album.uploadRestriction;
     delete album.uploadWarning;
+    if (album.hidden && ruleTrackers(trackers).length) {
+      album.uploadRestriction = album.hiddenReasons;
+      if (restriction?.warnings?.length) album.uploadWarning = restriction.warnings;
+      excluded.push(album);
+      continue;
+    }
     if (restriction?.warnings?.length) album.uploadWarning = restriction.warnings;
     if (restriction?.excluded) {
       album.uploadRestriction = restriction.reasons;

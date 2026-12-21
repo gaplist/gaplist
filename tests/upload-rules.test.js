@@ -135,7 +135,7 @@ test("releases on the Do Not Upload list move from New releases to Excluded", ()
   assert.match(views.excluded[0].uploadRestriction.join(" "), /Redacted release blacklist/);
 });
 
-test("possible matches stay in New releases with a warning", () => {
+test("releases whose Bandcamp description calls the music generated are hidden in Excluded", () => {
   const generated = {
     artist: "Example Artist",
     title: "Example Release",
@@ -143,10 +143,11 @@ test("possible matches stay in New releases with a warning", () => {
     checks: [{ tracker: "redacted", status: "missing" }],
   };
   const views = resultViews({ options: { trackers: ["redacted"] }, results: [generated], excluded: [] });
-  assert.deepEqual(views.results.map((album) => album.title), ["Example Release"]);
-  assert.equal(views.excluded.length, 0);
-  assert.match(views.results[0].uploadWarning.join(" "), /Bandcamp description describes this release as generated/);
-  assert.equal(views.results[0].uploadRestriction, undefined);
+  assert.deepEqual(views.results.map((album) => album.title), []);
+  assert.deepEqual(views.excluded.map((album) => album.title), ["Example Release"]);
+  assert.match(views.excluded[0].uploadWarning.join(" "), /Bandcamp description describes this release as generated/);
+  assert.match(views.excluded[0].uploadRestriction.join(" "), /describes this release as generated/);
+  assert.equal(views.excluded[0].hidden, true);
 });
 
 test("a release blocked on only one of two destinations stays visible with a warning", () => {

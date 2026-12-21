@@ -249,7 +249,23 @@ function uploadRulesHtml(item) {
   const warning = Array.isArray(item.uploadWarning) && item.uploadWarning.length
     ? `<div class="upload-restriction upload-warning"><strong>Possible Do Not Upload match:</strong> ${item.uploadWarning.map(escapeHtml).join(" ")} Check the tracker's rules before uploading.${bandcamp}</div>`
     : "";
-  return `${blocked}${warning}`;
+  const trustWarnings = [];
+  if (item.catalogueWarning) trustWarnings.push(item.catalogueWarning);
+  if (item.compareTarget !== "orpheus" && item.artistHistoryNote?.level === "high") trustWarnings.push(item.artistHistoryNote.text);
+  const extra = [
+    ...(item.creditWarnings || []),
+    ...(item.traitWarnings || []),
+    ...(item.sourceFlagWarnings || []),
+    ...(item.transcodeWarning ? [item.transcodeWarning] : []),
+    ...trustWarnings,
+  ]
+    .map((text) => `<div class="upload-restriction upload-warning"><strong>Warning:</strong> ${escapeHtml(text)}</div>`)
+    .join("");
+  const vinyl = item.vinylNote ? `<div class="upload-restriction upload-note">${escapeHtml(item.vinylNote)}</div>` : "";
+  const risks = Array.isArray(item.riskSummary) && item.riskSummary.length && item.origin === "compare"
+    ? `<div class="risk-summary"><strong>Risk:</strong> ${item.riskSummary.map((entry) => `<span class="risk-tag">${escapeHtml(entry)}</span>`).join(" ")}</div>`
+    : "";
+  return `${blocked}${warning}${extra}${vinyl}${risks}`;
 }
 
 function compareStatusHtml(item) {

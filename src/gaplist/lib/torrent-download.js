@@ -211,7 +211,7 @@ export async function downloadComparisonTorrents(comparisonId, keys, signal) {
   const seen = new Set();
   const items = (comparison.results || []).filter((item) => {
     const key = itemKey(item);
-    if (!wanted.has(key) || seen.has(key) || !item.torrentId) return false;
+    if (!wanted.has(key) || seen.has(key) || !item.torrentId || item.hidden || item.uploadBlocked) return false;
     seen.add(key);
     return true;
   });

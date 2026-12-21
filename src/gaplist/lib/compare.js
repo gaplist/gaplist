@@ -8,7 +8,16 @@ import { DATA_DIR } from "./paths.js";
 import { isUncertainCheck } from "./results.js";
 import { yearInRange } from "./deezer.js";
 import { comparisonRestriction } from "./upload-rules.js";
-import { checkGeneratedContent } from "./generated-content.js";
+import { checkGeneratedContent, sourceStoreLinks } from "./generated-content.js";
+import { annotateUploadChecks } from "./upload-checks.js";
+import { ensureBlocklistFile } from "./upload-blocklist.js";
+import {
+  checkCatalogue,
+  discogsToken,
+  findOpenRequests,
+  needsCatalogueCheck,
+  summarizeArtistHistory,
+} from "./trust-checks.js";
 import { log, logError, shortId, duration, count } from "./log.js";
 function decodeCodePoint(entity, code) {
   return code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : entity;
@@ -327,6 +336,7 @@ function publicJob(job) {
     present: job.present,
     unverified: filterComparisonReleaseTypes(job).unverified,
     results: filterComparisonReleaseTypes(job).results,
+    hidden: filterComparisonReleaseTypes(job).hidden,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
   };
@@ -691,8 +701,16 @@ function filterComparisonReleaseTypes(comparison) {
   const filterTypes = Array.isArray(recordTypes);
   const keep = (items) => (Array.isArray(items) && filterTypes ? items.filter((item) => compareReleaseTypeAllowed(item, recordTypes)) : items);
   const target = comparison.target || comparison.options?.target;
+  const source = comparison.source || comparison.options?.source;
+  const sourceName = comparison.sourceName || TRACKERS[source]?.name || "The source tracker";
   const results = [];
+  const hidden = [];
   const restricted = [];
+  const annotate = (item) => {
+    const copy = annotateUploadChecks({ ...item, compareTarget: target }, sourceName);
+    delete copy.description;
+    return copy;
+  };
   const sourceResults = [...(keep(comparison.results) || [])];
   const sourceUnverified = [];
   for (const item of keep(comparison.unverified) || []) {
@@ -710,30 +728,42 @@ function filterComparisonReleaseTypes(comparison) {
   for (const item of sourceResults) {
     const restriction = comparisonRestriction(item, target);
     if (restriction.blocked) {
-      restricted.push({
+      restricted.push(annotate({
         ...item,
         reason: `Do Not Upload: ${restriction.reasons.join(" ")}`,
         originalReason: item.reason,
         uploadRestriction: restriction.reasons,
         uploadBlocked: true,
         ...(restriction.warnings.length ? { uploadWarning: restriction.warnings } : {}),
-      });
+      }));
     } else {
-      results.push(withUploadWarning(item, restriction.warnings));
+      const warned = annotate(withUploadWarning(item, restriction.warnings));
+      if (warned.hidden) hidden.push(warned);
+      else results.push(warned);
     }
   }
   const unverified = [];
   for (const item of sourceUnverified) {
     const restriction = comparisonRestriction(item, target);
-    const copy = withUploadWarning(item, restriction.warnings);
+    const copy = annotate(withUploadWarning(item, restriction.warnings));
     if (restriction.blocked) copy.uploadRestriction = restriction.reasons;
     else delete copy.uploadRestriction;
-    unverified.push(copy);
+    if (copy.hidden && !restriction.blocked) hidden.push({ ...copy, hiddenFrom: "unverified" });
+    else unverified.push(copy);
+  }
+  for (const item of keep(comparison.hidden) || []) {
+    const warned = annotate(withUploadWarning(item, comparisonRestriction(item, target).warnings));
+    if (warned.hidden) hidden.push(warned);
+    else if (item.hiddenFrom === "unverified") {
+      const { hiddenFrom, ...restored } = warned;
+      unverified.push(restored);
+    } else results.push(warned);
   }
   return {
     ...comparison,
     results: Array.isArray(comparison.results) ? results : comparison.results,
     unverified: Array.isArray(comparison.unverified) ? [...unverified, ...restricted] : comparison.unverified,
+    hidden,
   };
 }
 
@@ -744,19 +774,50 @@ async function withGeneratedContent(item, target, signal) {
     const generated = await checkGeneratedContent(item, signal);
     item.generatedContent = { checked: generated.checked, matched: generated.matched, quote: generated.quote, url: generated.url };
     if (generated.labels?.length) item.labels = generated.labels;
+    if (generated.store) item.store = generated.store;
+    if (generated.discography) item.discography = generated.discography;
   } catch (error) {
     if (error.name === "AbortError" || signal?.aborted) throw error;
   }
   return item;
 }
 
-function sourceGroup(item, torrent, source) {
+export function contributorNames(item, torrent) {
+  const names = [];
+  const add = (value) => {
+    if (!value) return;
+    if (typeof value === "string") {
+      if (value.trim()) names.push(decodeEntities(value.trim()));
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const entry of value) add(entry);
+      return;
+    }
+    if (typeof value === "object") {
+      if (value.name) add(value.name);
+      else for (const entry of Object.values(value)) add(entry);
+    }
+  };
+  add(item?.musicInfo);
+  add(item?.artists);
+  add(torrent?.artists);
+  for (const entry of torrentsOf(item)) add(entry?.artists);
+  return [...new Set(names)];
+}
+
+function flagValue(value) {
+  return value === true || value === 1 || value === "1" || value === "true";
+}
+
+export function sourceGroup(item, torrent, source) {
   const artist = String(item.artist || "").trim() || torrentsOf(item)
     .flatMap((entry) => (Array.isArray(entry.artists) ? entry.artists : []))
     .map((entry) => entry?.name)
     .filter(Boolean)
     .join(", ");
-  return {
+  const contributors = contributorNames(item, torrent).filter((name) => name !== artist);
+  const group = {
     groupId: item.groupId ?? item.groupid ?? null,
     torrentId: torrent.torrentId ?? torrent.id ?? null,
     title: decodeEntities(String(item.groupName ?? item.groupname ?? "").trim()),
@@ -767,12 +828,90 @@ function sourceGroup(item, torrent, source) {
     encoding: torrent.encoding || "",
     edition: torrent.remasterTitle || "",
     label: torrent.remasterRecordLabel || "",
+    catalogueNumber: torrent.remasterCatalogueNumber || "",
+    ...(torrent.upc || torrent.remasterUpc ? { upc: String(torrent.upc || torrent.remasterUpc).trim() } : {}),
+    editionYear: torrent.remasterYear || null,
     format: "FLAC",
     uploadedAt: parseUploadTime(torrent.time),
     sourceUrl: torrent.torrentId || torrent.id
       ? `${TRACKERS[source].baseUrl}/torrents.php?torrentid=${encodeURIComponent(torrent.torrentId ?? torrent.id)}`
       : `${TRACKERS[source].baseUrl}/torrents.php?id=${encodeURIComponent(item.groupId ?? item.groupid ?? "")}`,
   };
+  if (contributors.length) group.contributors = contributors;
+  if (torrent.snatched !== undefined && torrent.snatched !== null && Number.isFinite(Number(torrent.snatched))) {
+    group.snatches = Number(torrent.snatched);
+  }
+  const linked = sourceStoreLinks([torrent.description, item.wikiBody, item.bbBody, item.wikiBBcode].filter((value) => typeof value === "string").join("\n"));
+  if (linked.length) group.storeLinks = [...new Set([...(group.storeLinks || []), ...linked])];
+  if (flagValue(torrent.reported)) group.reported = true;
+  if (flagValue(torrent.canBeTrumped) || flagValue(torrent.trumpable)) group.trumpable = true;
+  const description = [torrent.description, item.wikiBody, item.bbBody].filter((value) => typeof value === "string").join("\n");
+  if (description) {
+    group.description = description;
+    const links = sourceStoreLinks(description);
+    if (links.length) group.storeLinks = links;
+  }
+  return group;
+}
+
+export async function loadSourceDetails(client, candidate, signal) {
+  if (!candidate.groupId) return candidate;
+  let response;
+  try {
+    response = await client.request({ action: "torrentgroup", id: candidate.groupId }, signal, { allowNotFound: true });
+  } catch (error) {
+    if (error.name === "AbortError" || signal?.aborted || error.auth) throw error;
+    return candidate;
+  }
+  const group = response?.group || {};
+  const torrents = Array.isArray(response?.torrents) ? response.torrents : [];
+  const torrent = torrents.find((entry) => String(entry.id ?? entry.torrentId) === String(candidate.torrentId)) || {};
+  const details = sourceGroup(
+    { ...group, groupId: candidate.groupId, groupName: candidate.title, artist: candidate.artist, groupYear: candidate.year, releaseType: candidate.releaseType, torrents },
+    { ...torrent, torrentId: candidate.torrentId },
+    client.tracker.id,
+  );
+  const merged = { ...candidate };
+  if (details.contributors?.length) {
+    merged.contributors = [...new Set([...(candidate.contributors || []), ...details.contributors])].filter((name) => name !== candidate.artist);
+  }
+  if (details.snatches !== undefined) merged.snatches = details.snatches;
+  if (details.storeLinks?.length) merged.storeLinks = [...new Set([...(merged.storeLinks || []), ...details.storeLinks])];
+  if (details.reported) merged.reported = true;
+  if (details.trumpable) merged.trumpable = true;
+  if (details.description) {
+    merged.description = details.description;
+    if (details.storeLinks?.length) merged.storeLinks = details.storeLinks;
+  }
+  if (!merged.label && details.label) merged.label = details.label;
+  if (!merged.catalogueNumber && details.catalogueNumber) merged.catalogueNumber = details.catalogueNumber;
+  if (!merged.label && group.recordLabel) merged.label = decodeEntities(String(group.recordLabel));
+  if (!merged.catalogueNumber && group.catalogueNumber) merged.catalogueNumber = String(group.catalogueNumber);
+  return merged;
+}
+
+async function addTrustChecks(item, { targetClient, target, config, signal }) {
+  if (target === "redacted" && item.artist && !/^various( artists)?$/i.test(item.artist)) {
+    try {
+      const releases = await targetClient.artistReleases(item.artist, signal);
+      item.artistHistory = summarizeArtistHistory(releases.groups, item, releases.found);
+    } catch (error) {
+      if (error.name === "AbortError" || signal?.aborted) throw error;
+    }
+    try {
+      item.openRequests = await findOpenRequests(targetClient, item, signal);
+    } catch (error) {
+      if (error.name === "AbortError" || signal?.aborted) throw error;
+      if (error.auth) throw error;
+    }
+  }
+  if (needsCatalogueCheck(item)) {
+    item.catalogue = await checkCatalogue(item, {
+      discogsToken: String(config.keys?.discogs || "").trim(),
+      signal,
+    });
+  }
+  return item;
 }
 
 function hasFlac(formats) {
@@ -899,18 +1038,26 @@ async function runComparison(job, config) {
   // Lookups made during this comparison are reused for later releases by the same artist.
   targetClient.cache.clear();
 
-  for (const candidate of candidates) {
+  ensureBlocklistFile();
+
+  for (const sourceCandidate of candidates) {
     if (signal.aborted) throw abortError();
     while (hasPendingJobs()) {
       job.message = "Waiting for the discovery search to finish…";
       await sleep(1500, signal);
     }
-    job.message = `Checking ${job.checked + 1} of ${candidates.length} on ${TRACKERS[options.target].name}: ${candidate.artist} – ${candidate.title}`;
+    job.message = `Checking ${job.checked + 1} of ${candidates.length} on ${TRACKERS[options.target].name}: ${sourceCandidate.artist} – ${sourceCandidate.title}`;
+    const candidate = await loadSourceDetails(sourceClient, sourceCandidate, signal);
     const album = {
       artist: candidate.artist,
       title: candidate.title,
       year: candidate.year,
       releaseType: candidate.releaseType,
+      label: candidate.label,
+      media: candidate.media,
+      catalogueNumber: candidate.catalogueNumber,
+      ...(candidate.upc ? { upc: candidate.upc } : {}),
+      ...(candidate.contributors?.length ? { contributors: candidate.contributors } : {}),
     };
     let match;
     try {
@@ -931,32 +1078,40 @@ async function runComparison(job, config) {
       titleScore: match?.titleScore ?? null,
       artistScore: match?.artistScore ?? null,
     };
-    if (isUncertainCheck(check, album, options.threshold)) {
-      job.unverified.push(await withGeneratedContent({
+    if (!match?.matched && match?.review) {
+      job.unverified.push(await addTrustChecks(await withGeneratedContent({
+        ...candidate,
+        dupeUncertain: true,
+        reason: `${TRACKERS[options.target].name} has a release by the same artist with the same year and label, but a different title. Check whether it is the same release.`,
+        targetUrl: match.group?.url || null,
+        targetTitle: decodeEntities(match.group?.title || ""),
+      }, options.target, signal), { targetClient, target: options.target, config, signal }));
+    } else if (isUncertainCheck(check, album, options.threshold)) {
+      job.unverified.push(await addTrustChecks(await withGeneratedContent({
         ...candidate,
         reason: `The closest match on ${TRACKERS[options.target].name} is near the fuzzy match threshold.`,
         targetUrl: match?.group?.url || null,
-      }, options.target, signal));
+      }, options.target, signal), { targetClient, target: options.target, config, signal }));
     } else if (!match?.matched) {
-      job.results.push(await withGeneratedContent({ ...candidate, destination: "missing", targetUrl: null, targetFormats: [] }, options.target, signal));
+      job.results.push(await addTrustChecks(await withGeneratedContent({ ...candidate, destination: "missing", targetUrl: null, targetFormats: [] }, options.target, signal), { targetClient, target: options.target, config, signal }));
     } else {
       const formats = Array.isArray(match.group.formats) ? match.group.formats : null;
       if (formats === null || formats.length === 0) {
-        job.unverified.push(await withGeneratedContent({
+        job.unverified.push(await addTrustChecks(await withGeneratedContent({
           ...candidate,
           reason: `${TRACKERS[options.target].name} did not list the formats for the matching release.`,
           targetUrl: match.group.url || null,
-        }, options.target, signal));
+        }, options.target, signal), { targetClient, target: options.target, config, signal }));
       } else if (hasFlac(formats)) {
         job.present += 1;
       } else {
-        job.results.push(await withGeneratedContent({
+        job.results.push(await addTrustChecks(await withGeneratedContent({
           ...candidate,
           destination: "missing-flac",
           targetUrl: match.group.url || null,
           targetFormats: formats,
           targetTitle: decodeEntities(match.group.title || ""),
-        }, options.target, signal));
+        }, options.target, signal), { targetClient, target: options.target, config, signal }));
       }
     }
     job.checked += 1;

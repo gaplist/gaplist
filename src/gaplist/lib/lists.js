@@ -3,7 +3,6 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DATA_DIR } from "./paths.js";
 import { markKey, readMarks, setAlbumMark } from "./marks.js";
-
 const LISTS_FILE = path.join(DATA_DIR, "lists.json");
 export const LIST_STATUSES = ["planned", "uploaded", "skipped"];
 const DEFAULT_LIST_NAME = "Upload list";
@@ -17,6 +16,10 @@ const ALBUM_FIELDS = [
   "cover", "link", "tracks", "explicit", "streamingSource", "tidalUrl", "tidalQuality", "discogsUrl",
   "links", "directLinks", "directLinksVersion", "partialLinks", "partialLinksVersion", "checks", "contributors", "upc",
   "sourceTrackers", "label", "labels", "edition", "generatedContent",
+  "store", "discography", "contributors", "catalogueNumber", "reported", "trumpable", "transcodeWarning",
+  "creditWarnings", "traitWarnings", "blocklist", "hidden", "hiddenReasons", "riskSummary", "vinylNote", "sourceFlagWarnings",
+  "catalogue", "catalogueWarning", "artistHistory", "artistHistoryNote", "sourceAgeNote", "openRequests", "trustSignals",
+  "storeLinks", "snatches", "labels", "remasterRecordLabel", "dupeUncertain", "targetTitle", "editionYear",
   "origin", "comparisonId", "compareSource", "compareTarget", "sourceName", "targetName",
   "sourceUrl", "destination", "targetUrl", "targetFormats", "media", "encoding", "uploadedAt",
   "groupId", "torrentId", "sourceLabel", "targetLabel",
@@ -35,8 +38,20 @@ export function isCompareItem(item) {
   return item?.origin === "compare";
 }
 
+const COMPARE_CHECK_FIELDS = [
+  "store", "discography", "contributors", "catalogueNumber", "upc", "reported", "trumpable", "transcodeWarning",
+  "creditWarnings", "traitWarnings", "blocklist", "hidden", "hiddenReasons", "riskSummary", "vinylNote", "sourceFlagWarnings",
+  "catalogue", "catalogueWarning", "artistHistory", "artistHistoryNote", "sourceAgeNote", "openRequests", "trustSignals",
+  "storeLinks", "snatches", "labels", "remasterRecordLabel", "dupeUncertain", "targetTitle", "editionYear",
+];
+
 export function compareListItem(item, comparison) {
+  const checks = {};
+  for (const field of COMPARE_CHECK_FIELDS) {
+    if (item[field] !== undefined) checks[field] = item[field];
+  }
   return {
+    ...checks,
     origin: "compare",
     comparisonId: comparison.id,
     title: item.title,

@@ -151,6 +151,7 @@
             <option value="uploaded-asc">Upload date, oldest first</option>
           </select>
         </label>
+        <label class="check"><input type="checkbox" id="compare-no-warnings" /> Only show results with no warnings</label>
       </div>
       <div class="selection-bar" id="compare-selection-bar">
         <label class="check"><input type="checkbox" id="compare-select-all" /> Select all</label>
@@ -176,15 +177,27 @@
       </div>
       <p id="compare-filter-empty" class="empty" hidden>No releases match the filter.</p>
       <div id="compare-items" class="results list-view"></div>
+      <div class="compare-review-pages" id="compare-review-pages" hidden>
+        <button type="button" class="secondary" id="compare-review-prev">Previous</button>
+        <span id="compare-review-status"></span>
+        <button type="button" class="secondary" id="compare-review-next">Next</button>
+      </div>
       <p id="compare-empty" class="empty" hidden>No FLAC releases from the source tracker were missing FLAC on the destination tracker.</p>
       <details class="compare-unverified" id="compare-unverified" hidden>
         <summary><span id="compare-unverified-count">0</span> unverified</summary>
         <div id="compare-unverified-items" class="results list-view"></div>
       </details>
+      <details class="compare-unverified compare-hidden" id="compare-hidden" hidden>
+        <summary>
+          <span id="compare-hidden-count">0</span> hidden by the blocklist or a generated-content description
+        </summary>
+        <label class="check compare-show-hidden"><input type="checkbox" id="compare-show-hidden" /> Show hidden results</label>
+        <div id="compare-hidden-items" class="results list-view"></div>
+      </details>
     </section>
   </main>
 
   <script src="/dialog.js"></script>
-  <script src="/compare.js?v=upload-rules-3"></script>
+  <script src="/compare.js?v=trust-checks-1"></script>
 </body>
 </html>

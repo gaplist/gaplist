@@ -436,6 +436,17 @@ export class GazelleClient {
     }).filter(Boolean))];
   }
 
+  editionsOf(item) {
+    const torrents = Array.isArray(item?.torrent) ? item.torrent : Array.isArray(item?.torrents) ? item.torrents : [];
+    return torrents.map((torrent) => ({
+      label: String(torrent?.remasterRecordLabel || item?.recordLabel || "").trim(),
+      media: String(torrent?.media || "").trim(),
+      catalogueNumber: String(torrent?.remasterCatalogueNumber || item?.catalogueNumber || "").trim(),
+      upc: String(torrent?.upc || torrent?.remasterUpc || "").trim(),
+      year: torrent?.remasterYear || item?.groupYear || null,
+    }));
+  }
+
   parseBrowse(response) {
     const results = Array.isArray(response?.results) ? response.results : [];
     return results
@@ -454,6 +465,7 @@ export class GazelleClient {
           year: item.groupYear ?? null,
           releaseType: item.releaseType ?? null,
           formats: this.formatsOf(item),
+          editions: this.editionsOf(item),
         };
       })
       .filter((group) => group.title);
@@ -483,6 +495,7 @@ export class GazelleClient {
           year: item.groupYear ?? null,
           releaseType: item.releaseType ?? null,
           formats: this.formatsOf(item),
+          editions: this.editionsOf(item),
         };
       })
       .filter((group) => group.title);
