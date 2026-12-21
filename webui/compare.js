@@ -7,8 +7,6 @@ let pollTimer = null;
 let viewVersion = 0;
 let trackerAccess = {};
 
-const ACRONYMS = { redacted: "RED", orpheus: "OPS" };
-
 function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -77,8 +75,35 @@ function itemHtml(item, { selectable = true } = {}) {
     </article>`;
 }
 
+const COMPARE_RELEASE_TYPES = ["album", "ep", "single", "compile", "soundtrack", "anthology"];
+const COMPARE_TYPE_NAMES = {
+  album: "album",
+  "live album": "album",
+  ep: "ep",
+  single: "single",
+  compilation: "compile",
+  compile: "compile",
+  soundtrack: "soundtrack",
+  anthology: "anthology",
+};
+
+function releaseTypeAllowed(item) {
+  const selected = comparison?.options?.recordTypes;
+  if (!Array.isArray(selected) || COMPARE_RELEASE_TYPES.every((type) => selected.includes(type))) return true;
+  const type = COMPARE_TYPE_NAMES[String(item.releaseType || "").trim().toLowerCase()];
+  return Boolean(type) && selected.includes(type);
+}
+
+function comparisonResults() {
+  return (comparison?.results || []).filter(releaseTypeAllowed);
+}
+
+function comparisonUnverified() {
+  return (comparison?.unverified || []).filter(releaseTypeAllowed);
+}
+
 function visibleResults() {
-  const results = [...(comparison?.results || [])];
+  const results = comparisonResults();
   const query = document.querySelector("#compare-filter").value.trim().toLowerCase();
   const shown = query
     ? results.filter((item) => `${item.artist || ""} ${item.title || ""} ${item.year || ""}`.toLowerCase().includes(query))
@@ -120,7 +145,6 @@ function renderSelection() {
   commandsSummary.title = commandsEnabled ? "" : "Select releases to use Actions";
   document.querySelector("#compare-download-torrents").textContent = count === 1 ? "Download torrent" : "Download torrents";
   document.querySelector("#compare-copy-torrent-id").textContent = count === 1 ? "Copy torrent ID" : "Copy torrent IDs";
-  document.querySelector("#compare-redcurry").textContent = count === 1 ? "View RedCurry command" : "View RedCurry commands";
   commandsSummary.tabIndex = commandsEnabled ? 0 : -1;
   if (!commandsEnabled) commands.open = false;
   document.querySelector("#compare-add-list").hidden = count === 0;
@@ -212,18 +236,22 @@ function render() {
   const configured = ["redacted", "orpheus"].filter((id) => trackerAccess[id]?.saved === true).length;
   startButton.disabled = active || (Object.keys(trackerAccess).length > 0 && configured < 2);
   stopButton.hidden = !active;
+  form.querySelectorAll("input, select").forEach((control) => {
+    control.disabled = active;
+  });
+  if (active) applyComparisonOptions(comparison);
   document.querySelector("#compare-progress").hidden = !active && comparison.status !== "error" && comparison.status !== "cancelled" && comparison.status !== "interrupted";
   document.querySelector("#compare-message").textContent = comparison.error || comparison.message || "";
   document.querySelector("#compare-count").textContent = active ? `${comparison.checked} / ${comparison.total}` : "";
   const percent = comparison.total ? Math.min(100, Math.round((comparison.checked / comparison.total) * 100)) : 0;
   document.querySelector("#compare-bar").style.width = `${comparison.status === "done" ? 100 : percent}%`;
 
-  const results = comparison.results || [];
+  const results = comparisonResults();
   const shown = visibleResults();
   const keys = new Set(results.map(itemKey));
   for (const key of [...selected]) if (!keys.has(key)) selected.delete(key);
 
-  const showResults = results.length > 0 || (comparison.unverified || []).length > 0 || ["done", "cancelled", "interrupted"].includes(comparison.status);
+  const showResults = results.length > 0 || comparisonUnverified().length > 0 || ["done", "cancelled", "interrupted"].includes(comparison.status);
   document.querySelector("#compare-results").hidden = !showResults;
   document.querySelector("#compare-results-title").textContent = `FLAC on ${comparison.sourceName}, missing FLAC on ${comparison.targetName}`;
   document.querySelector("#compare-items").innerHTML = shown.map((item) => itemHtml(item)).join("");
@@ -232,7 +260,7 @@ function render() {
   document.querySelector("#compare-filter-empty").hidden = results.length === 0 || shown.length > 0;
   updateCompareExport();
   const empty = document.querySelector("#compare-empty");
-  empty.hidden = results.length > 0 || (comparison.unverified || []).length > 0 || active;
+  empty.hidden = results.length > 0 || comparisonUnverified().length > 0 || active;
   if (comparison.status === "done") {
     empty.textContent = `No FLAC releases from ${comparison.sourceName} were missing FLAC on ${comparison.targetName}.`;
   } else {
@@ -248,7 +276,7 @@ function render() {
   document.querySelector("#compare-summary").textContent = details.join(" · ");
   document.querySelector("#compare-summary").classList.add("compare-summary");
 
-  const unverified = comparison.unverified || [];
+  const unverified = comparisonUnverified();
   document.querySelector("#compare-unverified").hidden = unverified.length === 0;
   document.querySelector("#compare-unverified-count").textContent = unverified.length;
   document.querySelector("#compare-unverified-items").innerHTML = unverified.map((item) => itemHtml(item, { selectable: false })).join("");
@@ -402,28 +430,12 @@ document.querySelector("#compare-items").addEventListener("change", (event) => {
   renderSelection();
 });
 
-const commandDialog = document.querySelector("#command-dialog");
-const sourceLabel = document.querySelector("#command-source-label");
-const targetLabel = document.querySelector("#command-target-label");
-const commandList = document.querySelector("#command-list");
-
-function commandItems() {
-  return selectedVisible();
-}
-
 document.querySelector("#compare-filter").addEventListener("input", () => render());
 document.querySelector("#compare-sort").addEventListener("change", () => render());
 
 function csvCell(value) {
   const text = String(value ?? "");
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-function compareCommand(item) {
-  if (!item.sourceUrl) return "";
-  const source = comparison?.sourceLabel || ACRONYMS[comparison?.source] || "";
-  const target = comparison?.targetLabel || ACRONYMS[comparison?.target] || "";
-  return `./redcurry.rb "${item.sourceUrl}" ${source} ${target}`;
 }
 
 function compareCsv(items) {
@@ -437,10 +449,10 @@ function compareCsv(items) {
     uploaded: formatDate(item.uploadedAt),
     comparison: `FLAC on ${sourceName}, missing FLAC on ${targetName}`,
     sourceFlac: item.sourceUrl || "",
-    command: compareCommand(item),
+    torrentId: item.torrentId ?? "",
   }));
-  const headers = ["Artist", "Release", "Year", "Type", "Uploaded", "Comparison", "Source FLAC", "RedCurry command"];
-  const keys = ["artist", "release", "year", "type", "uploaded", "comparison", "sourceFlac", "command"];
+  const headers = ["Artist", "Release", "Year", "Type", "Uploaded", "Comparison", "Source FLAC", "Torrent ID"];
+  const keys = ["artist", "release", "year", "type", "uploaded", "comparison", "sourceFlac", "torrentId"];
   return "\uFEFF" + [headers, ...rows.map((row) => keys.map((key) => row[key]))]
     .map((row) => row.map(csvCell).join(","))
     .join("\r\n");
@@ -458,11 +470,11 @@ function downloadCompareCsv(items, filename) {
 }
 
 function updateCompareExport() {
-  document.querySelector("#compare-export-csv").disabled = !(comparison?.results || []).length;
+  document.querySelector("#compare-export-csv").disabled = comparisonResults().length === 0;
 }
 
 document.querySelector("#compare-export-csv").addEventListener("click", () => {
-  const items = [...(comparison?.results || [])];
+  const items = comparisonResults();
   if (!items.length) return;
   document.querySelector("#compare-export-menu").open = false;
   downloadCompareCsv(items, "comparison.csv");
@@ -485,33 +497,6 @@ document.addEventListener("keydown", (event) => {
   const menu = document.querySelector("#compare-export-menu");
   if (menu?.open) menu.open = false;
 });
-
-function validLabel(value) {
-  return /^[A-Za-z0-9_-]{1,30}$/.test(value.trim());
-}
-
-function updateCommands() {
-  const source = sourceLabel.value.trim();
-  const target = targetLabel.value.trim();
-  const error = document.querySelector("#command-label-error");
-  const valid = validLabel(source) && validLabel(target);
-  error.hidden = valid;
-  error.textContent = valid ? "" : "Tracker names can use letters, numbers, hyphens, and underscores.";
-  if (!valid) document.querySelector("#command-label-options").open = true;
-  document.querySelector("#command-copy").disabled = !valid;
-  const items = commandItems();
-  const single = items.length === 1;
-  document.querySelector("#command-dialog-title").textContent = single ? "RedCurry command" : "RedCurry commands";
-  document.querySelector(".compare-command-dialog .compare-note").textContent = single
-    ? "Run this from the folder that contains redcurry.rb. The tracker names must match the names in curry.yaml."
-    : "Run these from the folder that contains redcurry.rb. The tracker names must match the names in curry.yaml.";
-  document.querySelector("#command-list-label").textContent = single ? "Command" : `Commands (${items.length})`;
-  document.querySelector("#command-copy").textContent = single ? "Copy command" : "Copy commands";
-  commandDialog.dataset.single = single ? "true" : "false";
-  commandList.value = valid
-    ? items.map((item) => `./redcurry.rb "${item.sourceUrl}" ${source} ${target}`).join("\n")
-    : "";
-}
 
 document.querySelector("#compare-commands").addEventListener("click", (event) => {
   const menu = document.querySelector("#compare-commands");
@@ -622,31 +607,6 @@ document.querySelector("#compare-copy-torrent-id").addEventListener("click", asy
   }
 });
 
-document.querySelector("#compare-redcurry").addEventListener("click", () => {
-  if (!comparison || !commandItems().length) return;
-  document.querySelector("#compare-commands").open = false;
-  sourceLabel.value = comparison.sourceLabel || ACRONYMS[comparison.source] || "";
-  targetLabel.value = comparison.targetLabel || ACRONYMS[comparison.target] || "";
-  updateCommands();
-  commandDialog.showModal();
-  document.querySelector("#command-copy").focus();
-});
-
-sourceLabel.addEventListener("input", updateCommands);
-targetLabel.addEventListener("input", updateCommands);
-document.querySelector("#command-close").addEventListener("click", () => commandDialog.close());
-document.querySelector("#command-copy").addEventListener("click", async () => {
-  commandList.select();
-  try {
-    await navigator.clipboard.writeText(commandList.value);
-    window.showToast(commandDialog.dataset.single === "true" ? "RedCurry command copied." : "RedCurry commands copied.", null, 3000);
-  } catch {
-    commandList.focus();
-    commandList.select();
-    window.showToast(commandDialog.dataset.single === "true" ? "Select the command and copy it." : "Select the commands and copy them.", null, 5000);
-  }
-});
-
 const sourceSelect = document.querySelector("#source");
 const targetSelect = document.querySelector("#target");
 const trackerOptions = [...document.querySelector("#tracker-options").content.querySelectorAll("option")]
@@ -718,8 +678,13 @@ document.querySelector("#compare-new").addEventListener("click", () => {
 showSavedComparisonView();
 
 function applySavedOptions(saved) {
+  if (!savedRunId) return;
+  applyComparisonOptions(saved);
+}
+
+function applyComparisonOptions(saved) {
   const options = saved?.options;
-  if (!savedRunId || !options) return;
+  if (!options) return;
   const set = (id, value) => {
     const element = document.querySelector(`#${id}`);
     if (element && value !== undefined && value !== null) element.value = String(value);

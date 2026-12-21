@@ -130,7 +130,7 @@ Select releases to add them to a list, mark them, or check them again. The **•
 
 Source releases are picked at random. Releases already checked in an earlier comparison of the same two trackers are left out next time.
 
-Each result links to the FLAC torrent on the source tracker. Select releases, then open **Actions** to use **Download torrent** or **View RedCurry command**.
+Each result links to the FLAC torrent on the source tracker. Select releases, then open **Actions** to use **Copy torrent ID** or **Download torrent**.
 
 Select results and choose **Add to list**, then pick the list you want. Comparisons show up in History with the label **Compare**.
 

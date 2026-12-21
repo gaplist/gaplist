@@ -307,7 +307,7 @@ function toCsv(rows, listName, hiddenLinkServices = []) {
     "Tracker results",
     "Link lookup",
     "Cover",
-    ...(rows.some(isCompareItem) ? ["Comparison", "Source FLAC", "Comparison result", "Destination release", "RedCurry command"] : []),
+    ...(rows.some(isCompareItem) ? ["Comparison", "Source FLAC", "Comparison result", "Destination release", "Torrent ID"] : []),
   ];
   const lines = [header.join(",")];
   for (const album of rows) {
@@ -355,20 +355,18 @@ function compareExportDetails(album) {
   else if (recheck?.status === "missing-flac") result = `On ${target} without FLAC`;
   else if (recheck?.status === "missing") result = `Missing from ${target}`;
   else if (recheck?.status === "unverified") result = "Unverified";
-  const sourceLabel = album.sourceLabel || String(album.compareSource || "").toUpperCase();
-  const targetLabel = album.targetLabel || String(album.compareTarget || "").toUpperCase();
   return {
     comparison: `FLAC on ${source}, missing FLAC on ${target}`,
     sourceFlac: album.sourceUrl || "",
     result,
     destinationRelease: recheck?.targetUrl || album.targetUrl || "",
-    command: album.sourceUrl ? `./redcurry.rb "${album.sourceUrl}" ${sourceLabel} ${targetLabel}` : "",
+    torrentId: album.torrentId ?? "",
   };
 }
 
 function compareExportCells(album) {
   const details = compareExportDetails(album);
-  return details ? [details.comparison, details.sourceFlac, details.result, details.destinationRelease, details.command] : ["", "", "", "", ""];
+  return details ? [details.comparison, details.sourceFlac, details.result, details.destinationRelease, details.torrentId] : ["", "", "", "", ""];
 }
 
 function showNavigationLink(html, attribute) {
