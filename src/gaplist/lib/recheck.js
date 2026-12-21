@@ -266,7 +266,7 @@ async function enqueue({ albums, trackers, threshold, runId = null, listId = nul
       cancelled: () => job.status === "cancelled" || job.controller.signal.aborted,
     });
   }
-  pump().catch((error) => console.error(`Recheck failed: ${error.message}`));
+  pump().catch((error) => logError(`[recheck] ${error.message}`));
   return getRecheck(job.id);
 }
 

@@ -1181,9 +1181,9 @@ process.on("unhandledRejection", (reason) => {
 });
 
 formatStoredConfig()
-  .catch((error) => console.error(`Could not add comments to config.json: ${error.message}`))
+  .catch((error) => logError(`Could not add comments to config.json: ${error.message}`))
   .then(() => initializeSetupState())
-  .catch((error) => console.error(`Could not check first-time setup: ${error.message}`))
+  .catch((error) => logError(`Could not check first-time setup: ${error.message}`))
   .then(() => markInterruptedRuns())
   .then(() => seedFoundReleases())
   .then(async () => {
@@ -1195,8 +1195,8 @@ formatStoredConfig()
     }
     await seedCacheFromHistory(runs);
   })
-  .catch((error) => console.error(`Could not load saved store links: ${error.message}`))
-  .catch((error) => console.error(`Could not update interrupted runs: ${error.message}`))
+  .catch((error) => logError(`Could not load saved store links: ${error.message}`))
+  .catch((error) => logError(`Could not update interrupted runs: ${error.message}`))
   .finally(() => {
     server.listen(PORT, HOST, () => {
       log(`Gaplist is running at http://${HOST}:${PORT}`);
@@ -1209,6 +1209,6 @@ formatStoredConfig()
           if (!config.setupCompleted) log("[setup] First-time setup has not been completed. Opening Gaplist shows the setup steps.");
         })
         .catch((error) => logError(`Could not read the config file: ${error.message}`));
-      backfillHistoryLinks().catch((error) => console.error(`Could not save store links for earlier runs: ${error.message}`));
+      backfillHistoryLinks().catch((error) => logError(`Could not save store links for earlier runs: ${error.message}`));
     });
   });

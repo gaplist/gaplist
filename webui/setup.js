@@ -49,6 +49,7 @@ function clearProgress() {
     sessionStorage.removeItem("gaplist-setup-later");
   } catch {
   }
+  document.cookie = "gaplist-setup-later=; Path=/; SameSite=Strict; Max-Age=0";
 }
 
 async function api(url, options = {}) {
