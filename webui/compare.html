@@ -70,6 +70,20 @@
           </div>
         </div>
 
+        <div class="option-row compare-release-types">
+          <div class="field inline-options">
+            <span>Release types</span>
+            <div class="choices">
+              <label><input type="checkbox" name="recordType" value="album" checked /> Albums</label>
+              <label><input type="checkbox" name="recordType" value="ep" checked /> EPs</label>
+              <label><input type="checkbox" name="recordType" value="single" checked /> Singles</label>
+              <label><input type="checkbox" name="recordType" value="compile" checked /> Compilations</label>
+              <label><input type="checkbox" name="recordType" value="soundtrack" checked /> Soundtracks</label>
+              <label><input type="checkbox" name="recordType" value="anthology" checked /> Anthologies</label>
+            </div>
+          </div>
+        </div>
+
         <details class="compare-more" id="compare-more">
           <summary>More options</summary>
           <div class="grid compare-grid compare-more-grid">
@@ -146,6 +160,7 @@
           <details class="selection-menu compare-commands-menu" id="compare-commands">
             <summary class="secondary" aria-disabled="true" aria-haspopup="menu" title="Select releases to use Actions">Actions</summary>
             <div class="selection-menu-options" role="menu">
+              <button type="button" class="link-button" id="compare-copy-torrent-id" role="menuitem">Copy torrent ID</button>
               <button type="button" class="link-button" id="compare-download-torrents" role="menuitem">Download torrent</button>
               <button type="button" class="link-button" id="compare-redcurry" role="menuitem">View RedCurry command</button>
             </div>

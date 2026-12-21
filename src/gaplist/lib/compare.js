@@ -543,6 +543,15 @@ function normalizeOptions(input) {
   }
 
   const media = MEDIA.includes(input.media) ? input.media : "";
+  const requestedTypes = Array.isArray(input.recordTypes)
+    ? input.recordTypes
+    : typeof input.recordTypes === "string" && input.recordTypes
+      ? [input.recordTypes]
+      : null;
+  const recordTypes = requestedTypes
+    ? COMPARE_RELEASE_TYPES.filter((type) => requestedTypes.includes(type))
+    : [...COMPARE_RELEASE_TYPES];
+  if (!recordTypes.length) throw new Error("Choose at least one release type.");
   const order = "random";
   const label = (value, fallback) => {
     const text = String(value ?? "").trim();
@@ -557,6 +566,7 @@ function normalizeOptions(input) {
     count: countNumber,
     artist: artistNames.join("; ").slice(0, 2000),
     media,
+    recordTypes,
     order,
     excludeAmount,
     excludeUnit,
@@ -645,6 +655,26 @@ async function createComparison(input) {
   return publicJob(job);
 }
 
+const COMPARE_RELEASE_TYPES = ["album", "ep", "single", "compile", "soundtrack", "anthology"];
+
+const COMPARE_TYPE_NAMES = {
+  album: "album",
+  "live album": "album",
+  ep: "ep",
+  single: "single",
+  compilation: "compile",
+  compile: "compile",
+  soundtrack: "soundtrack",
+  anthology: "anthology",
+};
+
+function compareReleaseTypeAllowed(item, recordTypes) {
+  const selected = Array.isArray(recordTypes) ? recordTypes : COMPARE_RELEASE_TYPES;
+  if (COMPARE_RELEASE_TYPES.every((type) => selected.includes(type))) return true;
+  const type = COMPARE_TYPE_NAMES[String(item.releaseType || "").trim().toLowerCase()];
+  return Boolean(type) && selected.includes(type);
+}
+
 function sourceGroup(item, torrent, source) {
   const artist = String(item.artist || "").trim() || torrentsOf(item)
     .flatMap((entry) => (Array.isArray(entry.artists) ? entry.artists : []))
@@ -721,6 +751,7 @@ async function runComparison(job, config) {
       job.skippedYear += 1;
       return false;
     }
+    if (!compareReleaseTypeAllowed(item, options.recordTypes)) return false;
     const choice = chooseFlacTorrent(item, { media: options.media, cutoff });
     if (!choice.torrent) {
       if (choice.recent) job.skippedRecent += 1;
