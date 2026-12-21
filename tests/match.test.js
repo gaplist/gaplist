@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findBestMatch, normalizeLabel, normalizeTitle, parseTitleDates, titleSimilarity } from "../src/gaplist/lib/match.js";
+import { distinctiveCatalogue, findBestMatch, normalizeLabel, normalizeTitle, parseTitleDates, reviewEvidence, titleSimilarity } from "../src/gaplist/lib/match.js";
 
 test("edition suffixes normalize to the base title", () => {
   assert.equal(normalizeTitle("OK Computer (OKNOTOK)"), "ok computer oknotok");
@@ -360,7 +360,7 @@ test("fuzzy labels and matching identifiers decide release details", () => {
   );
   assert.equal(duplicate?.matched, true);
   const differentYear = findBestMatch(
-    { artist: "Various Artists", title: "A Different Compiler Title", year: 2012, catalogueNumber: "ODE 1103-2Q" },
+    { artist: "Various Artists", title: "A Different Compiler Title", year: 2012, label: "Ondine", catalogueNumber: "ODE 1103-2Q" },
     [{
       artist: "Matti Raekallio",
       title: "Prokofiev: Piano Sonatas Nos. 1-9",
@@ -387,24 +387,24 @@ test("fuzzy labels and matching identifiers decide release details", () => {
 
 test("the same label and year with a different catalogue number do not match", () => {
   const match = findBestMatch(
-    { artist: "Example Artist", title: "An Entirely Different Title", year: 2021, label: "Example Records", media: "WEB", catalogueNumber: "ER-2" },
+    { artist: "Example Artist", title: "An Entirely Different Title", year: 2021, label: "Example Records", media: "WEB", catalogueNumber: "ER-1002" },
     [{
       artist: "Example Artist",
       title: "Original Title",
       year: 2021,
-      editions: [{ label: "Example Records", media: "WEB", year: 2021, catalogueNumber: "ER-1" }],
+      editions: [{ label: "Example Records", media: "WEB", year: 2021, catalogueNumber: "ER-1001" }],
     }],
     88,
   );
   assert.notEqual(match?.matched, true);
   assert.notEqual(match?.review, true);
   const sameTitle = findBestMatch(
-    { artist: "Example Artist", title: "Original Title", year: 2021, label: "Example Records", media: "WEB", catalogueNumber: "ER-2" },
+    { artist: "Example Artist", title: "Original Title", year: 2021, label: "Example Records", media: "WEB", catalogueNumber: "ER-1002" },
     [{
       artist: "Example Artist",
       title: "Original Title",
       year: 2021,
-      editions: [{ label: "Example Records", media: "WEB", year: 2021, catalogueNumber: "ER-1" }],
+      editions: [{ label: "Example Records", media: "WEB", year: 2021, catalogueNumber: "ER-1001" }],
     }],
     88,
   );
@@ -507,4 +507,92 @@ test("keeps a live recording distinct from the studio album", () => {
     88,
   );
   assert.notEqual(match?.matched, true);
+});
+
+test("Banshee Skull Threnodies is not a duplicate of Opus Convertere because catalogue II is not distinctive", () => {
+  const source = {
+    artist: "Campbell James Kneale and Dialing In",
+    title: "Banshee Skull Threnodies",
+    year: 2019,
+    label: "Celebrate Psi Phenomenon",
+    media: "CD",
+    catalogueNumber: "II",
+    contributors: ["Campbell James Kneale", "Dialing In"],
+  };
+  const target = {
+    artist: "Unrelated Artist",
+    title: "Opus Convertere",
+    year: 2019,
+    artists: ["Unrelated Artist"],
+    editions: [{ label: "Some Other Label", media: "CD", catalogueNumber: "II", year: 2019 }],
+  };
+  const match = findBestMatch(source, [target], 88);
+  assert.notEqual(match?.matched, true);
+  assert.notEqual(match?.review, true);
+  assert.equal(reviewEvidence(source, target).includes("same catalogue number"), false);
+  assert.ok(titleSimilarity(source.title, target.title) < 50);
+});
+
+test("catalogue numbers 1, II, CD, and LP are not identifying evidence", () => {
+  for (const catalogueNumber of ["1", "II", "CD", "LP"]) {
+    assert.equal(distinctiveCatalogue(catalogueNumber), false, catalogueNumber);
+    const source = {
+      artist: "Campbell James Kneale and Dialing In",
+      title: "Banshee Skull Threnodies",
+      year: 2019,
+      label: "Celebrate Psi Phenomenon",
+      catalogueNumber,
+      contributors: ["Campbell James Kneale", "Dialing In"],
+    };
+    const target = {
+      artist: "Unrelated Artist",
+      title: "Opus Convertere",
+      year: 2019,
+      editions: [{ label: "Some Other Label", catalogueNumber, year: 2019 }],
+    };
+    const match = findBestMatch(source, [target], 88);
+    assert.notEqual(match?.matched, true, catalogueNumber);
+    assert.notEqual(match?.review, true, catalogueNumber);
+    assert.equal(reviewEvidence(source, target).includes("same catalogue number"), false, catalogueNumber);
+  }
+  for (const catalogueNumber of ["NONE", "N/A", "DIGITAL", "WEB", "SELF"]) {
+    assert.equal(distinctiveCatalogue(catalogueNumber), false, catalogueNumber);
+  }
+});
+
+test("a distinctive catalogue match with very low title and artist scores needs the same label or a UPC", () => {
+  const source = {
+    artist: "Campbell James Kneale and Dialing In",
+    title: "Banshee Skull Threnodies",
+    year: 2019,
+    label: "Celebrate Psi Phenomenon",
+    catalogueNumber: "CSP-4419",
+    contributors: ["Campbell James Kneale", "Dialing In"],
+  };
+  const other = {
+    artist: "Unrelated Artist",
+    title: "Opus Convertere",
+    year: 2019,
+    editions: [{ label: "Other Label", catalogueNumber: "CSP-4419", year: 2019 }],
+  };
+  const weak = findBestMatch(source, [other], 88);
+  assert.notEqual(weak?.matched, true);
+  assert.notEqual(weak?.review, true);
+  assert.equal(reviewEvidence(source, other).includes("same catalogue number"), false);
+
+  const labeled = findBestMatch(source, [{
+    ...other,
+    editions: [{ label: "Celebrate Psi Phenomenon", catalogueNumber: "CSP-4419", year: 2019 }],
+  }], 88);
+  assert.equal(labeled?.matched, true);
+
+  const coded = findBestMatch(
+    { ...source, upc: "012345678905" },
+    [{
+      ...other,
+      editions: [{ label: "Other Label", catalogueNumber: "CSP-4419", upc: "012345678905", year: 2019 }],
+    }],
+    88,
+  );
+  assert.equal(coded?.matched, true);
 });

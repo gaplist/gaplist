@@ -833,13 +833,49 @@ function sameIdentifier(left, right) {
   return a === b;
 }
 
-function identifierEvidence(candidate, group) {
+const GENERIC_CATALOGUE = new Set(["cd", "lp", "none", "na", "digital", "web", "self"]);
+
+function catalogueKey(value) {
+  return String(value ?? "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
+}
+
+function isRomanNumeral(value) {
+  return value.length > 0 && /^(m{0,4})(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/.test(value);
+}
+
+// A catalogue number identifies a release only when the normalized value is specific.
+export function distinctiveCatalogue(value) {
+  const normalized = catalogueKey(value);
+  if (normalized.length < 4 || !/\d/.test(normalized)) return false;
+  if (GENERIC_CATALOGUE.has(normalized)) return false;
+  if (/^\d{1,3}$/.test(normalized)) return false;
+  if (isRomanNumeral(normalized)) return false;
+  return true;
+}
+
+function sameCatalogue(left, right) {
+  if (!distinctiveCatalogue(left) || !distinctiveCatalogue(right)) return null;
+  return catalogueKey(left) === catalogueKey(right);
+}
+
+function catalogueIdentifies(candidate, group, titleScore, artistScore) {
+  const editions = groupEditions(group);
+  const matched = editions.some((edition) => sameCatalogue(candidate?.catalogueNumber, edition.catalogueNumber || group?.catalogueNumber) === true);
+  if (!matched) return false;
+  if (titleScore >= 50 || artistScore >= 50) return true;
+  const sameLabel = editions.some((edition) => labelsMatch(candidate?.label, edition.label || group?.label));
+  const sameUpc = editions.some((edition) => sameIdentifier(candidate?.upc, edition.upc || group?.upc) === true);
+  return sameLabel || sameUpc;
+}
+
+function identifierEvidence(candidate, group, titleScore = 100, artistScore = 100) {
   const years = sourceYears(candidate);
+  const allowCatalogue = catalogueIdentifies(candidate, group, titleScore, artistScore);
   let sawIdentifier = false;
   for (const edition of groupEditions(group)) {
-    const catalogue = sameIdentifier(candidate.catalogueNumber, edition.catalogueNumber || group.catalogueNumber);
-    const upc = sameIdentifier(candidate.upc, edition.upc || group.upc);
-    if (catalogue !== true && upc !== true) continue;
+    const catalogue = allowCatalogue && sameCatalogue(candidate.catalogueNumber, edition.catalogueNumber || group.catalogueNumber) === true;
+    const upc = sameIdentifier(candidate.upc, edition.upc || group.upc) === true;
+    if (!catalogue && !upc) continue;
     sawIdentifier = true;
     if (yearsOverlap(years, targetYears(group, edition))) return "matched";
   }
@@ -848,12 +884,12 @@ function identifierEvidence(candidate, group) {
 
 function identifierConflict(candidate, group) {
   const editions = groupEditions(group);
-  const groupCatalogues = [...editions.map((edition) => edition.catalogueNumber), group?.catalogueNumber].filter(Boolean);
+  const groupCatalogues = [...editions.map((edition) => edition.catalogueNumber), group?.catalogueNumber].filter((value) => distinctiveCatalogue(value));
   const groupUpcs = [...editions.map((edition) => edition.upc), group?.upc].filter(Boolean);
-  const catalogueMatch = groupCatalogues.some((value) => sameIdentifier(candidate?.catalogueNumber, value) === true);
+  const catalogueMatch = groupCatalogues.some((value) => sameCatalogue(candidate?.catalogueNumber, value) === true);
   const upcMatch = groupUpcs.some((value) => sameIdentifier(candidate?.upc, value) === true);
   if (catalogueMatch || upcMatch) return false;
-  const catalogueConflict = Boolean(candidate?.catalogueNumber) && groupCatalogues.length > 0;
+  const catalogueConflict = distinctiveCatalogue(candidate?.catalogueNumber) && groupCatalogues.length > 0;
   const upcConflict = Boolean(candidate?.upc) && groupUpcs.length > 0;
   return catalogueConflict || upcConflict;
 }
@@ -913,10 +949,17 @@ function sameFileName(candidate, group) {
   return left.some((name) => right.includes(name));
 }
 
-export function reviewEvidence(candidate, group) {
+export function reviewEvidence(candidate, group, scores) {
   const evidence = [];
   const editions = groupEditions(group);
-  const catalogue = editions.some((edition) => sameIdentifier(candidate?.catalogueNumber, edition.catalogueNumber || group?.catalogueNumber) === true);
+  const titleScore = Number.isFinite(scores?.titleScore) ? scores.titleScore : titleSimilarity(candidate?.title, group?.title);
+  const artistScore = Number.isFinite(scores?.artistScore)
+    ? scores.artistScore
+    : artistMatchScore([
+      ...splitArtists(candidate?.artist),
+      ...(Array.isArray(candidate?.contributors) ? candidate.contributors.flatMap((name) => splitArtists(name)) : []),
+    ], group);
+  const catalogue = catalogueIdentifies(candidate, group, titleScore, artistScore);
   const upc = editions.some((edition) => sameIdentifier(candidate?.upc, edition.upc || group?.upc) === true);
   if (catalogue) evidence.push("same catalogue number");
   if (upc) evidence.push("same UPC");
@@ -946,7 +989,7 @@ export function sameReleaseDetails(candidate, group) {
     if (!yearsOverlap(years, targetYears(group, edition))) continue;
     const editionMedia = editionKey(edition.media);
     if (media && editionMedia && media !== editionMedia) continue;
-    const catalogue = sameIdentifier(candidate.catalogueNumber, edition.catalogueNumber);
+    const catalogue = sameCatalogue(candidate.catalogueNumber, edition.catalogueNumber);
     if (catalogue === false) continue;
     const upc = sameIdentifier(candidate.upc, edition.upc);
     if (upc === false) continue;
@@ -1061,7 +1104,10 @@ export function findBestMatch(candidate, groups, threshold = 88) {
       titleScore = candidateNumber === groupNumber ? 100 : Math.min(titleScore, 50);
     }
 
-    const evidence = identifierEvidence(candidate, group);
+    const titleBeforeIdentifier = titleScore;
+    const artistPreview = artistMatchScore(candidateArtists, group);
+    const scoreContext = { titleScore: titleBeforeIdentifier, artistScore: artistPreview };
+    const evidence = identifierEvidence(candidate, group, titleBeforeIdentifier, artistPreview);
     if (evidence === "matched") titleScore = Math.max(titleScore, 100);
     if (evidence === "review" || conflict) titleScore = Math.min(titleScore, threshold - 1);
 
@@ -1076,7 +1122,7 @@ export function findBestMatch(candidate, groups, threshold = 88) {
             combined,
             titleScore: Math.round(titleScore),
             artistScore: Math.round(skippedArtistScore),
-            evidence: reviewEvidence(candidate, group),
+            evidence: reviewEvidence(candidate, group, scoreContext),
             group,
           };
         }
@@ -1090,7 +1136,7 @@ export function findBestMatch(candidate, groups, threshold = 88) {
             combined,
             titleScore: Math.round(titleScore),
             artistScore: Math.round(skippedArtistScore),
-            evidence: reviewEvidence(candidate, group),
+            evidence: reviewEvidence(candidate, group, scoreContext),
             group,
           };
         }
@@ -1130,7 +1176,7 @@ export function findBestMatch(candidate, groups, threshold = 88) {
           combined: reviewCombined,
           titleScore: Math.round(titleScore),
           artistScore: Math.round(artistScore),
-          evidence: reviewEvidence(candidate, group),
+          evidence: reviewEvidence(candidate, group, scoreContext),
           group,
         };
       }
@@ -1144,7 +1190,7 @@ export function findBestMatch(candidate, groups, threshold = 88) {
           combined: reviewCombined,
           titleScore: Math.round(titleScore),
           artistScore: Math.round(artistScore),
-          evidence: reviewEvidence(candidate, group),
+          evidence: reviewEvidence(candidate, group, scoreContext),
           group,
         };
       }
