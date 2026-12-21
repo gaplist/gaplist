@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { GazelleClient, TRACKERS } from "./gazelle.js";
 import { lookupAlbumWithTrace, hasPendingJobs, splitArtistNames } from "./jobs.js";
-import { decodeEntities } from "./match.js";
+import { decodeEntities, releaseStats } from "./match.js";
 import { traceForResult } from "./lookup-trace.js";
 import { distinctiveTrackNames } from "./torrent-download.js";
 import { readConfig } from "./config.js";
@@ -872,6 +872,11 @@ export function sourceGroup(item, torrent, source) {
       ? `${TRACKERS[source].baseUrl}/torrents.php?torrentid=${encodeURIComponent(torrent.torrentId ?? torrent.id)}`
       : `${TRACKERS[source].baseUrl}/torrents.php?id=${encodeURIComponent(item.groupId ?? item.groupid ?? "")}`,
   };
+  const stats = releaseStats({ fileCount: torrent.fileCount, size: torrent.size, fileList: torrent.fileList });
+  if (stats) {
+    group.fileCount = stats.count;
+    group.size = stats.size;
+  }
   if (contributors.length) group.contributors = contributors;
   if (torrent.snatched !== undefined && torrent.snatched !== null && Number.isFinite(Number(torrent.snatched))) {
     group.snatches = Number(torrent.snatched);
@@ -922,6 +927,8 @@ export async function loadSourceDetails(client, candidate, signal) {
   if (!merged.catalogueNumber && details.catalogueNumber) merged.catalogueNumber = details.catalogueNumber;
   if (!merged.label && group.recordLabel) merged.label = decodeEntities(String(group.recordLabel));
   if (!merged.catalogueNumber && group.catalogueNumber) merged.catalogueNumber = String(group.catalogueNumber);
+  if (details.fileCount) merged.fileCount = details.fileCount;
+  if (details.size) merged.size = details.size;
   const fileNames = distinctiveTrackNames(torrent.fileList);
   if (fileNames.length) merged.fileNames = fileNames;
   if (group.musicInfo) merged.musicInfo = group.musicInfo;

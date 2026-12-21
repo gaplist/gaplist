@@ -596,3 +596,120 @@ test("a distinctive catalogue match with very low title and artist scores needs 
   );
   assert.equal(coded?.matched, true);
 });
+
+test("Samar by Yair Dalal matches the Hebrew title סמר", () => {
+  assert.ok(titleSimilarity("Samar", "סמר") >= 88);
+  assert.ok(titleSimilarity("Samar", "סמר (Samar)") >= 88);
+  const groups = Array.from({ length: 16 }, (_, index) => ({
+    groupId: index + 1,
+    artist: "Yair Dalal (יאיר דלאל)",
+    artists: ["Yair Dalal (יאיר דלאל)"],
+    title: `Other Release ${index + 1}`,
+    year: 1980 + index,
+    editions: [{ media: "CD", year: 1980 + index, fileCount: 4, size: 40_000_000 }],
+  }));
+  groups.push({
+    groupId: 17,
+    artist: "Yair Dalal (יאיר דלאל)",
+    artists: ["Yair Dalal (יאיר דלאל)"],
+    title: "סמר",
+    year: 1997,
+    editions: [{ media: "CD", year: 1997, fileCount: 8, size: 250_000_000 }],
+  });
+  const match = findBestMatch({
+    artist: "Yair Dalal",
+    title: "Samar",
+    year: 1997,
+    media: "CD",
+    fileCount: 8,
+    size: 248_000_000,
+  }, groups, 88);
+  assert.equal(match?.matched, true);
+  assert.equal(match.group.groupId, 17);
+});
+
+test("a small catalogue reviews a different-script title with the same year and media", () => {
+  const groups = Array.from({ length: 17 }, (_, index) => ({
+    groupId: index + 1,
+    artist: "Yair Dalal",
+    title: `Release ${index + 1}`,
+    year: 1980,
+    editions: [{ media: "WEB", year: 1980 }],
+  }));
+  groups[3] = {
+    groupId: 4,
+    artist: "Yair Dalal",
+    title: "שלום עולם",
+    year: 1997,
+    editions: [{ media: "CD", year: 1997 }],
+  };
+  const match = findBestMatch({
+    artist: "Yair Dalal",
+    title: "Samar",
+    year: 1997,
+    media: "CD",
+  }, groups, 88);
+  assert.equal(match?.review, true);
+  assert.notEqual(match?.matched, true);
+  assert.equal(match.group.groupId, 4);
+  assert.ok(match.evidence.includes("different script"));
+});
+
+test("the same track count and size is a review when the title does not match", () => {
+  const files = [
+    ...Array.from({ length: 8 }, (_, index) => `0${index + 1} Track.flac{{{1000000}}}`),
+    "cover.jpg{{{500000}}}",
+    "album.log{{{20000}}}",
+    "album.cue{{{3000}}}",
+  ].join("|||");
+  const match = findBestMatch({
+    artist: "Yair Dalal",
+    title: "Samar",
+    year: 1997,
+    media: "CD",
+    fileList: files,
+  }, [{
+    artist: "Yair Dalal",
+    title: "Desert Wind",
+    year: 1997,
+    editions: [{ media: "CD", year: 1997, fileCount: 8, size: 8_200_000 }],
+  }], 88);
+  assert.equal(match?.review, true);
+  assert.notEqual(match?.matched, true);
+  assert.ok(match.evidence.includes("same track count and size"));
+});
+
+test("same artist and year with a different track count and size is not a match", () => {
+  const match = findBestMatch({
+    artist: "Yair Dalal",
+    title: "Samar",
+    year: 1997,
+    media: "CD",
+    fileCount: 8,
+    size: 250_000_000,
+  }, [{
+    artist: "Yair Dalal",
+    title: "Desert Wind",
+    year: 1997,
+    editions: [{ media: "CD", year: 1997, fileCount: 14, size: 900_000_000 }],
+  }], 88);
+  assert.notEqual(match?.matched, true);
+  assert.notEqual(match?.review, true);
+});
+
+test("Cyrillic and Greek titles match their Latin spellings", () => {
+  assert.ok(titleSimilarity("Sputnik", "Спутник") >= 88);
+  assert.ok(titleSimilarity("Agapi", "Αγάπη") >= 88);
+  const cyrillic = findBestMatch(
+    { artist: "Example Artist", title: "Sputnik", year: 2001, media: "CD" },
+    [{ artist: "Example Artist", title: "Спутник", year: 2001, editions: [{ media: "CD", year: 2001 }] }],
+    88,
+  );
+  assert.equal(cyrillic?.matched, true);
+  const greek = findBestMatch(
+    { artist: "Example Artist", title: "Agapi", year: 2001, media: "WEB" },
+    [{ artist: "Example Artist", title: "Αγάπη", year: 2001, editions: [{ media: "WEB", year: 2001 }] }],
+    88,
+  );
+  assert.equal(greek?.matched, true);
+});

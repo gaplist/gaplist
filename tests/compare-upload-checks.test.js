@@ -149,6 +149,16 @@ test("target groups keep label, media, and catalogue number from their torrents"
     }],
   });
   assert.deepEqual(group.editions, [{ label: "Aparté", media: "WEB", catalogueNumber: "AP123", upc: "", year: 2025 }]);
+  const [shaped] = client.parseBrowse({
+    results: [{
+      groupId: 17,
+      groupName: "סמר",
+      artist: "Yair Dalal (יאיר דלאל)",
+      groupYear: 1997,
+      torrents: [{ format: "FLAC", media: "CD", fileCount: 8, size: 250000000, remasterYear: 1997 }],
+    }],
+  });
+  assert.deepEqual(shaped.editions, [{ label: "", media: "CD", catalogueNumber: "", upc: "", year: 1997, fileCount: 8, size: 250000000 }]);
 });
 
 test("the RED site log link searches for the artist and title", () => {
