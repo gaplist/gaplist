@@ -162,7 +162,6 @@
             <div class="selection-menu-options" role="menu">
               <button type="button" class="link-button" id="compare-copy-torrent-id" role="menuitem">Copy torrent ID</button>
               <button type="button" class="link-button" id="compare-download-torrents" role="menuitem">Download torrent</button>
-              <button type="button" class="link-button" id="compare-redcurry" role="menuitem">View RedCurry command</button>
             </div>
           </details>
           <button type="button" class="secondary selection-add-list" id="compare-add-list" hidden>Add to list</button>
@@ -185,37 +184,7 @@
     </section>
   </main>
 
-  <dialog class="app-dialog compare-command-dialog" id="command-dialog" aria-labelledby="command-dialog-title">
-    <div class="app-dialog-body">
-      <h2 id="command-dialog-title">RedCurry commands</h2>
-      <p class="compare-note">Run these from the folder that contains redcurry.rb. The tracker names must match the names in curry.yaml.</p>
-      <details class="compare-more compare-label-options" id="command-label-options">
-        <summary>Tracker names in curry.yaml</summary>
-        <div class="compare-labels">
-          <label class="field">
-            <span>Source name in curry.yaml</span>
-            <input id="command-source-label" type="text" maxlength="30" />
-          </label>
-          <label class="field">
-            <span>Destination name in curry.yaml</span>
-            <input id="command-target-label" type="text" maxlength="30" />
-          </label>
-        </div>
-      </details>
-      <label class="field">
-        <span id="command-list-label">Commands</span>
-        <textarea id="command-list" class="app-dialog-input compare-command-list" readonly spellcheck="false" aria-labelledby="command-list-label"></textarea>
-      </label>
-      <p class="note">Check the destination tracker for duplicates, and see whether the source torrent asks you to keep the release exclusive.</p>
-      <p class="error" id="command-label-error" hidden></p>
-      <div class="app-dialog-actions">
-        <button type="button" class="secondary" id="command-close">Close</button>
-        <button type="button" class="primary" id="command-copy">Copy commands</button>
-      </div>
-    </div>
-  </dialog>
-
   <script src="/dialog.js"></script>
-  <script src="/compare.js"></script>
+  <script src="/compare.js?v=release-types-2"></script>
 </body>
 </html>

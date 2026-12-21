@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chooseFlacTorrent, redcurryCommand, parseUploadTime } from "../src/gaplist/lib/compare.js";
+import { chooseFlacTorrent, parseUploadTime } from "../src/gaplist/lib/compare.js";
 
 const day = 24 * 60 * 60 * 1000;
 const now = Date.now();
@@ -44,10 +44,6 @@ test("16-bit and 24-bit FLAC torrents both count as FLAC", () => {
   assert.equal(lossy.torrent, null);
 });
 
-test("RedCurry commands use the source torrent permalink and tracker names", () => {
-  assert.equal(
-    redcurryCommand("https://orpheus.network/torrents.php?torrentid=959473", "OPS", "RED"),
-    './redcurry.rb "https://orpheus.network/torrents.php?torrentid=959473" OPS RED',
-  );
+test("upload times are read as UTC", () => {
   assert.equal(parseUploadTime("2009-06-06 19:04:22"), Date.parse("2009-06-06T19:04:22Z"));
 });

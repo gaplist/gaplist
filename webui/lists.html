@@ -103,22 +103,6 @@
       <div class="pagination" id="list-pagination" hidden></div>
     </section>
   </main>
-  <dialog class="app-dialog compare-command-dialog" id="command-dialog" aria-labelledby="command-dialog-title">
-    <div class="app-dialog-body">
-      <h2 id="command-dialog-title">RedCurry command</h2>
-      <p class="compare-note">Run this from the folder that contains redcurry.rb. The tracker names must match the names in curry.yaml.</p>
-      <label class="field">
-        <span id="command-list-label">Command</span>
-        <textarea id="command-list" class="app-dialog-input compare-command-list" readonly spellcheck="false" aria-labelledby="command-list-label"></textarea>
-      </label>
-      <p class="note">Check the destination tracker for duplicates, and see whether the source torrent asks you to keep the release exclusive.</p>
-      <div class="app-dialog-actions">
-        <button type="button" class="secondary" id="command-close">Close</button>
-        <button type="button" class="primary" id="command-copy">Copy command</button>
-      </div>
-    </div>
-  </dialog>
-
   <script src="/dialog.js"></script>
   <script src="/lists.js"></script>
 </body>

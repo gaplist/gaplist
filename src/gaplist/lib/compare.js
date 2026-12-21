@@ -322,8 +322,12 @@ function publicJob(job) {
     skippedYear: job.skippedYear,
     skippedPrevious: job.skippedPrevious,
     present: job.present,
-    unverified: job.unverified,
-    results: job.results,
+    unverified: Array.isArray(job.unverified)
+      ? job.unverified.filter((item) => compareReleaseTypeAllowed(item, job.options.recordTypes))
+      : job.unverified,
+    results: Array.isArray(job.results)
+      ? job.results.filter((item) => compareReleaseTypeAllowed(item, job.options.recordTypes))
+      : job.results,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
   };
@@ -438,7 +442,7 @@ export async function latestComparison() {
   }
   if (latest && await comparisonRemovedFromHistory(latest)) return null;
   if (latest && !isSupportedComparison(latest)) return null;
-  return latest;
+  return filterComparisonReleaseTypes(latest);
 }
 
 export function listActiveComparisons() {
@@ -475,7 +479,7 @@ export async function savedComparison(id) {
   const comparison = getComparison(id) || (await readComparisonHistory(id));
   if (comparison && await comparisonRemovedFromHistory(comparison)) return null;
   if (comparison && !isSupportedComparison(comparison)) return null;
-  return comparison;
+  return filterComparisonReleaseTypes(comparison);
 }
 
 export function cancelComparison(id) {
@@ -556,7 +560,7 @@ function normalizeOptions(input) {
   const label = (value, fallback) => {
     const text = String(value ?? "").trim();
     if (!text) return fallback;
-    if (!/^[A-Za-z0-9_-]{1,30}$/.test(text)) throw new Error("RedCurry tracker names can use letters, numbers, hyphens, and underscores.");
+    if (!/^[A-Za-z0-9_-]{1,30}$/.test(text)) throw new Error("Tracker names can use letters, numbers, hyphens, and underscores.");
     return text;
   };
 
@@ -673,6 +677,17 @@ function compareReleaseTypeAllowed(item, recordTypes) {
   if (COMPARE_RELEASE_TYPES.every((type) => selected.includes(type))) return true;
   const type = COMPARE_TYPE_NAMES[String(item.releaseType || "").trim().toLowerCase()];
   return Boolean(type) && selected.includes(type);
+}
+
+function filterComparisonReleaseTypes(comparison) {
+  if (!comparison || !Array.isArray(comparison.options?.recordTypes)) return comparison;
+  const recordTypes = comparison.options.recordTypes;
+  const keep = (items) => (Array.isArray(items) ? items.filter((item) => compareReleaseTypeAllowed(item, recordTypes)) : items);
+  return {
+    ...comparison,
+    results: keep(comparison.results),
+    unverified: keep(comparison.unverified),
+  };
 }
 
 function sourceGroup(item, torrent, source) {
@@ -896,8 +911,4 @@ async function runComparison(job, config) {
   if (job.checked < options.count) {
     job.message += ` ${job.checked === 0 ? "No" : `Only ${job.checked}`} eligible FLAC ${job.checked === 1 ? "release was" : "releases were"} found among the source releases read for these options.`;
   }
-}
-
-export function redcurryCommand(torrentUrl, sourceLabel, targetLabel) {
-  return `./redcurry.rb "${torrentUrl}" ${sourceLabel} ${targetLabel}`;
 }

@@ -202,9 +202,6 @@ function itemMenu(item) {
     `<button type="button" class="link-button note-action" data-note-key="${noteKey}">${item.note ? "Edit note" : "Add note"}</button>`,
     `<button type="button" class="link-button list-action" data-remove-key="${key}">Remove from list</button>`,
     `<button type="button" class="link-button copy-details" data-details="${escapeHtml(releaseDetailsLine(item))}">Copy release details</button>`,
-    item.origin === "compare" && compareAvailable
-      ? `<button type="button" class="link-button compare-command-action" data-command-entry="${key}">View RedCurry command</button>`
-      : "",
   ].filter(Boolean).join("");
   return `<details class="more-links">
     <summary aria-label="More options" title="More options">•••</summary>
@@ -707,38 +704,6 @@ async function startRecheck(keys) {
     status(error.message, "bad");
   }
 }
-
-const commandDialog = document.querySelector("#command-dialog");
-document.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-command-entry]");
-  if (!button) return;
-  button.closest(".more-links").open = false;
-  const popup = button.closest(".more-links-menu");
-  if (popup?.matches(":popover-open")) popup.hidePopover();
-  const items = (activeList()?.items || []).filter((item) => item.origin === "compare" && entryId(item) === button.dataset.commandEntry && item.sourceUrl);
-  const acronyms = { redacted: "RED", orpheus: "OPS", dic: "DIC" };
-  document.querySelector("#command-list-label").textContent = "Command";
-  document.querySelector("#command-list").value = items.map((item) => {
-    const source = item.sourceLabel || acronyms[item.compareSource] || "";
-    const target = item.targetLabel || acronyms[item.compareTarget] || "";
-    return `./redcurry.rb "${item.sourceUrl}" ${source} ${target}`;
-  }).join("\n");
-  commandDialog.showModal();
-  document.querySelector("#command-copy").focus();
-});
-document.querySelector("#command-close").addEventListener("click", () => commandDialog.close());
-document.querySelector("#command-copy").addEventListener("click", async () => {
-  const commandList = document.querySelector("#command-list");
-  commandList.select();
-  try {
-    await navigator.clipboard.writeText(commandList.value);
-    window.showToast("RedCurry command copied.", null, 3000);
-  } catch {
-    commandList.focus();
-    commandList.select();
-    window.showToast("Select the command and copy it.", null, 5000);
-  }
-});
 
 document.querySelector("#list-recheck").addEventListener("click", () => {
   if (selected.size) startRecheck([...selected]);
