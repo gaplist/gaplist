@@ -337,6 +337,7 @@ laterButton.addEventListener("click", () => {
     sessionStorage.setItem("gaplist-setup-later", "1");
   } catch {
   }
+  document.cookie = "gaplist-setup-later=1; Path=/; SameSite=Strict";
   location.assign("/");
 });
 

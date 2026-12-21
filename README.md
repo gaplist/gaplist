@@ -1,13 +1,18 @@
-# Gaplist
+[![Test](https://github.com/gaplist/gaplist/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/gaplist/gaplist/actions/workflows/test.yml)
+[![Docker](https://github.com/gaplist/gaplist/actions/workflows/docker.yml/badge.svg?branch=master)](https://github.com/gaplist/gaplist/actions/workflows/docker.yml)
+[![Release](https://img.shields.io/github/v/release/gaplist/gaplist)](https://github.com/gaplist/gaplist/releases)
+[![License](https://img.shields.io/github/license/gaplist/gaplist)](LICENSE)
+
+# 💿 Gaplist
 
 Find music that's on streaming services and still missing from music trackers.
 
 Gaplist picks up releases from Deezer, checks them on Redacted, Orpheus, and DIC, and shows you the ones that aren't there yet. Those are the gaps worth filling.
 
-## What's inside
+## ✨ What's inside
 
 - **Discover** finds releases by artist, year, release type, and TIDAL quality. Pick the trackers you want checked.
-- **Compare** finds FLAC releases on one tracker that have no FLAC on another, and gives you RedCurry commands ready to copy.
+- **Compare** finds FLAC releases on one tracker that have no FLAC on another.
 - **Lists** holds the releases you want to upload, with notes and marks for uploaded or skipped.
 - **History** keeps your past searches and comparisons so you can open them again.
 
@@ -17,17 +22,64 @@ Compare appears in the menu once access is saved for both Redacted and Orpheus.
 
 Matching is approximate, so give the tracker a quick look before you upload.
 
-## Getting started
+## 🐳 Getting started
 
-You'll need Docker. The `stable` branch follows the latest release.
+You'll need Docker.
+
+### Docker Compose
+
+Create a folder for Gaplist, save this as `docker-compose.yml` inside it, and start it:
+
+```yaml
+services:
+  gaplist:
+    image: ghcr.io/gaplist/gaplist:stable
+    container_name: gaplist
+    environment:
+      - TZ=America/Chicago
+      - GAPLIST_PASSWORD=${GAPLIST_PASSWORD:-}
+    volumes:
+      - ./config:/config
+      - ./data:/data
+    ports:
+      - 3847:3847
+    restart: unless-stopped
+```
+
+```bash
+docker compose up -d
+```
+
+### From the source
+
+The `stable` branch follows the latest release.
 
 ```bash
 git clone --branch stable https://github.com/gaplist/gaplist.git
 cd gaplist
-docker compose up -d --build
+docker compose up -d
 ```
 
-You can also use the released image, `ghcr.io/gaplist/gaplist:latest`. Pushes to `master` publish `ghcr.io/gaplist/gaplist:alpha`.
+### Docker images
+
+The images are on the [GitHub Container Registry](https://github.com/gaplist/gaplist/pkgs/container/gaplist).
+
+| Image | Follows |
+| --- | --- |
+| `ghcr.io/gaplist/gaplist` | The latest release, the same as the `stable` branch |
+| `ghcr.io/gaplist/gaplist:stable` | The latest release, the same as the `stable` branch |
+| `ghcr.io/gaplist/gaplist:latest` | The latest release |
+| `ghcr.io/gaplist/gaplist:1.0.3` | One specific release |
+| `ghcr.io/gaplist/gaplist:master` | The `master` branch, built on every push |
+| `ghcr.io/gaplist/gaplist:alpha` | The `master` branch, built on every push |
+
+```bash
+docker pull ghcr.io/gaplist/gaplist:stable
+```
+
+Use `:master` or `:alpha` if you want the newest changes before they're released.
+
+### First visit
 
 Open http://127.0.0.1:3847. The first visit walks you through adding tracker access. You can skip it and add keys later on the Settings page.
 
@@ -35,7 +87,15 @@ To require a password, copy `.env.example` to `.env` and set `GAPLIST_PASSWORD`.
 
 Settings live in `config/config.json`. See [docs/configuration.md](docs/configuration.md) for the settings, ports, and folders.
 
-## Using it
+See what Gaplist is doing with:
+
+```bash
+docker compose logs -f gaplist
+```
+
+The log shows startup, discovery searches and comparisons as they start and finish, releases found, errors, and history being saved.
+
+## 🔎 Using it
 
 ### Discover
 
@@ -56,7 +116,7 @@ Select releases to add them to a list, mark them, or check them again. The **•
 
 Source releases are picked at random. Releases already checked in an earlier comparison of the same two trackers are left out next time.
 
-Each result links to the FLAC torrent on the source tracker. Select releases, then open **Actions**. **Download torrent** saves the source torrent file, and several selected releases are saved together in one ZIP file. **View RedCurry command** shows their RedCurry commands. Gaplist doesn't run RedCurry or upload anything.
+Each result links to the FLAC torrent on the source tracker. Select releases, then open **Actions** to use **Download torrent** or **View RedCurry command**.
 
 Select results and choose **Add to list**, then pick the list you want. Comparisons show up in History with the label **Compare**.
 
@@ -68,29 +128,38 @@ On **Lists**, you can create, rename, and delete lists, set releases to planned,
 
 **History** shows searches and comparisons. Open one to see its results. You can stop a running search there or delete a finished one.
 
-## Rate limits
+## ⏱️ Rate limits
 
 Gaplist stays under each service's request limit.
 
 | Service | Limit | Gaplist uses |
 | --- | --- | --- |
-| Redacted | 10 requests per 10 seconds | 10 per 10.5 seconds, like RedCurry |
-| Orpheus | balance based on endpoint costs | follows the endpoint costs and remaining balance reported by Orpheus, like RedCurry |
+| Redacted | 10 requests per 10 seconds | 10 per 10.5 seconds |
+| Orpheus | balance based on endpoint costs | follows the endpoint costs and remaining balance reported by Orpheus |
 | DIC | kept within 5 requests per 10 seconds | 4 per 10 seconds |
 | Deezer | 50 requests per 5 seconds | 40 per 5 seconds |
 | MusicBrainz | 1 request per second | 1 per 1.1 seconds |
 | iTunes Search | about 20 requests per minute | 18 per minute |
 | Discogs | 60 requests per minute | 50 per minute |
 
-## Updating
+## 🔄 Updating
 
-Stay on the `stable` branch for updates.
+With the image from the container registry:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+From the source, stay on the `stable` branch:
 
 ```bash
 git switch stable
 git pull
-docker compose up -d --build
+docker compose up -d --pull always
 ```
+
+New versions are listed on the [releases page](https://github.com/gaplist/gaplist/releases).
 
 To stop it:
 
@@ -98,16 +167,22 @@ To stop it:
 docker compose down
 ```
 
-## Tests
+## 🧪 Tests
 
 ```bash
-docker compose run --rm --entrypoint node gaplist --test "tests/*.test.js"
+node --test "tests/*.test.js"
 ```
+
+## 💬 Issues
+
+Found a bug or have an idea? Open an [issue](https://github.com/gaplist/gaplist/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) has the details. Leave API keys, tokens, cookies, and passwords out of issues.
+
+Report security problems privately through [security advisories](https://github.com/gaplist/gaplist/security/advisories/new).
 
 ## Project layout
 
 ```
-.github/      GitHub Actions and Dependabot
+.github/      GitHub Actions, Dependabot, and issue templates
 docs/         Configuration
 CONTRIBUTING.md
 LICENSE       Apache License 2.0
@@ -116,3 +191,7 @@ src/gaplist/  Server and application code
 tests/        Tests
 webui/        Web interface
 ```
+
+## License
+
+Gaplist is available under the [Apache License 2.0](LICENSE).

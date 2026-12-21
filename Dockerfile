@@ -1,4 +1,8 @@
-FROM node:22-alpine
+FROM node:26-alpine
+
+LABEL org.opencontainers.image.source="https://github.com/gaplist/gaplist" \
+      org.opencontainers.image.description="Find music that's on streaming services and still missing from music trackers." \
+      org.opencontainers.image.licenses="Apache-2.0"
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \

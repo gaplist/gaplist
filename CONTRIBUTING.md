@@ -4,7 +4,9 @@ Thanks for helping with Gaplist.
 
 ## Issues
 
-Check the [issues](https://github.com/gaplist/gaplist/issues) before opening a new one.
+Check the [issues](https://github.com/gaplist/gaplist/issues) before opening a new one. The [issue forms](https://github.com/gaplist/gaplist/issues/new/choose) ask for the details below.
+
+Report security problems privately through [security advisories](https://github.com/gaplist/gaplist/security/advisories/new).
 
 For a bug, include:
 
@@ -27,7 +29,7 @@ Open pull requests against `master`.
 3. Run the tests:
 
    ```bash
-   docker compose run --rm --entrypoint node gaplist --test "tests/*.test.js"
+   node --test "tests/*.test.js"
    ```
 
 4. Open the pull request and describe what changed.

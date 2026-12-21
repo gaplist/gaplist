@@ -183,6 +183,7 @@ window.fetch = async (...args) => {
 };
 
 function setupPostponed() {
+  if (document.cookie.split(";").some((part) => part.trim() === "gaplist-setup-later=1")) return true;
   try {
     return sessionStorage.getItem("gaplist-setup-later") === "1";
   } catch {
