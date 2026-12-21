@@ -518,8 +518,106 @@ function numberedAlbum(title, artistNames) {
   return number;
 }
 
+function creditedNameKeys(names) {
+  const keys = new Set();
+  for (const name of names) {
+    for (const part of splitArtists(name)) {
+      const normalized = normalizeArtist(part);
+      if (!normalized || ["various artists", "various", "va"].includes(normalized)) continue;
+      if (normalized.length >= 2) keys.add(normalized);
+      const words = normalized.split(" ").filter(Boolean);
+      // A surname identifies a composer prefix such as "Ravel:".
+      if (words.length > 1 && words[words.length - 1].length >= 3) keys.add(words[words.length - 1]);
+    }
+  }
+  return keys;
+}
+
+// Removes a leading composer or artist prefix, such as "Ravel: " or "Prokofiev / Ravel: ",
+// when every name in the prefix belongs to a credited artist.
+export function stripCreditedPrefix(title, creditedNames) {
+  const text = decodeEntities(String(title ?? ""));
+  const match = text.match(/^\s*(.+?)\s*(?::|\s[-–—]\s)\s*(\S.*)$/);
+  if (!match) return text;
+  const keys = creditedNameKeys(creditedNames);
+  if (!keys.size) return text;
+  const parts = match[1]
+    .split(/\s*(?:\/|,|;|&|\s+and\s+)\s*/i)
+    .map((part) => normalizeArtist(part))
+    .filter(Boolean);
+  if (!parts.length || parts.length > 4) return text;
+  if (!parts.every((part) => keys.has(part))) return text;
+  return match[2].trim();
+}
+
+function groupArtistNames(group) {
+  return [
+    ...splitArtists(group.artist),
+    ...(Array.isArray(group.artists) ? group.artists.flatMap((name) => splitArtists(name)) : []),
+  ].filter(Boolean);
+}
+
+function artistMatchScore(candidateArtists, group) {
+  let artistScore = 0;
+  for (const left of candidateArtists) {
+    for (const right of groupArtistNames(group)) {
+      artistScore = Math.max(artistScore, artistSimilarity(left, right));
+    }
+  }
+  return artistScore;
+}
+
+function editionKey(value) {
+  return basicNormalize(value);
+}
+
+function groupEditions(group) {
+  const editions = Array.isArray(group.editions) ? group.editions.filter(Boolean) : [];
+  if (editions.length) return editions;
+  if (group.label || group.media || group.catalogueNumber || group.upc) {
+    return [{
+      label: group.label,
+      media: group.media,
+      catalogueNumber: group.catalogueNumber,
+      upc: group.upc,
+      year: group.editionYear ?? group.remasterYear,
+    }];
+  }
+  return [];
+}
+
+function sameIdentifier(left, right) {
+  const a = String(left ?? "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
+  const b = String(right ?? "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
+  if (!a || !b) return null;
+  return a === b;
+}
+
+// Same artist, year, label, and media suggest the same release even when titles differ.
+export function sameReleaseDetails(candidate, group) {
+  const year = Number(candidate.year);
+  const label = editionKey(candidate.label);
+  if (!year || !label) return false;
+  const media = editionKey(candidate.media);
+  for (const edition of groupEditions(group)) {
+    const editionLabel = editionKey(edition.label);
+    if (!editionLabel || editionLabel !== label) continue;
+    const years = [Number(group.year), Number(edition.year)].filter((value) => value > 0);
+    if (!years.includes(year)) continue;
+    const editionMedia = editionKey(edition.media);
+    if (media && editionMedia && media !== editionMedia) continue;
+    const catalogue = sameIdentifier(candidate.catalogueNumber, edition.catalogueNumber);
+    if (catalogue === false) continue;
+    const upc = sameIdentifier(candidate.upc, edition.upc);
+    if (upc === false) continue;
+    return true;
+  }
+  return false;
+}
+
 export function findBestMatch(candidate, groups, threshold = 88) {
   let best = null;
+  let review = null;
   const candidateArtists = [
     ...new Set([
       ...splitArtists(candidate.artist),
@@ -529,6 +627,13 @@ export function findBestMatch(candidate, groups, threshold = 88) {
 
   for (const group of groups) {
     let titleScore = titleSimilarity(candidate.title, group.title);
+
+    const credited = [...candidateArtists, ...groupArtistNames(group)];
+    const candidateTitle = stripCreditedPrefix(candidate.title, credited);
+    const groupTitle = stripCreditedPrefix(group.title, credited);
+    if (candidateTitle !== decodeEntities(String(candidate.title ?? "")) || groupTitle !== decodeEntities(String(group.title ?? ""))) {
+      titleScore = Math.max(titleScore, titleSimilarity(candidateTitle, groupTitle));
+    }
 
     if (titleScore < threshold) {
       const candidateNorm = normalizeTitle(candidate.title);
@@ -599,14 +704,25 @@ export function findBestMatch(candidate, groups, threshold = 88) {
       titleScore = candidateNumber === groupNumber ? 100 : Math.min(titleScore, 50);
     }
 
-    if (titleScore < threshold - 12) continue;
+    if (titleScore < threshold - 12) {
+      const skippedArtistScore = artistMatchScore(candidateArtists, group);
+      if (skippedArtistScore >= 82 && sameReleaseDetails(candidate, group)) {
+        const combined = titleScore * 0.65 + skippedArtistScore * 0.35;
+        if (!review || combined > review.combined) {
+          review = {
+            matched: false,
+            review: true,
+            combined,
+            titleScore: Math.round(titleScore),
+            artistScore: Math.round(skippedArtistScore),
+            group,
+          };
+        }
+      }
+      continue;
+    }
 
-    const groupArtists = [
-      ...new Set([
-        ...splitArtists(group.artist),
-        ...(Array.isArray(group.artists) ? group.artists.flatMap((name) => splitArtists(name)) : []),
-      ]),
-    ];
+    const groupArtists = groupArtistNames(group);
     let artistScore = 0;
     for (const left of candidateArtists) {
       for (const right of groupArtists) {
@@ -629,6 +745,19 @@ export function findBestMatch(candidate, groups, threshold = 88) {
     const requiredTitle = candidate.title && normalizeTitle(candidate.title).length <= 4 ? Math.max(threshold, 96) : threshold;
     const requiredArtist = 82;
     const matched = titleScore >= requiredTitle && artistScore >= requiredArtist;
+    if (!matched && titleScore < requiredTitle && artistScore >= requiredArtist && sameReleaseDetails(candidate, group)) {
+      const reviewCombined = titleScore * 0.65 + artistScore * 0.35;
+      if (!review || reviewCombined > review.combined) {
+        review = {
+          matched: false,
+          review: true,
+          combined: reviewCombined,
+          titleScore: Math.round(titleScore),
+          artistScore: Math.round(artistScore),
+          group,
+        };
+      }
+    }
     const combined = titleScore * 0.65 + artistScore * 0.35;
 
     const exactTitle = normalizeTitle(candidate.title) === normalizeTitle(group.title);
@@ -652,6 +781,9 @@ export function findBestMatch(candidate, groups, threshold = 88) {
         group,
       };
     }
+  }
+  if (review && !best?.matched) {
+    if (!best || review.artistScore >= 82) return { ...review, closest: best };
   }
   return best;
 }

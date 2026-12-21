@@ -2,6 +2,37 @@ const form = document.querySelector("#compare-form");
 const startButton = document.querySelector("#compare-start");
 const stopButton = document.querySelector("#compare-stop");
 const selected = new Set();
+const reviewed = new Set();
+const REVIEW_BATCH = 5;
+let reviewPage = 0;
+
+function formatBounty(bytes) {
+  const value = Number(bytes) || 0;
+  if (value >= 1024 ** 3) return `${(value / 1024 ** 3).toFixed(2)} GiB`;
+  if (value >= 1024 ** 2) return `${(value / 1024 ** 2).toFixed(2)} MiB`;
+  if (value >= 1024) return `${(value / 1024).toFixed(2)} KiB`;
+  return `${value} B`;
+}
+
+function reviewStorageKey() {
+  return `gaplist-compare-reviewed:${comparison?.id || ""}`;
+}
+
+function loadReviewed() {
+  reviewed.clear();
+  try {
+    const saved = JSON.parse(localStorage.getItem(reviewStorageKey()) || "[]");
+    if (Array.isArray(saved)) for (const key of saved) reviewed.add(String(key));
+  } catch {
+  }
+}
+
+function saveReviewed() {
+  try {
+    localStorage.setItem(reviewStorageKey(), JSON.stringify([...reviewed]));
+  } catch {
+  }
+}
 let comparison = null;
 let pollTimer = null;
 let viewVersion = 0;
@@ -59,13 +90,57 @@ function itemHtml(item, { selectable = true } = {}) {
     : ""}${Array.isArray(item.uploadWarning) && item.uploadWarning.length
     ? `<div class="upload-restriction upload-warning"><strong>Possible Do Not Upload match:</strong> ${item.uploadWarning.map(escapeHtml).join(" ")} Check the tracker's rules before uploading.${bandcamp}</div>`
     : ""}`;
+  const logQuery = encodeURIComponent([item.artist, item.title].filter(Boolean).join(" "));
+  const logTracker = (comparison?.target || comparison?.options?.target) === "orpheus" ? "orpheus" : "redacted";
+  const siteLog = logTracker === "orpheus"
+    ? `<a href="https://orpheus.network/log.php?search=${logQuery}" target="_blank" rel="noopener noreferrer" title="Check for earlier deletions before uploading.">Check OPS site log ↗</a>`
+    : `<a href="https://redacted.sh/log.php?search=${logQuery}" target="_blank" rel="noopener noreferrer" title="Check for earlier deletions before uploading.">Check RED site log ↗</a>`;
+  const trust = [];
+  if (item.catalogueWarning) trust.push(`<div class="upload-restriction upload-warning"><strong>Warning:</strong> ${escapeHtml(item.catalogueWarning)}</div>`);
+  const catalogueLinks = [];
+  if (item.catalogue?.musicbrainz) catalogueLinks.push(`<a href="${escapeHtml(safeUrl(item.catalogue.musicbrainz))}" target="_blank" rel="noopener noreferrer">MusicBrainz ↗</a>`);
+  if (item.catalogue?.discogs) catalogueLinks.push(`<a href="${escapeHtml(safeUrl(item.catalogue.discogs))}" target="_blank" rel="noopener noreferrer">Discogs ↗</a>`);
+  if (catalogueLinks.length) trust.push(`<div class="trust-note trust-good">Catalogue entry: ${catalogueLinks.join(" · ")}</div>`);
+  if (item.catalogue?.physical && /^web$/i.test(String(item.media || ""))) trust.push(`<div class="trust-note trust-good">A physical release was found.</div>`);
+  if (logTracker === "redacted" && item.artistHistoryNote?.text) {
+    const level = item.artistHistoryNote.level === "high" ? " upload-warning" : item.artistHistoryNote.level === "low" ? " trust-good" : "";
+    trust.push(`<div class="trust-note${level}">${item.artistHistoryNote.level === "high" ? "<strong>Warning:</strong> " : ""}${escapeHtml(item.artistHistoryNote.text)}</div>`);
+  }
+  if (item.sourceAgeNote?.text) {
+    trust.push(`<div class="trust-note${item.sourceAgeNote.level === "low" ? " trust-good" : item.sourceAgeNote.level === "recent" ? " upload-warning" : ""}">${escapeHtml(item.sourceAgeNote.text)}</div>`);
+  }
+  if (logTracker === "redacted" && Array.isArray(item.openRequests) && item.openRequests.length) {
+    const requests = item.openRequests.map((request) => `<a href="${escapeHtml(safeUrl(request.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(request.title)} ↗</a> · bounty ${escapeHtml(formatBounty(request.bounty))}`).join("<br>");
+    trust.push(`<div class="trust-note trust-request"><strong>Open RED request:</strong> ${requests}</div>`);
+  }
+  const review = selectable
+    ? `<label class="check review-check"><input type="checkbox" class="review-checkbox" data-key="${escapeHtml(key)}" ${reviewed.has(key) ? "checked" : ""} /> Mark as checked</label>`
+    : "";
+  const notes = [];
+  if (Array.isArray(item.hiddenReasons) && item.hiddenReasons.length) {
+    notes.push(`<div class="upload-restriction"><strong>Hidden:</strong> ${item.hiddenReasons.map(escapeHtml).join(" ")}${bandcamp}</div>`);
+  }
+  for (const warning of [...(item.creditWarnings || []), ...(item.traitWarnings || []), ...(item.sourceFlagWarnings || []), ...(item.transcodeWarning ? [item.transcodeWarning] : [])]) {
+    notes.push(`<div class="upload-restriction upload-warning"><strong>Warning:</strong> ${escapeHtml(warning)}</div>`);
+  }
+  if (item.vinylNote) notes.push(`<div class="upload-restriction upload-note">${escapeHtml(item.vinylNote)}</div>`);
+  const risks = Array.isArray(item.riskSummary) ? item.riskSummary : [];
+  const risk = risks.length
+    ? `<div class="risk-summary"><strong>Risk:</strong> ${risks.map((entry) => `<span class="risk-tag">${escapeHtml(entry)}</span>`).join(" ")}</div>`
+    : `<div class="risk-summary risk-clear">No warnings</div>`;
+  const signals = Array.isArray(item.trustSignals) && item.trustSignals.length
+    ? `<div class="risk-summary"><strong>Trust:</strong> ${item.trustSignals.map((entry) => `<span class="risk-tag trust-tag">${escapeHtml(entry)}</span>`).join(" ")}</div>`
+    : "";
+  const checks = `${notes.join("")}${trust.join("")}${risk}${signals}
+        <div class="site-log">${siteLog} <span class="meta">Check for earlier deletions before uploading.</span></div>
+        ${review}`;
   if (item.reason) {
-    destination = `<div class="match-info">${escapeHtml(item.reason)}${item.uploadBlocked && !item.uploadWarning?.length ? bandcamp : ""}${item.targetUrl ? ` · <a href="${escapeHtml(safeUrl(item.targetUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(targetName)} ↗</a>` : ""}${rules}</div>`;
+    destination = `<div class="match-info">${escapeHtml(item.reason)}${item.uploadBlocked && !item.uploadWarning?.length ? bandcamp : ""}${item.targetUrl ? ` · <a href="${escapeHtml(safeUrl(item.targetUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(targetName)} ↗</a>` : ""}${rules}${checks}</div>`;
   } else if (item.destination === "missing-flac") {
     const formats = (item.targetFormats || []).join(", ");
-    destination = `<div class="match-info"><strong>On ${escapeHtml(targetName)} without FLAC</strong>${formats ? ` · ${escapeHtml(formats)}` : ""}${item.targetUrl ? ` · <a href="${escapeHtml(safeUrl(item.targetUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(targetName)} ↗</a>` : ""}${rules}</div>`;
-  } else if (rules) {
-    destination = `<div class="match-info">${rules}</div>`;
+    destination = `<div class="match-info"><strong>On ${escapeHtml(targetName)} without FLAC</strong>${formats ? ` · ${escapeHtml(formats)}` : ""}${item.targetUrl ? ` · <a href="${escapeHtml(safeUrl(item.targetUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(targetName)} ↗</a>` : ""}${rules}${checks}</div>`;
+  } else {
+    destination = `<div class="match-info">${rules}${checks}</div>`;
   }
   return `
     <article class="card list-item compare-item${selected.has(key) ? " selected" : ""}">
@@ -112,8 +187,19 @@ function comparisonUnverified() {
   return (comparison?.unverified || []).filter(releaseTypeAllowed);
 }
 
+function comparisonHidden() {
+  return (comparison?.hidden || []).filter(releaseTypeAllowed);
+}
+
+function hasWarnings(item) {
+  if (Array.isArray(item.riskSummary) && item.riskSummary.length) return true;
+  if (Array.isArray(item.uploadWarning) && item.uploadWarning.length) return true;
+  if (item.vinylNote) return true;
+  return false;
+}
+
 function visibleResults() {
-  const results = comparisonResults();
+  const results = comparisonResults().filter((item) => !document.querySelector("#compare-no-warnings")?.checked || !hasWarnings(item));
   const query = document.querySelector("#compare-filter").value.trim().toLowerCase();
   const shown = query
     ? results.filter((item) => `${item.artist || ""} ${item.title || ""} ${item.year || ""}`.toLowerCase().includes(query))
@@ -134,14 +220,30 @@ function visibleResults() {
   return shown;
 }
 
+function reviewPages(items = visibleResults()) {
+  return Math.max(1, Math.ceil(items.length / REVIEW_BATCH));
+}
+
+function batchResults() {
+  const items = visibleResults();
+  const pages = reviewPages(items);
+  if (reviewPage >= pages) reviewPage = pages - 1;
+  if (reviewPage < 0) reviewPage = 0;
+  return items.slice(reviewPage * REVIEW_BATCH, reviewPage * REVIEW_BATCH + REVIEW_BATCH);
+}
+
 function selectedVisible() {
   return visibleResults().filter((item) => selected.has(itemKey(item)));
 }
 
+function selectedForUpload() {
+  return selectedVisible().filter((item) => reviewed.has(itemKey(item)) && !item.hidden && !item.uploadBlocked);
+}
+
 function renderSelection() {
-  const results = visibleResults();
+  const results = batchResults();
   const all = document.querySelector("#compare-select-all");
-  const count = results.filter((item) => selected.has(itemKey(item))).length;
+  const count = selectedVisible().length;
   all.checked = results.length > 0 && count === results.length;
   all.indeterminate = count > 0 && count < results.length;
   all.disabled = results.length === 0;
@@ -242,6 +344,11 @@ document.querySelector("#compare-add-list").addEventListener("click", async () =
 
 function render() {
   if (!comparison) return;
+  if (reviewedComparisonId !== comparison.id) {
+    reviewedComparisonId = comparison.id;
+    reviewPage = 0;
+    loadReviewed();
+  }
   const active = comparison.status === "running" || comparison.status === "queued";
   const configured = ["redacted", "orpheus"].filter((id) => trackerAccess[id]?.saved === true).length;
   startButton.disabled = active || (Object.keys(trackerAccess).length > 0 && configured < 2);
@@ -257,20 +364,41 @@ function render() {
   document.querySelector("#compare-bar").style.width = `${comparison.status === "done" ? 100 : percent}%`;
 
   const results = comparisonResults();
-  const shown = visibleResults();
+  const filtered = visibleResults();
+  const shown = batchResults();
   const keys = new Set(results.map(itemKey));
   for (const key of [...selected]) if (!keys.has(key)) selected.delete(key);
+  const pager = document.querySelector("#compare-review-pages");
+  if (pager) {
+    const pages = reviewPages(filtered);
+    pager.hidden = filtered.length <= REVIEW_BATCH;
+    document.querySelector("#compare-review-status").textContent = filtered.length
+      ? `Showing ${reviewPage * REVIEW_BATCH + 1}–${Math.min(filtered.length, (reviewPage + 1) * REVIEW_BATCH)} of ${filtered.length} · ${filtered.filter((item) => reviewed.has(itemKey(item))).length} marked as checked`
+      : "";
+    document.querySelector("#compare-review-prev").disabled = reviewPage === 0;
+    document.querySelector("#compare-review-next").disabled = reviewPage >= pages - 1;
+  }
 
-  const showResults = results.length > 0 || comparisonUnverified().length > 0 || ["done", "cancelled", "interrupted"].includes(comparison.status);
+  const hiddenItems = comparisonHidden();
+  const showResults = results.length > 0 || comparisonUnverified().length > 0 || hiddenItems.length > 0 || ["done", "cancelled", "interrupted"].includes(comparison.status);
+  const hiddenSection = document.querySelector("#compare-hidden");
+  if (hiddenSection) {
+    hiddenSection.hidden = hiddenItems.length === 0;
+    document.querySelector("#compare-hidden-count").textContent = hiddenItems.length;
+    const showHidden = document.querySelector("#compare-show-hidden")?.checked;
+    document.querySelector("#compare-hidden-items").innerHTML = showHidden
+      ? hiddenItems.map((item) => itemHtml(item, { selectable: false })).join("")
+      : "";
+  }
   document.querySelector("#compare-results").hidden = !showResults;
   document.querySelector("#compare-results-title").textContent = `FLAC on ${comparison.sourceName}, missing FLAC on ${comparison.targetName}`;
   document.querySelector("#compare-items").innerHTML = shown.map((item) => itemHtml(item)).join("");
   document.querySelector("#compare-selection-bar").hidden = results.length === 0;
   document.querySelector("#compare-tools").hidden = results.length === 0;
-  document.querySelector("#compare-filter-empty").hidden = results.length === 0 || shown.length > 0;
+  document.querySelector("#compare-filter-empty").hidden = results.length === 0 || filtered.length > 0;
   updateCompareExport();
   const empty = document.querySelector("#compare-empty");
-  empty.hidden = results.length > 0 || comparisonUnverified().length > 0 || active;
+  empty.hidden = results.length > 0 || comparisonUnverified().length > 0 || hiddenItems.length > 0 || active;
   if (comparison.status === "done") {
     empty.textContent = `No FLAC releases from ${comparison.sourceName} were missing FLAC on ${comparison.targetName}.`;
   } else {
@@ -423,7 +551,7 @@ stopButton.addEventListener("click", async () => {
 
 document.querySelector("#compare-select-all").addEventListener("change", (event) => {
   document.querySelector("#compare-selection-status").textContent = "";
-  for (const item of visibleResults()) {
+  for (const item of batchResults()) {
     if (event.target.checked) selected.add(itemKey(item));
     else selected.delete(itemKey(item));
   }
@@ -440,7 +568,29 @@ document.querySelector("#compare-items").addEventListener("change", (event) => {
   renderSelection();
 });
 
-document.querySelector("#compare-filter").addEventListener("input", () => render());
+document.querySelector("#compare-filter").addEventListener("input", () => {
+  reviewPage = 0;
+  render();
+});
+document.querySelector("#compare-review-prev")?.addEventListener("click", () => {
+  reviewPage -= 1;
+  render();
+});
+document.querySelector("#compare-review-next")?.addEventListener("click", () => {
+  reviewPage += 1;
+  render();
+});
+document.querySelector("#compare-items").addEventListener("change", (event) => {
+  const checkbox = event.target.closest(".review-checkbox");
+  if (!checkbox) return;
+  if (checkbox.checked) reviewed.add(checkbox.dataset.key);
+  else reviewed.delete(checkbox.dataset.key);
+  saveReviewed();
+  render();
+});
+let reviewedComparisonId = null;
+document.querySelector("#compare-no-warnings")?.addEventListener("change", () => render());
+document.querySelector("#compare-show-hidden")?.addEventListener("change", () => render());
 document.querySelector("#compare-sort").addEventListener("change", () => render());
 
 function csvCell(value) {
@@ -549,9 +699,15 @@ function filenameFromDownload(header, fallback) {
 
 document.querySelector("#compare-download-torrents").addEventListener("click", async () => {
   if (!comparison || torrentDownloadBusy) return;
-  const items = selectedVisible();
-  if (!items.length) return;
+  const chosen = selectedVisible();
+  const items = selectedForUpload();
   document.querySelector("#compare-commands").open = false;
+  if (!items.length) {
+    await showMessage(chosen.length
+      ? "Mark the selected releases as checked before downloading their torrents."
+      : "Select at least one release.");
+    return;
+  }
   const tracker = comparison.sourceName || "the source tracker";
   const count = items.length;
   const question = count === 1
@@ -561,8 +717,12 @@ document.querySelector("#compare-download-torrents").addEventListener("click", a
   const ruleNotice = warned.length
     ? ` ${warned.length === 1 ? "1 selected release has" : `${warned.length} selected releases have`} a Possible Do Not Upload match warning: ${warned.map((item) => [item.artist, item.title].filter(Boolean).join(" – ")).join("; ")}. Check the destination tracker's rules before uploading.`
     : "";
+  const unchecked = chosen.filter((item) => !reviewed.has(itemKey(item))).length;
+  const uncheckedNotice = unchecked
+    ? ` ${unchecked} selected ${unchecked === 1 ? "release was" : "releases were"} left out because ${unchecked === 1 ? "it was" : "they were"} not marked as checked.`
+    : "";
   const passkeyNotice = " Downloaded torrent files contain your personal passkey, so keep them private.";
-  if (!(await askConfirm(`${question}${ruleNotice}${passkeyNotice}`, { confirmLabel: "Download" }))) return;
+  if (!(await askConfirm(`${question}${uncheckedNotice}${ruleNotice}${passkeyNotice}`, { confirmLabel: "Download" }))) return;
 
   torrentDownloadBusy = true;
   const status = document.querySelector("#compare-selection-status");
@@ -607,16 +767,23 @@ document.querySelector("#compare-download-torrents").addEventListener("click", a
 
 document.querySelector("#compare-copy-torrent-id").addEventListener("click", async () => {
   if (!comparison) return;
-  const items = selectedVisible().filter((item) => item.torrentId !== null && item.torrentId !== undefined && item.torrentId !== "");
+  const chosen = selectedVisible();
+  const items = selectedForUpload().filter((item) => item.torrentId !== null && item.torrentId !== undefined && item.torrentId !== "");
   document.querySelector("#compare-commands").open = false;
   if (!items.length) {
+    if (chosen.some((item) => !reviewed.has(itemKey(item)))) {
+      await showMessage("Mark the selected releases as checked before copying their torrent IDs.");
+      return;
+    }
     window.showToast("The selected releases have no torrent ID.", null, 3000);
     return;
   }
+  const skippedUnchecked = chosen.filter((item) => !reviewed.has(itemKey(item))).length;
   const text = items.map((item) => String(item.torrentId)).join("\n");
   try {
     await navigator.clipboard.writeText(text);
-    window.showToast(items.length === 1 ? `Torrent ID ${text} copied.` : `${items.length} torrent IDs copied.`, null, 3000);
+    const skipped = skippedUnchecked ? ` ${skippedUnchecked} ${skippedUnchecked === 1 ? "release was" : "releases were"} left out because ${skippedUnchecked === 1 ? "it was" : "they were"} not marked as checked.` : "";
+    window.showToast(`${items.length === 1 ? `Torrent ID ${text} copied.` : `${items.length} torrent IDs copied.`}${skipped}`, null, 4000);
   } catch {
     await showMessage(`Copy the torrent ${items.length === 1 ? "ID" : "IDs"}:\n${text}`);
   }

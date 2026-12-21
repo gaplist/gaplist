@@ -6,6 +6,9 @@
 // level "block": the release matches a listed entry that is prohibited outright.
 // level "warn": the release might be prohibited, or the list allows it with staff approval.
 
+import { problematicLabelMatches } from "./upload-blocklist.js";
+import { annotateUploadChecks } from "./upload-checks.js";
+
 const TRACKER_NAMES = { redacted: "Redacted", orpheus: "Orpheus" };
 
 function normalize(value) {
@@ -91,68 +94,6 @@ const REDACTED_BLACKLIST = [
   { album: "Cellebrite Hacking Utilities", note: "Unlawfully obtained and released." },
   { album: "Microsoft COFEE", note: "Listed on the release blacklist." },
   { album: "J.D Salinger's Leaked Stories", note: "Leaked stories prohibited out of respect for the estate." },
-];
-
-// Problematic labels listed with the rules for prohibited streaming-only and generated music.
-// The list is for reference, to warn about labels known for GSC or AIGM content.
-const PROBLEMATIC_LABELS = [
-  "101 Dance Hits",
-  "Avocado Mango Soup",
-  "Be Yourself Music",
-  "Berry Parfait",
-  "City of Sea Recordings",
-  "Clepsydra",
-  "Club Sessions",
-  "ClubLyfe",
-  "Complex Textures",
-  "Compulsiva Records",
-  "Deepmode Records",
-  "EDM Records",
-  "Energy 4 Fitness Digital",
-  "Fashion Music",
-  "Feel The Vibe",
-  "Fiesta Records",
-  "Futurefunk Recordings",
-  "G&S House Music",
-  "Giverny Music",
-  "Good Vibes Only",
-  "HITMIX Music",
-  "IBIZA PARTY SQUAD",
-  "JB Production CH",
-  "Kontrgerilla",
-  "Legacy Recordings",
-  "LW Recordings",
-  "MORE Music",
-  "Newlife",
-  "Nidra Music",
-  "Nothing But",
-  "Paradise City",
-  "Pink Revolver",
-  "Re:vibe Music",
-  "REAL MAGIC",
-  "Recovery House",
-  "Recovery Tech",
-  "RH2",
-  "RNM Bundles",
-  "Shona Records",
-  "Sony Music Catalog (Web-compilations)",
-  "Sounds and Frequencies Recordings",
-  "Stereoheaven",
-  "Treasure Records",
-  "UME - Global Clearing House",
-  "Unique House Records",
-  "Unworthy",
-  "Urban GorillazY",
-  "Variety Music",
-  "Vested Recordings",
-  "Voltaire Music",
-  "Weekend Warriors",
-  "Weekend Warriors Day",
-  "Weekend Warriors Night",
-  "WOK Records",
-  "X5 Music Group",
-  "XTR records",
-  "YHV Records",
 ];
 
 const ORPHEUS_BLACKLIST = [
@@ -338,8 +279,8 @@ function categoryMatches(album, tracker) {
         add("warn", `The label ${label} is named in the rules for generic streaming-only compilations, which are prohibited under rule 2.1.26.`);
       }
     }
-    for (const label of PROBLEMATIC_LABELS) {
-      if (labels.includes(normalize(label))) {
+    for (const label of problematicLabelMatches(album)) {
+      if (label) {
         add("warn", `The label ${label} is on the list of problematic labels known for generic streaming-only compilations or AI-generated music under rule 2.1.26.`);
       }
     }
@@ -474,7 +415,8 @@ export function comparisonRestriction(item, target) {
 
 export function annotateListItem(item) {
   if (!item || typeof item !== "object") return item;
-  const copy = { ...item };
+  const copy = annotateUploadChecks(item, item.sourceName);
+  delete copy.description;
   delete copy.uploadRestriction;
   delete copy.uploadWarning;
   if (item.origin === "compare") {

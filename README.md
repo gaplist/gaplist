@@ -120,7 +120,7 @@ The log shows startup, discovery searches and comparisons as they start and fini
 
 Results land in **New releases**, **Tracker differences**, **Excluded**, and **Unverified**. **Missing FLAC** shows up when a matched release is on a tracker without a FLAC copy.
 
-Releases on the Do Not Upload lists of Redacted and Orpheus go to **Excluded**, marked **Do Not Upload**. Releases that might be on those lists, or whose Bandcamp description says the music is generated, stay in place with a **Possible Do Not Upload match** warning. Check the tracker's rules before uploading.
+Releases on the Do Not Upload lists of Redacted and Orpheus go to **Excluded**, marked **Do Not Upload**. Releases that might be on those lists stay in place with a **Possible Do Not Upload match** warning. Releases on the upload blocklist, or whose Bandcamp description says the music is generated, go to **Excluded** and are marked **Hidden**. Check the tracker's rules before uploading.
 
 Select releases to add them to a list, mark them, or check them again. The **•••** menu on a release has the same actions for that one release, plus notes and **Copy release details**.
 
@@ -138,6 +138,28 @@ Each result links to the FLAC torrent on the source tracker. Select releases, th
 Select results and choose **Add to list**, then pick the list you want. Comparisons show up in History with the label **Compare**.
 
 Releases blocked by the destination tracker's Do Not Upload list move to **Unverified**. Possible matches stay in the results with a warning.
+
+Classical titles that start with a composer, such as **Ravel: The Flute Album**, are compared without that prefix. When the destination has a release by the same artist with the same year and label but a different title, the release goes to **Unverified** with a link to it.
+
+Each result has a site log link for the destination tracker: **Check RED site log** when the destination is Redacted, and **Check OPS site log** when the destination is Orpheus. Check for earlier deletions before uploading.
+
+Results also show signs that a release can be trusted:
+- WEB releases from 2023 on are checked for a Discogs or MusicBrainz entry, or a physical release. A warning appears when none is found.
+- When the destination is Redacted, the result says whether the artist already has older releases there. An artist Redacted has never seen, with a WEB release from 2023 on, is marked high risk.
+- The source torrent's age and number of snatches are shown.
+- Open Redacted requests that match the release are linked, with the bounty.
+
+Compare shows 5 results at a time. Mark a release as checked before **Copy torrent ID** or **Download torrent** includes it. A compact **Risk** line lists possible duplicates, generated content, blocklist matches, credit differences, vinyl rips, uploader transcodes, and reported or trumpable source torrents. **Only show results with no warnings** leaves out results that have any of these.
+
+Releases on the upload blocklist, or whose Bandcamp description says the music is generated, are hidden. Open the hidden section and check **Show hidden results** to see them. Copied torrent IDs and downloaded torrents leave out hidden and blocked releases.
+
+Warnings also appear for:
+- signs of generated music, such as a company name as the artist, a store page with no credits or supporters, or a seasonal title
+- credits that differ from the store page, such as **Source lists Various Artists, Bandcamp lists Roxane Genot**, and self-titled releases
+- a source description that shows the uploader made the 16-bit files from the 24-bit files
+- vinyl rips, which can have skips and channel problems
+
+The blocklist is `config/upload-blocklist.json`. It has `artists`, `labels`, and `problematicLabels`. Add the problematic labels from the tracker's rules to `problematicLabels`.
 
 Before uploading, check the destination tracker and see whether the source torrent asks you to keep the release exclusive.
 

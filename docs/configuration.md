@@ -21,6 +21,18 @@ The first start creates this file from [`config.example.json`](../config.example
 
 Keys are stored as plain text in `config.json`, so keep the config folder private.
 
+## upload-blocklist.json
+
+`config/upload-blocklist.json` lists artists and labels to hide from results.
+
+| Key | What it does |
+| --- | --- |
+| `artists` | Artist names to hide |
+| `labels` | Labels to hide. A label also matches when it starts with the listed name, such as `Milieu Music Digital` for `Milieu Music` |
+| `problematicLabels` | Labels that get a warning |
+
+Gaplist creates the file with starting entries when it is missing. Changes apply the next time results are shown.
+
 ## Docker
 
 To set a login password, create a `.env` file next to `docker-compose.yml` and add `GAPLIST_PASSWORD=your-password`. If you cloned the repository, you can copy `.env.example` to `.env` instead.

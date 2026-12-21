@@ -779,6 +779,20 @@ button.secondary, .button-link {
 .upload-restriction { margin-top: 4px; }
 .upload-restriction strong { color: var(--bad); }
 .upload-warning strong { color: var(--warn); }
+.upload-note { color: var(--muted, inherit); }
+.risk-summary { margin-top: 4px; font-size: 0.9em; }
+.risk-tag { display: inline-block; padding: 1px 7px; margin: 1px 2px; border-radius: 999px; border: 1px solid var(--warn); color: var(--warn); font-size: 0.9em; }
+.risk-clear { opacity: 0.7; }
+.site-log { margin-top: 4px; }
+.trust-note { margin-top: 4px; }
+.trust-good { color: var(--ok, #3f9b63); }
+.trust-tag { border-color: var(--ok, #3f9b63); color: var(--ok, #3f9b63); }
+.trust-request { margin-top: 4px; }
+.review-check { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
+.compare-review-pages { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+.compare-review-pages[hidden] { display: none; }
+.compare-show-hidden { margin: 8px 0; }
+.compare-tools .check { display: inline-flex; align-items: center; gap: 6px; }
 .match-info .found { color: var(--bad); }
 .match-info .missing { color: var(--good); }
 .match-info .failed { color: var(--warn); }
