@@ -53,7 +53,9 @@ services:
     restart: unless-stopped
 ```
 
-`ghcr.io/gaplist/gaplist:stable` follows the latest release. `ghcr.io/gaplist/gaplist:master` follows the `master` branch. The [README](../README.md#docker-images) lists every image tag.
+`ghcr.io/gaplist/gaplist:stable` follows the latest release. `ghcr.io/gaplist/gaplist:master` follows the `master` branch.
+
+`GAPLIST_PASSWORD=${GAPLIST_PASSWORD:-}` passes the optional password from `.env` into the container. Leave it in the Compose file so a password set in `.env` is used.
 
 To build the image from the source in this folder, run `docker build -t ghcr.io/gaplist/gaplist:stable .` before starting Compose.
 

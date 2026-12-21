@@ -66,24 +66,18 @@ The images are on the [GitHub Container Registry](https://github.com/gaplist/gap
 
 | Image | Follows |
 | --- | --- |
-| `ghcr.io/gaplist/gaplist` | The latest release, the same as the `stable` branch |
 | `ghcr.io/gaplist/gaplist:stable` | The latest release, the same as the `stable` branch |
-| `ghcr.io/gaplist/gaplist:latest` | The latest release |
-| `ghcr.io/gaplist/gaplist:1.0.3` | One specific release |
-| `ghcr.io/gaplist/gaplist:master` | The `master` branch, built on every push |
-| `ghcr.io/gaplist/gaplist:alpha` | The `master` branch, built on every push |
+| `ghcr.io/gaplist/gaplist:master` | The `master` branch, with the newest changes before they're released |
 
 ```bash
 docker pull ghcr.io/gaplist/gaplist:stable
 ```
 
-Use `:master` or `:alpha` if you want the newest changes before they're released.
-
 ### First visit
 
 Open http://127.0.0.1:3847. The first visit walks you through adding tracker access. You can skip it and add keys later on the Settings page.
 
-To require a password, copy `.env.example` to `.env` and set `GAPLIST_PASSWORD`.
+A login password is optional. To require one, copy `.env.example` to `.env` and set `GAPLIST_PASSWORD`. The Compose file passes that value to the container, and leaving it empty keeps login off.
 
 Settings live in `config/config.json`. See [docs/configuration.md](docs/configuration.md) for the settings, ports, and folders.
 
