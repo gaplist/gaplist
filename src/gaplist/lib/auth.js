@@ -59,7 +59,7 @@ async function sign(expires, id, generation) {
   const secret = await sessionSecret();
   return crypto
     .createHmac("sha256", secret)
-    .update(`${expires}:${id}:${generation}:${crypto.createHmac("sha256", secret).update(WEB_PASSWORD).digest("hex")}`)
+    .update(`${expires}:${id}:${generation}:${crypto.scryptSync(WEB_PASSWORD, secret, 32).toString("hex")}`)
     .digest("hex");
 }
 
@@ -68,9 +68,9 @@ export function passwordEnabled() {
 }
 
 export function passwordMatches(value) {
-  const key = crypto.randomBytes(32);
-  const expected = crypto.createHmac("sha256", key).update(WEB_PASSWORD).digest();
-  const given = crypto.createHmac("sha256", key).update(String(value ?? "")).digest();
+  const salt = crypto.randomBytes(16);
+  const expected = crypto.scryptSync(WEB_PASSWORD, salt, 32);
+  const given = crypto.scryptSync(String(value ?? ""), salt, 32);
   return crypto.timingSafeEqual(expected, given);
 }
 
