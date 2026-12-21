@@ -212,7 +212,12 @@ export function sourceAgeNote(item, sourceName = "the source tracker", now = Dat
 
 function requestArtists(request) {
   const names = [];
-  for (const group of Array.isArray(request.artists) ? request.artists : []) {
+  const groups = Array.isArray(request.artists)
+    ? request.artists
+    : Array.isArray(request.musicInfo?.artists)
+      ? request.musicInfo.artists
+      : [];
+  for (const group of groups) {
     for (const artist of Array.isArray(group) ? group : [group]) {
       if (artist?.name) names.push(String(artist.name));
     }
@@ -220,22 +225,119 @@ function requestArtists(request) {
   return names;
 }
 
+function isVariousArtists(name) {
+  return /^various( artists)?$/i.test(String(name || "").trim());
+}
+
+function releaseCreditNames(item) {
+  const names = [];
+  const add = (value) => {
+    if (!value) return;
+    if (typeof value === "string") {
+      const name = value.trim();
+      if (name && !isVariousArtists(name)) names.push(name);
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const entry of value) add(entry);
+      return;
+    }
+    if (typeof value === "object") {
+      if (value.name) add(value.name);
+      for (const entry of Object.values(value)) add(entry);
+    }
+  };
+  if (!isVariousArtists(item.artist)) add(item.artist);
+  add(item.contributors);
+  add(item.musicInfo);
+  return [...new Set(names)];
+}
+
+function requestFilled(request) {
+  return request?.isFilled === true || request?.isFilled === 1 || request?.isFilled === "1";
+}
+
+function requestIdOf(request) {
+  return request?.requestId ?? request?.id ?? request?.requestID ?? null;
+}
+
+function requestBounty(request) {
+  return Number(request?.bounty ?? request?.totalBounty ?? request?.total_bounty) || 0;
+}
+
+function listText(value) {
+  const items = (Array.isArray(value) ? value : [value])
+    .map((entry) => String(entry || "").trim())
+    .filter(Boolean);
+  return items.join(", ");
+}
+
+export function requestNeedText(request) {
+  const parts = [];
+  const formats = listText(request?.formatList);
+  const encodings = listText(request?.bitrateList || request?.encodingList);
+  const media = listText(request?.mediaList);
+  if (formats) parts.push(formats);
+  if (encodings) parts.push(encodings);
+  if (media) parts.push(media);
+  if (request?.needLog) parts.push(request.needLogChecksum ? "log with checksum" : "log");
+  else if (request?.logCue && /log/i.test(String(request.logCue))) parts.push(String(request.logCue));
+  if (request?.needCue) parts.push("cue");
+  if (request?.needLog && Number(request.minLogScore) > 0) parts.push(`log score ${request.minLogScore}+`);
+  return parts.join(" · ");
+}
+
+export function destinationId(item) {
+  const value = typeof item === "string" ? item : item?.compareTarget || item?.target || "";
+  return value === "orpheus" ? "orpheus" : "redacted";
+}
+
+export function destinationName(item) {
+  return destinationId(item) === "orpheus" ? "Orpheus" : "Redacted";
+}
+
+export function destinationAcronym(item) {
+  return destinationId(item) === "orpheus" ? "OPS" : "RED";
+}
+
+export function openRequestLabel(item) {
+  const count = Array.isArray(item?.openRequests) ? item.openRequests.length : 0;
+  const acronym = destinationAcronym(item);
+  return count === 1 ? `Open ${acronym} request` : `Open ${acronym} requests`;
+}
+
 export function matchingRequests(item, requests, baseUrl = "https://redacted.sh") {
   const title = stripCreditedPrefix(item.title, [item.artist, ...(item.contributors || [])]);
-  const names = [item.artist, ...(item.contributors || [])].filter(Boolean);
+  const various = isVariousArtists(item.artist);
+  const names = releaseCreditNames(item);
   const matches = [];
   for (const request of Array.isArray(requests) ? requests : []) {
-    if (request.isFilled) continue;
+    if (requestFilled(request)) continue;
+    if (request.categoryId != null && Number(request.categoryId) !== 1) continue;
+    const requestId = requestIdOf(request);
+    if (requestId === null || requestId === undefined || requestId === "") continue;
     if (titleSimilarity(title, request.title) < 92 && titleSimilarity(item.title, request.title) < 92) continue;
     const artists = requestArtists(request);
-    if (artists.length && !artists.some((artist) => names.some((name) => artistSimilarity(name, artist) >= 82))) continue;
+    let weak = false;
+    if (artists.length) {
+      if (names.length) {
+        if (!artists.some((artist) => names.some((name) => artistSimilarity(name, artist) >= 82))) continue;
+      } else if (!various) {
+        continue;
+      }
+    } else {
+      weak = true;
+    }
     const year = Number(request.year);
     if (year && Number(item.year) && Math.abs(year - Number(item.year)) > 1) continue;
+    const need = requestNeedText(request);
     matches.push({
-      requestId: request.requestId,
+      requestId,
       title: request.title,
-      bounty: Number(request.bounty ?? request.totalBounty) || 0,
-      url: `${baseUrl}/requests.php?action=view&id=${encodeURIComponent(request.requestId)}`,
+      bounty: requestBounty(request),
+      url: `${baseUrl}/requests.php?action=view&id=${encodeURIComponent(requestId)}`,
+      ...(need ? { need } : {}),
+      ...(weak ? { weak: true } : {}),
     });
   }
   return matches;
@@ -243,7 +345,9 @@ export function matchingRequests(item, requests, baseUrl = "https://redacted.sh"
 
 export async function findOpenRequests(client, item, signal) {
   const title = stripCreditedPrefix(item.title, [item.artist, ...(item.contributors || [])]);
-  const response = await client.request({ action: "requests", search: title, show_filled: "false" }, signal);
+  const response = typeof client.requestsSearch === "function"
+    ? await client.requestsSearch(title, signal)
+    : await client.request({ action: "requests", search: title, show_filled: "false" }, signal);
   return matchingRequests(item, response?.results, client.tracker.baseUrl);
 }
 
@@ -264,8 +368,8 @@ export { CLIENT_USER_AGENT };
 export function trustRisks(item) {
   const risks = [];
   if (catalogueWarning(item)) risks.push("No catalogue entry");
-  const artist = artistHistoryNote(item);
-  if (artist?.level === "high") risks.push("Artist new to RED");
+  const artist = artistHistoryNote(item, destinationName(item));
+  if (artist?.level === "high") risks.push(`Artist new to ${destinationAcronym(item)}`);
   const age = sourceAgeNote(item);
   if (age?.level === "recent") risks.push("Recent source upload");
   return risks;
@@ -273,11 +377,12 @@ export function trustRisks(item) {
 
 export function trustSignals(item) {
   const signals = [];
+  const acronym = destinationAcronym(item);
   if (item.catalogue?.musicbrainz || item.catalogue?.discogs) signals.push("Catalogue entry");
   if (item.catalogue?.physical) signals.push("Physical release");
-  if (artistHistoryNote(item)?.level === "low") signals.push("Artist known on RED");
+  if (artistHistoryNote(item, destinationName(item))?.level === "low") signals.push(`Artist known on ${acronym}`);
   if (sourceAgeNote(item)?.level === "low") signals.push("Established source torrent");
-  if (Array.isArray(item.openRequests) && item.openRequests.length) signals.push("Open RED request");
+  if (Array.isArray(item.openRequests) && item.openRequests.length) signals.push(`Open ${acronym} request`);
   return signals;
 }
 

@@ -9,6 +9,7 @@ const LOGIN_DESTINATIONS = new Map([
   ["/history", "/history"],
   ["/lists", "/lists"],
   ["/compare", "/compare"],
+  ["/uploads", "/uploads"],
   ["/setup", "/setup"],
 ]);
 

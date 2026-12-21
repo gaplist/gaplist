@@ -780,6 +780,8 @@ button.secondary, .button-link {
 .upload-restriction strong { color: var(--bad); }
 .upload-warning strong { color: var(--warn); }
 .upload-note { color: var(--muted, inherit); }
+.warning-group ul { margin: 2px 0 0; padding-left: 1.2em; }
+.warning-group li + li { margin-top: 2px; }
 .risk-summary { margin-top: 4px; font-size: 0.9em; }
 .risk-tag { display: inline-block; padding: 1px 7px; margin: 1px 2px; border-radius: 999px; border: 1px solid var(--warn); color: var(--warn); font-size: 0.9em; }
 .risk-clear { opacity: 0.7; }
@@ -3538,8 +3540,11 @@ textarea.app-dialog-input {
 
 .compare-item .links {
   grid-area: links;
+  display: flex;
+  align-items: center;
   align-self: center;
   justify-content: flex-end;
+  gap: 8px;
   margin: 0;
 }
 
@@ -3584,6 +3589,43 @@ textarea.app-dialog-input {
 
 .compare-unverified {
   margin-top: 16px;
+}
+
+.possible-evidence,
+.possible-scores,
+.possible-duplicate {
+  margin-top: 6px;
+}
+
+.lookup-trace {
+  margin-top: 8px;
+}
+
+.lookup-trace summary {
+  cursor: pointer;
+  color: var(--muted);
+  width: fit-content;
+}
+
+.lookup-trace-body {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.lookup-trace-body p {
+  margin: 8px 0 4px;
+  color: var(--text);
+}
+
+.lookup-trace-body ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.lookup-trace-body li {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
 }
 
 .compare-unverified summary {
@@ -4079,4 +4121,20 @@ body:has(#compare-selection-bar .selection-actions-right:not([hidden])) .toast-a
 
 .results-tools input[type="search"] {
   margin-right: 0;
+}
+
+.upload-duplicate-link,
+.possible-evidence,
+.possible-scores {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#uploads-form .inline-options {
+  margin-bottom: 16px;
+}
+
+#uploads-trackers label[hidden] {
+  display: none;
 }

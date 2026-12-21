@@ -142,6 +142,8 @@ function recheckHtml(item) {
       ? `Found on ${present.join(" and ") || "a tracker"}`
       : recheck.status === "unverified"
         ? "Unverified"
+        : recheck.status === "review"
+          ? `Possible duplicate on ${checks.filter((check) => check.status === "review").map((check) => check.trackerName).join(" and ") || "a tracker"}`
         : absent.length
           ? `Missing from ${absent.join(" and ")}`
           : "Still missing from music trackers";
@@ -186,6 +188,17 @@ function savedTrackerHtml(item) {
   return details.length ? `<div class="match-info">${details.join(" · ")}</div>` : "";
 }
 
+function siteLogAction(item) {
+  if (item.origin !== "compare") return "";
+  const query = encodeURIComponent([item.artist, item.title].filter(Boolean).join(" "));
+  const orpheus = item.compareTarget === "orpheus";
+  const href = orpheus
+    ? `https://orpheus.network/log.php?search=${query}`
+    : `https://redacted.sh/log.php?search=${query}`;
+  const label = orpheus ? "Check OPS site log" : "Check RED site log";
+  return `<a href="${href}" target="_blank" rel="noopener noreferrer" title="Check for earlier deletions before uploading.">${label} ↗</a>`;
+}
+
 function itemMenu(item) {
   const key = escapeHtml(entryId(item));
   const noteKey = escapeHtml(item.key);
@@ -205,7 +218,7 @@ function itemMenu(item) {
   ].filter(Boolean).join("");
   return `<details class="more-links">
     <summary aria-label="More options" title="More options">•••</summary>
-    <div class="more-links-menu" popover="manual"><div class="menu-actions">${actions}</div></div>
+    <div class="more-links-menu" popover="manual">${siteLogAction(item)}<div class="menu-actions">${actions}</div></div>
   </details>`;
 }
 
@@ -232,6 +245,26 @@ function formatUploadDate(value) {
   return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
+function formatBounty(bytes) {
+  const value = Number(bytes) || 0;
+  if (value >= 1024 ** 3) return `${(value / 1024 ** 3).toFixed(2)} GiB`;
+  if (value >= 1024 ** 2) return `${(value / 1024 ** 2).toFixed(2)} MiB`;
+  if (value >= 1024) return `${(value / 1024).toFixed(2)} KiB`;
+  return `${value} B`;
+}
+
+function openRequestsHtml(item) {
+  if (!Array.isArray(item.openRequests) || !item.openRequests.length) return "";
+  const acronym = item.compareTarget === "orpheus" ? "OPS" : "RED";
+  const label = item.openRequests.length === 1 ? `Open ${acronym} request` : `Open ${acronym} requests`;
+  const requests = item.openRequests.map((request) => {
+    const need = request.need ? ` · ${escapeHtml(request.need)}` : "";
+    const weak = request.weak ? ` <em>(title only, no artist listed)</em>` : "";
+    return `<a href="${escapeHtml(safeUrl(request.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(request.title)} ↗</a> · bounty ${escapeHtml(formatBounty(request.bounty))}${need}${weak}`;
+  }).join("<br>");
+  return `<div class="trust-note trust-request"><strong>${label}:</strong> ${requests}</div>`;
+}
+
 function listStatusWithRules(item) {
   const rules = uploadRulesHtml(item);
   const status = recheckHtml(item) || savedTrackerHtml(item);
@@ -251,21 +284,20 @@ function uploadRulesHtml(item) {
     : "";
   const trustWarnings = [];
   if (item.catalogueWarning) trustWarnings.push(item.catalogueWarning);
-  if (item.compareTarget !== "orpheus" && item.artistHistoryNote?.level === "high") trustWarnings.push(item.artistHistoryNote.text);
-  const extra = [
+  if (item.artistHistoryNote?.level === "high") trustWarnings.push(item.artistHistoryNote.text);
+  const warnings = [
     ...(item.creditWarnings || []),
     ...(item.traitWarnings || []),
     ...(item.sourceFlagWarnings || []),
     ...(item.transcodeWarning ? [item.transcodeWarning] : []),
     ...trustWarnings,
-  ]
-    .map((text) => `<div class="upload-restriction upload-warning"><strong>Warning:</strong> ${escapeHtml(text)}</div>`)
-    .join("");
-  const vinyl = item.vinylNote ? `<div class="upload-restriction upload-note">${escapeHtml(item.vinylNote)}</div>` : "";
-  const risks = Array.isArray(item.riskSummary) && item.riskSummary.length && item.origin === "compare"
-    ? `<div class="risk-summary"><strong>Risk:</strong> ${item.riskSummary.map((entry) => `<span class="risk-tag">${escapeHtml(entry)}</span>`).join(" ")}</div>`
+  ];
+  if (item.sourceAgeNote?.level === "recent" && item.sourceAgeNote.text) warnings.push(item.sourceAgeNote.text);
+  const extra = warnings.length
+    ? `<div class="upload-restriction upload-warning warning-group"><strong>${warnings.length === 1 ? "Warning" : "Warnings"}</strong><ul>${warnings.map((text) => `<li>${escapeHtml(text)}</li>`).join("")}</ul></div>`
     : "";
-  return `${blocked}${warning}${extra}${vinyl}${risks}`;
+  const vinyl = item.vinylNote ? `<div class="upload-restriction upload-note">${escapeHtml(item.vinylNote)}</div>` : "";
+  return `${blocked}${warning}${extra}${vinyl}${openRequestsHtml(item)}`;
 }
 
 function compareStatusHtml(item) {
@@ -785,6 +817,15 @@ document.querySelector("#list-items").addEventListener("toggle", (event) => {
 }, true);
 
 document.addEventListener("click", (event) => {
+  const menuLink = event.target.closest(".more-links-menu a");
+  if (menuLink) {
+    const menu = menuLink.closest(".more-links");
+    if (menu) {
+      menu.open = false;
+      const popup = menu.querySelector(".more-links-menu");
+      if (popup?.matches(":popover-open")) popup.hidePopover();
+    }
+  }
   if (!event.target.closest(".more-links")) closeMenus();
 });
 

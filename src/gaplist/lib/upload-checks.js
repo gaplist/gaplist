@@ -138,7 +138,7 @@ export function annotateUploadChecks(item, sourceName) {
   const ageNote = sourceAgeNote(copy, sourceName);
   if (ageNote) copy.sourceAgeNote = ageNote;
   else delete copy.sourceAgeNote;
-  copy.trustSignals = trustSignals(copy).filter((signal) => copy.compareTarget !== "orpheus" || !["Artist known on RED", "Open RED request"].includes(signal));
+  copy.trustSignals = trustSignals(copy);
   const vinyl = vinylNote(copy);
   if (vinyl) copy.vinylNote = vinyl;
   copy.hidden = Boolean(copy.blocklist.length || copy.generatedContent?.matched);
@@ -153,9 +153,6 @@ export function annotateUploadChecks(item, sourceName) {
     delete copy.hiddenReasons;
   }
   copy.riskSummary = riskSummary(copy);
-  if (copy.compareTarget === "orpheus") {
-    copy.riskSummary = copy.riskSummary.filter((risk) => risk !== "Artist new to RED");
-  }
   return copy;
 }
 

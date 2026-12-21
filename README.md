@@ -15,13 +15,14 @@ Gaplist picks up releases from Deezer, checks them on Redacted, Orpheus, and DIC
 
 - **Discover** finds releases by artist, year, release type, and TIDAL quality. Pick the trackers you want checked.
 - **Compare** finds FLAC releases on one tracker that have no FLAC on another.
+- **Check my uploads** looks through your Redacted and Orpheus FLAC uploads for the same release in another group, or another matching FLAC in the same group.
 - **Lists** holds the releases you want to upload, with notes and marks for uploaded or skipped.
 - **History** keeps your past searches and comparisons so you can open them again.
 - **Upload rules** flags releases on the Do Not Upload lists of Redacted and Orpheus.
 
 Each result comes with links to Deezer, TIDAL, Qobuz, and other stores, plus a 16-bit or 24-bit badge when TIDAL has that information. You can export results and lists as CSV, either all releases or only the selected ones.
 
-Compare appears in the menu once access is saved for both Redacted and Orpheus.
+Compare appears in the menu once access is saved for both Redacted and Orpheus. Uploads appears once Redacted or Orpheus access is saved.
 
 Matching is approximate, so give the tracker a quick look before you upload.
 
@@ -108,7 +109,7 @@ See what Gaplist is doing with:
 docker compose logs -f gaplist
 ```
 
-The log shows startup, discovery searches and comparisons as they start and finish, releases found, errors, and history being saved.
+The log shows startup, discovery searches, comparisons, and upload checks as they start and finish, releases found, errors, and history being saved.
 
 ## 🔎 Using it
 
@@ -118,7 +119,9 @@ The log shows startup, discovery searches and comparisons as they start and fini
 2. Choose how many releases to check, a year or year range, release types, and trackers.
 3. Press **Discover**. Check **Run in background** if you want to keep using the app while it runs.
 
-Results land in **New releases**, **Tracker differences**, **Excluded**, and **Unverified**. **Missing FLAC** shows up when a matched release is on a tracker without a FLAC copy.
+Results land in **New releases**, **Tracker differences**, **Excluded**, **Unverified**, and **Possible duplicates**. **Missing FLAC** shows up when a matched release is on a tracker without a FLAC copy.
+
+**Unverified** holds checks Gaplist could not confirm, such as a title score near the match cutoff or a failed tracker request. **Possible duplicates** holds review results, with the other group, scores, and evidence. Check **Checked, not a duplicate** after you look, and that tracker check counts as missing. The mark is saved with the run. The release then moves to **New releases** if every selected tracker is missing it. Open **Why is this missing?** on a missing or review result to see the searches and the closest groups.
 
 Releases on the Do Not Upload lists of Redacted and Orpheus go to **Excluded**, marked **Do Not Upload**. Releases that might be on those lists stay in place with a **Possible Do Not Upload match** warning. Releases on the upload blocklist, or whose Bandcamp description says the music is generated, go to **Excluded** and are marked **Hidden**. Check the tracker's rules before uploading.
 
@@ -133,23 +136,23 @@ Select releases to add them to a list, mark them, or check them again. The **•
 
 Source releases are picked at random. Releases already checked in an earlier comparison of the same two trackers are left out next time.
 
-Each result links to the FLAC torrent on the source tracker. Select releases, then open **Actions** to use **Copy torrent ID** or **Download torrent**.
+Each result links to the FLAC torrent on the source tracker. Select missing releases, then open **Actions** to use **Copy torrent ID** or **Download torrent**. A possible duplicate can be selected after you check **Checked, not a duplicate**. That mark is saved with the comparison.
 
 Select results and choose **Add to list**, then pick the list you want. Comparisons show up in History with the label **Compare**.
 
-Releases blocked by the destination tracker's Do Not Upload list move to **Unverified**. Possible matches stay in the results with a warning.
+Releases blocked by the destination tracker's Do Not Upload list move to **Unverified**. Possible Do Not Upload matches stay in the results with a warning.
 
-Classical titles that start with a composer, such as **Ravel: The Flute Album**, are compared without that prefix. When the destination has a release by the same artist with the same year and label but a different title, the release goes to **Unverified** with a link to it.
+A confident FLAC match stays out of the results. A title score near the match cutoff goes to **Unverified**. A review result goes to **Possible duplicate**, with the other group, scores, and evidence. Open **Why is this missing?** on a missing, Missing FLAC, or review result to see the searches and the closest groups.
 
-Each result has a site log link for the destination tracker: **Check RED site log** when the destination is Redacted, and **Check OPS site log** when the destination is Orpheus. Check for earlier deletions before uploading.
+Each result has a **•••** menu with a site log link for the destination tracker: **Check RED site log** when the destination is Redacted, and **Check OPS site log** when the destination is Orpheus. Check for earlier deletions before uploading.
 
 Results also show signs that a release can be trusted:
 - WEB releases from 2023 on are checked for a Discogs or MusicBrainz entry, or a physical release. A warning appears when none is found.
-- When the destination is Redacted, the result says whether the artist already has older releases there. An artist Redacted has never seen, with a WEB release from 2023 on, is marked high risk.
+- The result says whether the artist already has older releases on the destination tracker. An artist that tracker has never seen, with a WEB release from 2023 on, is marked high risk.
 - The source torrent's age and number of snatches are shown.
-- Open Redacted requests that match the release are linked, with the bounty.
+- Open requests that match the release are linked, with the bounty and what the request wants.
 
-Compare shows 5 results at a time. Mark a release as checked before **Copy torrent ID** or **Download torrent** includes it. A compact **Risk** line lists possible duplicates, generated content, blocklist matches, credit differences, vinyl rips, uploader transcodes, and reported or trumpable source torrents. **Only show results with no warnings** leaves out results that have any of these.
+Compare shows 5 results at a time. Warnings are grouped on each result. **Only show results with no warnings** leaves out results that have any of these.
 
 Releases on the upload blocklist, or whose Bandcamp description says the music is generated, are hidden. Open the hidden section and check **Show hidden results** to see them. Copied torrent IDs and downloaded torrents leave out hidden and blocked releases.
 
@@ -163,11 +166,29 @@ The blocklist is `config/upload-blocklist.json`. It has `artists`, `labels`, and
 
 Before uploading, check the destination tracker and see whether the source torrent asks you to keep the release exclusive.
 
+### Check my uploads
+
+1. Open **Uploads**.
+2. Pick Redacted, Orpheus, or both.
+3. Press **Check uploads**.
+
+Gaplist lists the uploads for the saved Redacted or Orpheus account and checks the FLAC ones. It looks for the same release in another group, or another FLAC in the same group with the same media, encoding, edition year, and label. MP3-only groups are skipped. Flagged uploads show the other group or torrent, scores, and evidence. The page only reads tracker data.
+
+Later runs skip groups whose uploaded torrents have not changed. **Stop** pauses a run, and **Resume** continues it, including after Gaplist was restarted. The latest check stays on this page. It is not listed in History. Open the linked groups before you do anything with a flagged upload.
+
+### Matching
+
+A match needs a close title and artist, usually title 88 and artist 82. Titles of four characters or fewer need 96. Composer prefixes, punctuation, and classical number markers or ranges are ignored when the titles are compared. A **Presents** prefix is ignored when it matches the label, artist, or a credited name. Live titles with the same artist and date can match. Compact dates such as `51923` count only when the title contains `live`.
+
+A matching catalogue number or UPC with an overlapping year counts as a match, even when the titles or artists differ. The same identifier with a different year goes to review. The same artist, year, label, and media with a different title also goes to review. A contained multi-word title by the same artist goes to review. A different catalogue number keeps two releases apart, even when the label and year match. Labels ignore words such as Records and Ltd, a leading The, and text after a comma. A title score near the cutoff goes to **Unverified**.
+
+Review evidence can say same catalogue number, same UPC, same file name, same label and year, title contained, or same live date.
+
 ### Lists and History
 
 On **Lists**, you can create, rename, and delete lists, set releases to planned, uploaded, or skipped, add notes, check releases again, and export.
 
-**History** shows searches and comparisons. Open one to see its results. You can stop a running search there or delete a finished one.
+**History** shows searches and comparisons. Open one to see its results. You can stop a running search there or delete a finished one. Upload checks stay on the Uploads page.
 
 ## ⏱️ Rate limits
 
@@ -182,6 +203,8 @@ Gaplist stays under each service's request limit.
 | MusicBrainz | 1 request per second | 1 per 1.1 seconds |
 | iTunes Search | about 20 requests per minute | 18 per minute |
 | Discogs | 60 requests per minute | 50 per minute |
+
+A tracker lookup starts with the artist, then contributors, catalogue number, file name, title, and label with year. Browse searches read up to 2 pages. The lookup stops as soon as it finds a definite match. A review result does not stop the later searches. If a tracker returns HTTP 429, Gaplist waits and tries again. Search order and request cost are in [docs/configuration.md](docs/configuration.md).
 
 ## 🔄 Updating
 
@@ -214,6 +237,22 @@ docker compose down
 ```bash
 node --test "tests/*.test.js"
 ```
+
+To replay one lookup from a clone, with Redacted and Orpheus access saved in `config/config.json`:
+
+```bash
+npm run explain -- --source orpheus --target redacted --torrent 3329484
+```
+
+That prints the searches, the closest groups, and the verdict. `3329484` is an example Orpheus torrent ID. Add `--save-fixtures path.json` to write the tracker responses, with keys, passkeys, authkeys, announce URLs, and user IDs stripped.
+
+With Docker already running:
+
+```bash
+docker compose exec gaplist node src/gaplist/explain.js --source orpheus --target redacted --torrent 3329484
+```
+
+[docs/configuration.md](docs/configuration.md) has the replay options.
 
 ## 💬 Issues
 

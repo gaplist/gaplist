@@ -9,6 +9,59 @@ function itemKey(item) {
   return `${item.groupId || ""}:${item.torrentId}`;
 }
 
+function reviewItem(item) {
+  return Boolean(item?.review || item?.dupeUncertain);
+}
+
+export function comparisonActionAllowed(item) {
+  if (!item || item.hidden || item.uploadBlocked || !item.torrentId) return false;
+  if (item.matched || item.destination === "matched" || item.present) return false;
+  if (reviewItem(item) && !item.notDuplicate) return false;
+  return true;
+}
+
+export function comparisonActionItems(comparison, keys) {
+  const wanted = new Set((keys || []).map((key) => String(key)));
+  const pool = [
+    ...(comparison?.results || []),
+    ...(comparison?.possibleDuplicates || []),
+    ...(comparison?.unverified || []).filter(reviewItem),
+  ];
+  const seen = new Set();
+  const items = [];
+  for (const item of pool) {
+    const key = itemKey(item);
+    if (!wanted.has(key) || seen.has(key) || !comparisonActionAllowed(item)) continue;
+    seen.add(key);
+    items.push(item);
+  }
+  return items;
+}
+
+export function parseTorrentFileList(fileList) {
+  return String(fileList || "")
+    .split("|||")
+    .map((entry) => entry.replace(/\{\{\{\d+\}\}\}\s*$/, "").trim())
+    .filter(Boolean);
+}
+
+const SKIP_FILE = /\.(?:jpe?g|png|gif|bmp|webp|pdf|log|cue|nfo|sfv|m3u8?|txt|accurip|md5|ffp)$/i;
+const GENERIC_TRACK = /^(?:\d{1,3}|track[\s._-]*\d+)\.[a-z0-9]+$/i;
+const AUDIO_FILE = /\.(?:flac|wav|ape|wv|mp3|m4a|aiff?)$/i;
+
+export function distinctiveTrackNames(fileList, limit = 2) {
+  const names = parseTorrentFileList(fileList)
+    .map((name) => name.split(/[/\\]/).pop())
+    .filter((name) => name && !SKIP_FILE.test(name) && !GENERIC_TRACK.test(name));
+  const audio = names.filter((name) => AUDIO_FILE.test(name));
+  const pool = audio.length ? audio : names;
+  const complete = pool.filter((name) => !name.includes("..."));
+  const ranked = complete.length ? complete : pool;
+  return [...new Set(ranked)]
+    .sort((left, right) => right.length - left.length || left.localeCompare(right))
+    .slice(0, limit);
+}
+
 export function safeFileName(value, fallback = "torrent") {
   const cleaned = String(value || "")
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ")
@@ -207,16 +260,14 @@ export async function downloadComparisonTorrents(comparisonId, keys, signal) {
     throw error;
   }
 
-  const wanted = new Set(keys.map((key) => String(key)));
-  const seen = new Set();
-  const items = (comparison.results || []).filter((item) => {
-    const key = itemKey(item);
-    if (!wanted.has(key) || seen.has(key) || !item.torrentId || item.hidden || item.uploadBlocked) return false;
-    seen.add(key);
-    return true;
-  });
-  if (items.length !== wanted.size) {
-    const error = new Error("Some selected releases are not in this comparison. Refresh the page and select them again.");
+  const items = comparisonActionItems(comparison, keys);
+  if (!items.length) {
+    const error = new Error("Select at least one release that is missing, or a possible duplicate marked checked, not a duplicate.");
+    error.statusCode = 400;
+    throw error;
+  }
+  if (items.length !== new Set(keys.map((key) => String(key))).size) {
+    const error = new Error("Matched releases and possible duplicates stay out of torrent downloads until a possible duplicate is marked checked, not a duplicate.");
     error.statusCode = 400;
     throw error;
   }

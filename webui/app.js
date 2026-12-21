@@ -45,6 +45,7 @@ const manualLinkLookups = new Set();
 let activeLinkLookups = 0;
 const pendingLinkLookups = [];
 const openMenus = new Set();
+const openTraces = new Set();
 const rightAlignedMenus = new Set();
 
 function decodeEntities(value) {
@@ -325,12 +326,15 @@ function renderJob(job) {
   document.querySelector("#stat-differences-box").hidden = differenceCount === 0;
   document.querySelector(".stats").classList.toggle("with-differences", differenceCount > 0);
   document.querySelector("#stat-unverified").textContent = job.counts.unverified;
+  const possibleCount = job.counts.possibleDuplicates || 0;
+  document.querySelector("#stat-possible").textContent = possibleCount;
+  document.querySelector("#stat-possible-box").hidden = possibleCount === 0;
   document.querySelector("#tab-new").textContent = job.counts.new;
   document.querySelector("#tab-excluded").textContent = job.counts.excluded;
   document.querySelector("#tab-unverified").textContent = job.counts.unverified;
   updateOptionalTabs(job);
 
-  const hasRows = job.counts.new + (job.counts.differences || 0) + job.counts.excluded + job.counts.unverified > 0;
+  const hasRows = job.counts.new + (job.counts.differences || 0) + job.counts.excluded + job.counts.unverified + possibleCount > 0;
   resultsPanel.hidden = !hasRows && job.status === "running";
   if (!resultsPanel.hidden) renderList();
 }
@@ -341,6 +345,7 @@ function updateOptionalTabs(job) {
   const optional = [
     ["differences", job.counts.differences || 0, "#tab-differences"],
     ["missing-flac", job.counts.missingFlac || 0, "#tab-missing-flac"],
+    ["possible-duplicates", job.counts.possibleDuplicates || 0, "#tab-possible"],
   ];
   for (const [list, count, countId] of optional) {
     const tab = document.querySelector(`.tab[data-list="${list}"]`);
@@ -374,6 +379,7 @@ function rowsFor(job) {
   if (activeList === "unverified") return job.unverified;
   if (activeList === "differences") return job.differences || [];
   if (activeList === "missing-flac") return job.missingFlac || [];
+  if (activeList === "possible-duplicates") return job.possibleDuplicates || [];
   return job.results;
 }
 
@@ -389,6 +395,21 @@ function releaseDetailsLine(album) {
   const barcode = album.upc ? ` · ${album.upc}` : "";
   return `${album.artist || ""} – ${album.title || ""}${year}${barcode}`;
 }
+
+document.addEventListener("change", async (event) => {
+  const mark = event.target.closest(".not-duplicate-checkbox");
+  if (!mark || !currentJobId) return;
+  try {
+    currentJob = await api(`/api/jobs/${encodeURIComponent(currentJobId)}/not-duplicate`, {
+      method: "POST",
+      body: JSON.stringify({ key: mark.dataset.releaseKey, tracker: mark.dataset.tracker, notDuplicate: mark.checked }),
+    });
+    renderJob(currentJob);
+  } catch (error) {
+    mark.checked = !mark.checked;
+    window.showToast(error.message || "The mark could not be saved.", null, 3000);
+  }
+});
 
 document.addEventListener("click", async (event) => {
   const details = event.target.closest(".copy-details");
@@ -480,10 +501,12 @@ function cardHtml(album) {
       : "",
   ].filter(Boolean);
   const listActions = [
-    `<button type="button" class="link-button list-action" data-album="${escapeHtml(albumId)}" data-release-key="${escapeHtml(releaseKey(album))}">Add to list</button>`,
+    openPossibleDuplicate(album)
+      ? ""
+      : `<button type="button" class="link-button list-action" data-album="${escapeHtml(albumId)}" data-release-key="${escapeHtml(releaseKey(album))}">Add to list</button>`,
     `<button type="button" class="link-button note-action" data-album="${escapeHtml(albumId)}" data-release-key="${escapeHtml(releaseKey(album))}">${album.note ? "Edit note" : "Add note"}</button>`,
     `<button type="button" class="link-button copy-details" data-details="${escapeHtml(releaseDetailsLine(album))}">Copy release details</button>`,
-  ];
+  ].filter(Boolean);
   const menuItems = [
     ...searchLinks,
     `<div class="menu-actions">${markActions.join("")}${listActions.join("")}</div>`,
@@ -499,6 +522,21 @@ function cardHtml(album) {
 
   const checks = (album.checks || [])
     .map((check) => {
+      if (check.status === "review") {
+        const label = `${escapeHtml(decodeEntities(check.match.artist || ""))} – ${escapeHtml(decodeEntities(check.match.title || ""))}`;
+        const link = check.match.url
+          ? `<a href="${escapeHtml(safeUrl(check.match.url))}" target="_blank" rel="noopener noreferrer">${label}</a>`
+          : label;
+        const evidence = Array.isArray(check.evidence) && check.evidence.length
+          ? ` · ${escapeHtml(check.evidence.join(", "))}`
+          : "";
+        const marked = check.notDuplicate ? " · checked, not a duplicate" : "";
+        const mark = check.notDuplicate
+          ? ""
+          : ` <label class="check review-check"><input type="checkbox" class="not-duplicate-checkbox" data-release-key="${escapeHtml(releaseKey(album))}" data-tracker="${escapeHtml(check.tracker)}" /> Checked, not a duplicate</label>`;
+        const trace = lookupTraceHtml(check.trace, `${releaseKey(album)}:${check.tracker}`, openTraces);
+        return `<div class="possible-duplicate">Possible duplicate on ${escapeHtml(check.trackerName)}: ${link} (title ${check.titleScore}%, artist ${check.artistScore}%)${evidence}${marked}${mark}${trace}</div>`;
+      }
       if (check.status === "found" && check.match) {
         const label = `${escapeHtml(decodeEntities(check.match.artist || ""))} – ${escapeHtml(decodeEntities(check.match.title || ""))}`;
         const link = check.match.url
@@ -521,7 +559,8 @@ function cardHtml(album) {
       const uncertain = uncertainCheck(check, album)
         ? ` · <span class="uncertain-match">Possible match (title ${check.titleScore}%, artist ${check.artistScore}%)</span>`
         : "";
-      return `<div class="missing">${escapeHtml(check.trackerName)}: no match${uncertain}</div>`;
+      const trace = lookupTraceHtml(check.trace, `${releaseKey(album)}:${check.tracker}`, openTraces);
+      return `<div class="missing">${escapeHtml(check.trackerName)}: no match${uncertain}${trace}</div>`;
     })
     .join("");
 
@@ -534,9 +573,9 @@ function cardHtml(album) {
 
   return `
     <article class="card${album.mark === "uploaded" ? " marked-uploaded" : album.mark === "skipped" ? " marked-skipped" : ""}${selectedReleases.has(releaseKey(album)) ? " selected" : ""}" data-release-key="${escapeHtml(releaseKey(album))}">
-      <label class="select-release" title="Select release">
+      ${openPossibleDuplicate(album) ? "" : `<label class="select-release" title="Select release">
         <input type="checkbox" class="release-checkbox" data-release-key="${escapeHtml(releaseKey(album))}" aria-label="Select ${escapeHtml(album.artist)} – ${escapeHtml(album.title)}" ${selectedReleases.has(releaseKey(album)) ? "checked" : ""} />
-      </label>
+      </label>`}
       ${cover}
       <div class="card-body">
         <h3>${escapeHtml(album.title)}</h3>
@@ -889,6 +928,7 @@ function albumsInJob() {
     ...(currentJob.differences || []),
     ...(currentJob.excluded || []),
     ...(currentJob.unverified || []),
+    ...(currentJob.possibleDuplicates || []),
     ...(currentJob.missingFlac || []),
   ];
   const seen = new Set();
@@ -1220,8 +1260,12 @@ document.querySelector("#toggle-search").addEventListener("click", () => {
   if (collapsed) document.querySelector("#artist").focus();
 });
 
+function openPossibleDuplicate(album) {
+  return (album?.checks || []).some((check) => check.status === "review" && !check.notDuplicate);
+}
+
 function selectedAlbums() {
-  return albumsInJob().filter((album) => selectedReleases.has(releaseKey(album)));
+  return albumsInJob().filter((album) => selectedReleases.has(releaseKey(album)) && !openPossibleDuplicate(album));
 }
 
 function updateSelectionBar() {
@@ -1480,7 +1524,7 @@ document.querySelector("#recheck-run").addEventListener("click", async () => {
   const albums = selectedAlbums();
   if (!albums.length) return;
   const button = document.querySelector("#recheck-run");
-  const listName = { new: "new", differences: "differences", excluded: "excluded", "missing-flac": "missing-flac", unverified: "unverified" }[activeList] || "new";
+  const listName = { new: "new", differences: "differences", excluded: "excluded", "missing-flac": "missing-flac", unverified: "unverified", "possible-duplicates": "possible-duplicates" }[activeList] || "new";
   const count = albums.length;
   if (!(await askConfirm(`Check ${count} selected ${count === 1 ? "release" : "releases"} against the trackers again? Releases are moved to the list that matches their new tracker results.`, { confirmLabel: "Check again" }))) return;
   button.disabled = true;
@@ -1502,5 +1546,6 @@ document.querySelector("#recheck-run").addEventListener("click", async () => {
   }
 });
 
+rememberLookupTraces(document.querySelector("#results"), openTraces);
 loadSettings();
 openRunFromAddress();

@@ -165,7 +165,7 @@ export async function applyCachedLinksToListItems(items) {
 export async function applyCacheToJob(job) {
   if (!job) return job;
   await load();
-  for (const list of ["results", "differences", "excluded", "unverified", "missingFlac"]) {
+  for (const list of ["results", "differences", "excluded", "unverified", "missingFlac", "possibleDuplicates"]) {
     if (!Array.isArray(job[list])) continue;
     for (const album of job[list]) {
       const current =
@@ -194,7 +194,7 @@ export async function seedCacheFromHistory(runs) {
   const stored = await load();
   let added = 0;
   for (const run of runs) {
-    for (const list of ["results", "differences", "excluded", "unverified"]) {
+    for (const list of ["results", "differences", "excluded", "unverified", "possibleDuplicates"]) {
       for (const album of run[list] || []) {
         const key = linkCacheKey(album);
         if (stored[key]?.version === LINK_CACHE_VERSION) continue;

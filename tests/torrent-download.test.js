@@ -1,7 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { crc32 } from "node:zlib";
-import { createZip, safeFileName } from "../src/gaplist/lib/torrent-download.js";
+import { createZip, distinctiveTrackNames, parseTorrentFileList, safeFileName } from "../src/gaplist/lib/torrent-download.js";
+
+test("torrent file lists yield long track names and skip cover, log, and cue files", () => {
+  const fileList = "01.flac{{{100}}}|||cover.jpg{{{20}}}|||rip.log{{{10}}}|||album.cue{{{10}}}|||03 - A-Trak - Piss Test (feat Juicy J & a very long credit that the tracker truncated...).flac{{{40}}}|||02 - Danny Brown - Molly Ringwald.flac{{{25}}}|||04 - Freeway - Dedicated.flac{{{22}}}";
+  assert.deepEqual(parseTorrentFileList(fileList), [
+    "01.flac",
+    "cover.jpg",
+    "rip.log",
+    "album.cue",
+    "03 - A-Trak - Piss Test (feat Juicy J & a very long credit that the tracker truncated...).flac",
+    "02 - Danny Brown - Molly Ringwald.flac",
+    "04 - Freeway - Dedicated.flac",
+  ]);
+  assert.deepEqual(distinctiveTrackNames(fileList), [
+    "02 - Danny Brown - Molly Ringwald.flac",
+    "04 - Freeway - Dedicated.flac",
+  ]);
+});
 
 test("ZIP files keep each torrent and its contents", () => {
   const files = [

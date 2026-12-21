@@ -1,0 +1,1451 @@
+{
+  "source": "orpheus",
+  "target": "redacted",
+  "torrent": "3329484",
+  "group": "1493225",
+  "threshold": 88,
+  "responses": [
+    {
+      "tracker": "orpheus",
+      "params": {
+        "action": "torrent",
+        "id": "3329484"
+      },
+      "response": {
+        "group": {
+          "wikiBody": "<strong><span class=\"size4\">Tracklist</span></strong><br>\n<strong>01.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Miroirs, M. 43: IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman) <span style=\"font-style: italic;\">(6:21)</span><br>\n<strong>02.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment &amp; Jean-Christophe Maltot): I. Lever du jour <span style=\"font-style: italic;\">(5:25)</span><br>\n<strong>03.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment &amp; Jean-Christophe Maltot): II. Pantomime <span style=\"font-style: italic;\">(5:48)</span><br>\n<strong>04.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment &amp; Jean-Christophe Maltot): III. Danse générale <span style=\"font-style: italic;\">(4:46)</span><br>\n<strong>05.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury) <span style=\"font-style: italic;\">(5:54)</span><br>\n<strong>06.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd &amp; Karine Deshayes) - Shéhérazade, M. 41: II. La flûte enchantée <span style=\"font-style: italic;\">(2:59)</span><br>\n<strong>07.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Piano Concerto in G Major, M. 83: II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh) <span style=\"font-style: italic;\">(9:05)</span><br>\n<strong>08.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Five o&apos;Clock Foxtrot (After L&apos;Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin) <span style=\"font-style: italic;\">(2:30)</span><br>\n<strong>09.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Ma mère l&apos;Oye, M. 60: I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(1:37)</span><br>\n<strong>10.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Ma mère l&apos;Oye, M. 60: II. Petit Poucet (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(3:06)</span><br>\n<strong>11.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: I. Modéré (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(4:35)</span><br>\n<strong>12.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(3:30)</span><br>\n<strong>13.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: III. Animé (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(3:45)</span><br>\n<strong>14.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Deux Mélodies hébraïques, M.A 22: I. Kaddisch (Arr. for Flute and Piano by Lucien Garband) <span style=\"font-style: italic;\">(5:35)</span><br>\n<br>\n<strong>Total length: </strong>64:56<br>\n<br>\n<strong>More info:</strong> <span style=\"display: inline-block; padding: 0px 3px\"><a rel=\"noreferrer\" target=\"_blank\" href=\"https://www.qobuz.com/album/-/ujo2fd6pilw5a\"><img loading=\"lazy\" class=\"scale_image\" onclick=\"lightbox.init(this, $(this).width());\" alt=\"https://ptpimg.me/e4d045.png\" src=\"https://ptpimg.me/e4d045.png\"> Qobuz</a></span>",
+          "wikiBBcode": "[b][size=4]Tracklist[/b]\n[b]01.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Miroirs, M. 43: IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman) [i](6:21)[/i]\n[b]02.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe Maltot): I. Lever du jour [i](5:25)[/i]\n[b]03.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe Maltot): II. Pantomime [i](5:48)[/i]\n[b]04.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe Maltot): III. Danse générale [i](4:46)[/i]\n[b]05.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury) [i](5:54)[/i]\n[b]06.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd & Karine Deshayes) - Shéhérazade, M. 41: II. La flûte enchantée [i](2:59)[/i]\n[b]07.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Piano Concerto in G Major, M. 83: II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh) [i](9:05)[/i]\n[b]08.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Five o'Clock Foxtrot (After L'Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin) [i](2:30)[/i]\n[b]09.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Ma mère l'Oye, M. 60: I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques) [i](1:37)[/i]\n[b]10.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Ma mère l'Oye, M. 60: II. Petit Poucet (Arr. for Flute and Piano by Léon Roques) [i](3:06)[/i]\n[b]11.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: I. Modéré (Arr. for Flute and Piano by Léon Roques) [i](4:35)[/i]\n[b]12.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques) [i](3:30)[/i]\n[b]13.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: III. Animé (Arr. for Flute and Piano by Léon Roques) [i](3:45)[/i]\n[b]14.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Deux Mélodies hébraïques, M.A 22: I. Kaddisch (Arr. for Flute and Piano by Lucien Garband) [i](5:35)[/i]\n\n[b]Total length: [/b]64:56\n\n[b]More info:[/b] [pad=0|3][url=https://www.qobuz.com/album/-/ujo2fd6pilw5a][img]https://ptpimg.me/e4d045.png[/img] Qobuz[/url][/pad]",
+          "wikiImage": "https://img2.ptscreens.com/coverc927bc760796ab27.jpg",
+          "proxyImage": "https://imgcache.opsfet.ch/i/full/OX56TFPX0AkceriW/aHR0cHM6Ly9pbWcyLnB0c2NyZWVucy5jb20vY292ZXJjOTI3YmM3NjA3OTZhYjI3LmpwZw",
+          "id": 1493225,
+          "name": "Ravel: The Flute Album",
+          "year": 2025,
+          "releaseType": 1,
+          "releaseTypeName": "Album",
+          "categoryId": 1,
+          "categoryName": "Music",
+          "time": "2025-10-31 18:17:34",
+          "vanityHouse": false,
+          "isBookmarked": false,
+          "tags": [
+            "classical",
+            "chamber.music"
+          ],
+          "musicInfo": {
+            "artists": [
+              {
+                "id": 1058661,
+                "aliasid": 1148674,
+                "artist": {
+                  "id": 1058661
+                },
+                "name": "Julien Beaudiment"
+              }
+            ],
+            "with": [
+              {
+                "id": 837952,
+                "aliasid": 918547,
+                "artist": {
+                  "id": 837952
+                },
+                "name": "Célia Oneto Bensaid"
+              },
+              {
+                "id": 40081,
+                "aliasid": 40088,
+                "artist": {
+                  "id": 40081
+                },
+                "name": "Karine Deshayes"
+              }
+            ],
+            "remixedBy": [],
+            "composers": [
+              {
+                "id": 3995,
+                "aliasid": 3995,
+                "artist": {
+                  "id": 3995
+                },
+                "name": "Maurice Ravel"
+              }
+            ],
+            "conductor": [],
+            "dj": [],
+            "producer": [],
+            "arranger": []
+          }
+        },
+        "torrent": {
+          "id": 3329484,
+          "media": "WEB",
+          "format": "FLAC",
+          "encoding": "24bit Lossless",
+          "remasterYear": 2025,
+          "remasterTitle": "",
+          "remasterRecordLabel": "Aparté",
+          "remasterCatalogueNumber": "5051083221856",
+          "scene": false,
+          "hasLog": false,
+          "hasCue": false,
+          "logScore": 0,
+          "logChecksum": false,
+          "logCount": 0,
+          "ripLogIds": [],
+          "fileCount": 16,
+          "size": 1001386872,
+          "seeders": 4,
+          "leechers": 0,
+          "snatched": 4,
+          "freeTorrent": "Normal",
+          "freeReason": "Normal",
+          "reported": false,
+          "trumpable": false,
+          "trumpable_reasons": [],
+          "time": "2025-10-31 18:15:49",
+          "description": "[hide=Spectrals][b]05. Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury).flac Full[/b]\n[img=https://img2.ptscreens.com/05-Fulla7022881037e0924.png]\n[hide=Zoomed][img=https://img2.ptscreens.com/05-Zoome5c31702777b0213.png][/hide]\n\n[b]06. Shéhérazade, M. 41 II. La flûte enchantée.flac Full[/b]\n[img=https://img2.ptscreens.com/06-Fulle7eb60ed53d9f73b.png]\n[hide=Zoomed][img=https://img2.ptscreens.com/06-Zoomc2291f190a894554.png][/hide]\n\n[b]07. Piano Concerto in G Major, M. 83 II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh).flac Full[/b]\n[img=https://img2.ptscreens.com/07-Full98bc7eac71aca260.png]\n[hide=Zoomed][img=https://img2.ptscreens.com/07-Zoom53b36852e9c7e4f2.png][/hide]\n\n[b]12. Sonatine, M. 40 II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques).flac Full[/b]\n[img=https://img2.ptscreens.com/12-Full3570faa4c980e183.png]\n[hide=Zoomed][img=https://img2.ptscreens.com/12-Zoomf8bd61141af68234.png][/hide]\n\n[/hide]\n[img]https://ptpimg.me/pu93q2.png[/img] [b]24 bit [color=#2E86C1]96.0[/color] kHz[/b]\nReleased on [b]2025-10-31[/b]\n[b]More info:[/b] [pad=0|3][url=https://www.qobuz.com/album/-/ujo2fd6pilw5a][img]https://ptpimg.me/e4d045.png[/img] Qobuz[/url][/pad]",
+          "fileList": "01. Miroirs, M. 43 IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman).flac{{{97518794}}}|||02. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{87536134}}}|||03. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{88472576}}}|||04. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{77992750}}}|||05. Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury).flac{{{90082902}}}|||06. Shéhérazade, M. 41 II. La flûte enchantée.flac{{{49957209}}}|||07. Piano Concerto in G Major, M. 83 II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh).flac{{{138413938}}}|||08. Five o'Clock Foxtrot (After L'Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin).flac{{{38261138}}}|||09. Ma mère l'Oye, M. 60 I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques).flac{{{24983700}}}|||10. Ma mère l'Oye, M. 60 II. Petit Poucet (Arr. for Flute and Piano by Léon Roques).flac{{{45165319}}}|||11. Sonatine, M. 40 I. Modéré (Arr. for Flute and Piano by Léon Roques).flac{{{67459925}}}|||12. Sonatine, M. 40 II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques).flac{{{50914043}}}|||13. Sonatine, M. 40 III. Animé (Arr. for Flute and Piano by Léon Roques).flac{{{58466598}}}|||14. Deux Mélodies hébraïques, M.A 22 I. Kaddisch (Arr. for Flute and Piano by Lucien Garband).flac{{{84667271}}}|||booklet.pdf{{{1436752}}}|||cover.jpg{{{57823}}}",
+          "filePath": "Julien Beaudiment - Ravel_ The Flute Album (2025) [WEB 24bit FLAC]",
+          "username": "Chenyx"
+        }
+      }
+    },
+    {
+      "tracker": "orpheus",
+      "params": {
+        "action": "torrentgroup",
+        "id": 1493225
+      },
+      "response": {
+        "group": {
+          "wikiBody": "<strong><span class=\"size4\">Tracklist</span></strong><br>\n<strong>01.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Miroirs, M. 43: IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman) <span style=\"font-style: italic;\">(6:21)</span><br>\n<strong>02.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment &amp; Jean-Christophe Maltot): I. Lever du jour <span style=\"font-style: italic;\">(5:25)</span><br>\n<strong>03.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment &amp; Jean-Christophe Maltot): II. Pantomime <span style=\"font-style: italic;\">(5:48)</span><br>\n<strong>04.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment &amp; Jean-Christophe Maltot): III. Danse générale <span style=\"font-style: italic;\">(4:46)</span><br>\n<strong>05.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury) <span style=\"font-style: italic;\">(5:54)</span><br>\n<strong>06.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd &amp; Karine Deshayes) - Shéhérazade, M. 41: II. La flûte enchantée <span style=\"font-style: italic;\">(2:59)</span><br>\n<strong>07.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Piano Concerto in G Major, M. 83: II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh) <span style=\"font-style: italic;\">(9:05)</span><br>\n<strong>08.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Five o&apos;Clock Foxtrot (After L&apos;Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin) <span style=\"font-style: italic;\">(2:30)</span><br>\n<strong>09.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Ma mère l&apos;Oye, M. 60: I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(1:37)</span><br>\n<strong>10.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Ma mère l&apos;Oye, M. 60: II. Petit Poucet (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(3:06)</span><br>\n<strong>11.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: I. Modéré (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(4:35)</span><br>\n<strong>12.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(3:30)</span><br>\n<strong>13.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: III. Animé (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(3:45)</span><br>\n<strong>14.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Deux Mélodies hébraïques, M.A 22: I. Kaddisch (Arr. for Flute and Piano by Lucien Garband) <span style=\"font-style: italic;\">(5:35)</span><br>\n<br>\n<strong>Total length: </strong>64:56<br>\n<br>\n<strong>More info:</strong> <span style=\"display: inline-block; padding: 0px 3px\"><a rel=\"noreferrer\" target=\"_blank\" href=\"https://www.qobuz.com/album/-/ujo2fd6pilw5a\"><img loading=\"lazy\" class=\"scale_image\" onclick=\"lightbox.init(this, $(this).width());\" alt=\"https://ptpimg.me/e4d045.png\" src=\"https://ptpimg.me/e4d045.png\"> Qobuz</a></span>",
+          "wikiBBcode": "[b][size=4]Tracklist[/b]\n[b]01.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Miroirs, M. 43: IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman) [i](6:21)[/i]\n[b]02.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe Maltot): I. Lever du jour [i](5:25)[/i]\n[b]03.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe Maltot): II. Pantomime [i](5:48)[/i]\n[b]04.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe Maltot): III. Danse générale [i](4:46)[/i]\n[b]05.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury) [i](5:54)[/i]\n[b]06.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd & Karine Deshayes) - Shéhérazade, M. 41: II. La flûte enchantée [i](2:59)[/i]\n[b]07.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Piano Concerto in G Major, M. 83: II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh) [i](9:05)[/i]\n[b]08.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Five o'Clock Foxtrot (After L'Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin) [i](2:30)[/i]\n[b]09.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Ma mère l'Oye, M. 60: I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques) [i](1:37)[/i]\n[b]10.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Ma mère l'Oye, M. 60: II. Petit Poucet (Arr. for Flute and Piano by Léon Roques) [i](3:06)[/i]\n[b]11.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: I. Modéré (Arr. for Flute and Piano by Léon Roques) [i](4:35)[/i]\n[b]12.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques) [i](3:30)[/i]\n[b]13.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: III. Animé (Arr. for Flute and Piano by Léon Roques) [i](3:45)[/i]\n[b]14.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Deux Mélodies hébraïques, M.A 22: I. Kaddisch (Arr. for Flute and Piano by Lucien Garband) [i](5:35)[/i]\n\n[b]Total length: [/b]64:56\n\n[b]More info:[/b] [pad=0|3][url=https://www.qobuz.com/album/-/ujo2fd6pilw5a][img]https://ptpimg.me/e4d045.png[/img] Qobuz[/url][/pad]",
+          "wikiImage": "https://img2.ptscreens.com/coverc927bc760796ab27.jpg",
+          "proxyImage": "https://imgcache.opsfet.ch/i/full/OX56TFPX0AkceriW/aHR0cHM6Ly9pbWcyLnB0c2NyZWVucy5jb20vY292ZXJjOTI3YmM3NjA3OTZhYjI3LmpwZw",
+          "id": 1493225,
+          "name": "Ravel: The Flute Album",
+          "year": 2025,
+          "releaseType": 1,
+          "releaseTypeName": "Album",
+          "categoryId": 1,
+          "categoryName": "Music",
+          "time": "2025-10-31 18:17:34",
+          "vanityHouse": false,
+          "isBookmarked": false,
+          "tags": [
+            "classical",
+            "chamber.music"
+          ],
+          "musicInfo": {
+            "artists": [
+              {
+                "id": 1058661,
+                "aliasid": 1148674,
+                "artist": {
+                  "id": 1058661
+                },
+                "name": "Julien Beaudiment"
+              }
+            ],
+            "with": [
+              {
+                "id": 837952,
+                "aliasid": 918547,
+                "artist": {
+                  "id": 837952
+                },
+                "name": "Célia Oneto Bensaid"
+              },
+              {
+                "id": 40081,
+                "aliasid": 40088,
+                "artist": {
+                  "id": 40081
+                },
+                "name": "Karine Deshayes"
+              }
+            ],
+            "remixedBy": [],
+            "composers": [
+              {
+                "id": 3995,
+                "aliasid": 3995,
+                "artist": {
+                  "id": 3995
+                },
+                "name": "Maurice Ravel"
+              }
+            ],
+            "conductor": [],
+            "dj": [],
+            "producer": [],
+            "arranger": []
+          }
+        },
+        "torrents": [
+          {
+            "id": 3329484,
+            "media": "WEB",
+            "format": "FLAC",
+            "encoding": "24bit Lossless",
+            "remasterYear": 2025,
+            "remasterTitle": "",
+            "remasterRecordLabel": "Aparté",
+            "remasterCatalogueNumber": "5051083221856",
+            "scene": false,
+            "hasLog": false,
+            "hasCue": false,
+            "logScore": 0,
+            "logChecksum": false,
+            "logCount": 0,
+            "ripLogIds": [],
+            "fileCount": 16,
+            "size": 1001386872,
+            "seeders": 4,
+            "leechers": 0,
+            "snatched": 4,
+            "freeTorrent": "Normal",
+            "freeReason": "Normal",
+            "reported": false,
+            "trumpable": false,
+            "trumpable_reasons": [],
+            "time": "2025-10-31 18:15:49",
+            "description": "[hide=Spectrals][b]05. Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury).flac Full[/b]\n[img=https://img2.ptscreens.com/05-Fulla7022881037e0924.png]\n[hide=Zoomed][img=https://img2.ptscreens.com/05-Zoome5c31702777b0213.png][/hide]\n\n[b]06. Shéhérazade, M. 41 II. La flûte enchantée.flac Full[/b]\n[img=https://img2.ptscreens.com/06-Fulle7eb60ed53d9f73b.png]\n[hide=Zoomed][img=https://img2.ptscreens.com/06-Zoomc2291f190a894554.png][/hide]\n\n[b]07. Piano Concerto in G Major, M. 83 II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh).flac Full[/b]\n[img=https://img2.ptscreens.com/07-Full98bc7eac71aca260.png]\n[hide=Zoomed][img=https://img2.ptscreens.com/07-Zoom53b36852e9c7e4f2.png][/hide]\n\n[b]12. Sonatine, M. 40 II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques).flac Full[/b]\n[img=https://img2.ptscreens.com/12-Full3570faa4c980e183.png]\n[hide=Zoomed][img=https://img2.ptscreens.com/12-Zoomf8bd61141af68234.png][/hide]\n\n[/hide]\n[img]https://ptpimg.me/pu93q2.png[/img] [b]24 bit [color=#2E86C1]96.0[/color] kHz[/b]\nReleased on [b]2025-10-31[/b]\n[b]More info:[/b] [pad=0|3][url=https://www.qobuz.com/album/-/ujo2fd6pilw5a][img]https://ptpimg.me/e4d045.png[/img] Qobuz[/url][/pad]",
+            "fileList": "01. Miroirs, M. 43 IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman).flac{{{97518794}}}|||02. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{87536134}}}|||03. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{88472576}}}|||04. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{77992750}}}|||05. Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury).flac{{{90082902}}}|||06. Shéhérazade, M. 41 II. La flûte enchantée.flac{{{49957209}}}|||07. Piano Concerto in G Major, M. 83 II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh).flac{{{138413938}}}|||08. Five o'Clock Foxtrot (After L'Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin).flac{{{38261138}}}|||09. Ma mère l'Oye, M. 60 I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques).flac{{{24983700}}}|||10. Ma mère l'Oye, M. 60 II. Petit Poucet (Arr. for Flute and Piano by Léon Roques).flac{{{45165319}}}|||11. Sonatine, M. 40 I. Modéré (Arr. for Flute and Piano by Léon Roques).flac{{{67459925}}}|||12. Sonatine, M. 40 II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques).flac{{{50914043}}}|||13. Sonatine, M. 40 III. Animé (Arr. for Flute and Piano by Léon Roques).flac{{{58466598}}}|||14. Deux Mélodies hébraïques, M.A 22 I. Kaddisch (Arr. for Flute and Piano by Lucien Garband).flac{{{84667271}}}|||booklet.pdf{{{1436752}}}|||cover.jpg{{{57823}}}",
+            "filePath": "Julien Beaudiment - Ravel_ The Flute Album (2025) [WEB 24bit FLAC]",
+            "username": "Chenyx"
+          },
+          {
+            "id": 3329485,
+            "media": "WEB",
+            "format": "FLAC",
+            "encoding": "Lossless",
+            "remasterYear": 2025,
+            "remasterTitle": "",
+            "remasterRecordLabel": "Aparté",
+            "remasterCatalogueNumber": "5051083221856",
+            "scene": false,
+            "hasLog": false,
+            "hasCue": false,
+            "logScore": 0,
+            "logChecksum": false,
+            "logCount": 0,
+            "ripLogIds": [],
+            "fileCount": 16,
+            "size": 218636312,
+            "seeders": 4,
+            "leechers": 0,
+            "snatched": 4,
+            "freeTorrent": "Normal",
+            "freeReason": "Normal",
+            "reported": false,
+            "trumpable": false,
+            "trumpable_reasons": [],
+            "time": "2025-10-31 18:16:11",
+            "description": "Encode Specifics: 16 bit 48.0 kHz\n[b]Source:[/b] https://orpheus.network/torrents.php?torrentid=3329484\n[b]Transcode process:[/b] [code]sox input.flac -R -G -b 16 output.flac rate -v -L 48000 dither[/code]",
+            "fileList": "01. Miroirs, M. 43 IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman).flac{{{22129173}}}|||02. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{18512949}}}|||03. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{20225711}}}|||04. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{19273295}}}|||05. Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury).flac{{{18137777}}}|||06. Shéhérazade, M. 41 II. La flûte enchantée.flac{{{11138651}}}|||07. Piano Concerto in G Major, M. 83 II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh).flac{{{28867730}}}|||08. Five o'Clock Foxtrot (After L'Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin).flac{{{8619157}}}|||09. Ma mère l'Oye, M. 60 I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques).flac{{{5148236}}}|||10. Ma mère l'Oye, M. 60 II. Petit Poucet (Arr. for Flute and Piano by Léon Roques).flac{{{9371629}}}|||11. Sonatine, M. 40 I. Modéré (Arr. for Flute and Piano by Léon Roques).flac{{{14191514}}}|||12. Sonatine, M. 40 II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques).flac{{{10566865}}}|||13. Sonatine, M. 40 III. Animé (Arr. for Flute and Piano by Léon Roques).flac{{{13514960}}}|||14. Deux Mélodies hébraïques, M.A 22 I. Kaddisch (Arr. for Flute and Piano by Lucien Garband).flac{{{17444090}}}|||booklet.pdf{{{1436752}}}|||cover.jpg{{{57823}}}",
+            "filePath": "Julien Beaudiment - Ravel_ The Flute Album (2025) [WEB FLAC]",
+            "username": "Chenyx"
+          },
+          {
+            "id": 3329490,
+            "media": "WEB",
+            "format": "MP3",
+            "encoding": "320",
+            "remasterYear": 2025,
+            "remasterTitle": "",
+            "remasterRecordLabel": "Aparté",
+            "remasterCatalogueNumber": "5051083221856",
+            "scene": false,
+            "hasLog": false,
+            "hasCue": false,
+            "logScore": 0,
+            "logChecksum": false,
+            "logCount": 0,
+            "ripLogIds": [],
+            "fileCount": 16,
+            "size": 157849378,
+            "seeders": 1,
+            "leechers": 0,
+            "snatched": 0,
+            "freeTorrent": "Normal",
+            "freeReason": "Normal",
+            "reported": false,
+            "trumpable": false,
+            "trumpable_reasons": [],
+            "time": "2025-10-31 18:17:04",
+            "description": "[b]Source:[/b] https://orpheus.network/torrents.php?torrentid=3329484\n[b]Transcode process:[/b] [code]flac -dcs -- input.flac | lame -S -h -b 320 --ignore-tag-errors - output.mp3[/code]",
+            "fileList": "01. Miroirs, M. 43 IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman).mp3{{{15294349}}}|||02. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...mp3{{{13039018}}}|||03. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...mp3{{{13947122}}}|||04. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...mp3{{{11483229}}}|||05. Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury).mp3{{{14215186}}}|||06. Shéhérazade, M. 41 II. La flûte enchantée.mp3{{{7180941}}}|||07. Piano Concerto in G Major, M. 83 II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh).mp3{{{21826000}}}|||08. Five o'Clock Foxtrot (After L'Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin).mp3{{{6040318}}}|||09. Ma mère l'Oye, M. 60 I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques).mp3{{{3923324}}}|||10. Ma mère l'Oye, M. 60 II. Petit Poucet (Arr. for Flute and Piano by Léon Roques).mp3{{{7477896}}}|||11. Sonatine, M. 40 I. Modéré (Arr. for Flute and Piano by Léon Roques).mp3{{{11054579}}}|||12. Sonatine, M. 40 II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques).mp3{{{8433092}}}|||13. Sonatine, M. 40 III. Animé (Arr. for Flute and Piano by Léon Roques).mp3{{{9014460}}}|||14. Deux Mélodies hébraïques, M.A 22 I. Kaddisch (Arr. for Flute and Piano by Lucien Garband).mp3{{{13425289}}}|||booklet.pdf{{{1436752}}}|||cover.jpg{{{57823}}}",
+            "filePath": "Julien Beaudiment - Ravel_ The Flute Album (2025) [WEB MP3 320]",
+            "username": "Chenyx"
+          },
+          {
+            "id": 3329491,
+            "media": "WEB",
+            "format": "MP3",
+            "encoding": "V0 (VBR)",
+            "remasterYear": 2025,
+            "remasterTitle": "",
+            "remasterRecordLabel": "Aparté",
+            "remasterCatalogueNumber": "5051083221856",
+            "scene": false,
+            "hasLog": false,
+            "hasCue": false,
+            "logScore": 0,
+            "logChecksum": false,
+            "logCount": 0,
+            "ripLogIds": [],
+            "fileCount": 16,
+            "size": 112867825,
+            "seeders": 1,
+            "leechers": 0,
+            "snatched": 0,
+            "freeTorrent": "Normal",
+            "freeReason": "Normal",
+            "reported": false,
+            "trumpable": false,
+            "trumpable_reasons": [],
+            "time": "2025-10-31 18:17:34",
+            "description": "[b]Source:[/b] https://orpheus.network/torrents.php?torrentid=3329484\n[b]Transcode process:[/b] [code]flac -dcs -- input.flac | lame -S -V 0 --vbr-new --ignore-tag-errors - output.mp3[/code]",
+            "fileList": "01. Miroirs, M. 43 IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman).mp3{{{11038497}}}|||02. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...mp3{{{9343166}}}|||03. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...mp3{{{10154309}}}|||04. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...mp3{{{8670114}}}|||05. Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury).mp3{{{9837725}}}|||06. Shéhérazade, M. 41 II. La flûte enchantée.mp3{{{5347333}}}|||07. Piano Concerto in G Major, M. 83 II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh).mp3{{{15264373}}}|||08. Five o'Clock Foxtrot (After L'Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin).mp3{{{4325245}}}|||09. Ma mère l'Oye, M. 60 I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques).mp3{{{2773824}}}|||10. Ma mère l'Oye, M. 60 II. Petit Poucet (Arr. for Flute and Piano by Léon Roques).mp3{{{5156409}}}|||11. Sonatine, M. 40 I. Modéré (Arr. for Flute and Piano by Léon Roques).mp3{{{7690354}}}|||12. Sonatine, M. 40 II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques).mp3{{{5817262}}}|||13. Sonatine, M. 40 III. Animé (Arr. for Flute and Piano by Léon Roques).mp3{{{6545082}}}|||14. Deux Mélodies hébraïques, M.A 22 I. Kaddisch (Arr. for Flute and Piano by Lucien Garband).mp3{{{9409557}}}|||booklet.pdf{{{1436752}}}|||cover.jpg{{{57823}}}",
+            "filePath": "Julien Beaudiment - Ravel_ The Flute Album (2025) [WEB MP3 V0]",
+            "username": "Chenyx"
+          }
+        ]
+      }
+    },
+    {
+      "tracker": "orpheus",
+      "params": {
+        "action": "browse",
+        "groupname": "Ravel: The Flute Album",
+        "format": "FLAC",
+        "group_results": 1,
+        "page": 1
+      },
+      "response": {
+        "currentPage": 1,
+        "pages": 1,
+        "results": [
+          {
+            "groupId": "1493225",
+            "groupName": "Ravel: The Flute Album",
+            "artist": "Maurice Ravel performed by Julien Beaudiment",
+            "cover": "https://img2.ptscreens.com/coverc927bc760796ab27.jpg",
+            "tags": [
+              "classical",
+              "chamber.music"
+            ],
+            "bookmarked": false,
+            "vanityHouse": false,
+            "groupYear": 2025,
+            "releaseType": "Album",
+            "groupTime": "2025-10-31 18:17:34",
+            "maxSize": 1001386872,
+            "totalSnatched": 8,
+            "totalSeeders": 10,
+            "totalLeechers": 0,
+            "torrents": [
+              {
+                "torrentId": 3329484,
+                "editionId": 1,
+                "artists": [
+                  {
+                    "id": 1058661,
+                    "aliasid": 1148674,
+                    "artist": {
+                      "id": 1058661
+                    },
+                    "name": "Julien Beaudiment"
+                  }
+                ],
+                "remasterYear": 2025,
+                "remasterRecordLabel": "Aparté",
+                "remasterCatalogueNumber": "5051083221856",
+                "remasterTitle": "",
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "24bit Lossless",
+                "hasLog": false,
+                "logScore": 0,
+                "hasCue": false,
+                "scene": false,
+                "vanityHouse": false,
+                "fileCount": 16,
+                "time": "2025-10-31 18:15:49",
+                "size": 1001386872,
+                "snatches": 4,
+                "seeders": 4,
+                "leechers": 0,
+                "isFreeleech": false,
+                "isNeutralLeech": false,
+                "isPersonalFreeleech": false,
+                "canUseToken": true,
+                "hasSnatched": false
+              },
+              {
+                "torrentId": 3329485,
+                "editionId": 1,
+                "artists": [
+                  {
+                    "id": 1058661,
+                    "aliasid": 1148674,
+                    "artist": {
+                      "id": 1058661
+                    },
+                    "name": "Julien Beaudiment"
+                  }
+                ],
+                "remasterYear": 2025,
+                "remasterRecordLabel": "Aparté",
+                "remasterCatalogueNumber": "5051083221856",
+                "remasterTitle": "",
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "Lossless",
+                "hasLog": false,
+                "logScore": 0,
+                "hasCue": false,
+                "scene": false,
+                "vanityHouse": false,
+                "fileCount": 16,
+                "time": "2025-10-31 18:16:11",
+                "size": 218636312,
+                "snatches": 4,
+                "seeders": 4,
+                "leechers": 0,
+                "isFreeleech": false,
+                "isNeutralLeech": false,
+                "isPersonalFreeleech": false,
+                "canUseToken": true,
+                "hasSnatched": false
+              },
+              {
+                "torrentId": 3329490,
+                "editionId": 1,
+                "artists": [
+                  {
+                    "id": 1058661,
+                    "aliasid": 1148674,
+                    "artist": {
+                      "id": 1058661
+                    },
+                    "name": "Julien Beaudiment"
+                  }
+                ],
+                "remasterYear": 2025,
+                "remasterRecordLabel": "Aparté",
+                "remasterCatalogueNumber": "5051083221856",
+                "remasterTitle": "",
+                "media": "WEB",
+                "format": "MP3",
+                "encoding": "320",
+                "hasLog": false,
+                "logScore": 0,
+                "hasCue": false,
+                "scene": false,
+                "vanityHouse": false,
+                "fileCount": 16,
+                "time": "2025-10-31 18:17:04",
+                "size": 157849378,
+                "snatches": 0,
+                "seeders": 1,
+                "leechers": 0,
+                "isFreeleech": false,
+                "isNeutralLeech": false,
+                "isPersonalFreeleech": false,
+                "canUseToken": true,
+                "hasSnatched": false
+              },
+              {
+                "torrentId": 3329491,
+                "editionId": 1,
+                "artists": [
+                  {
+                    "id": 1058661,
+                    "aliasid": 1148674,
+                    "artist": {
+                      "id": 1058661
+                    },
+                    "name": "Julien Beaudiment"
+                  }
+                ],
+                "remasterYear": 2025,
+                "remasterRecordLabel": "Aparté",
+                "remasterCatalogueNumber": "5051083221856",
+                "remasterTitle": "",
+                "media": "WEB",
+                "format": "MP3",
+                "encoding": "V0 (VBR)",
+                "hasLog": false,
+                "logScore": 0,
+                "hasCue": false,
+                "scene": false,
+                "vanityHouse": false,
+                "fileCount": 16,
+                "time": "2025-10-31 18:17:34",
+                "size": 112867825,
+                "snatches": 0,
+                "seeders": 1,
+                "leechers": 0,
+                "isFreeleech": false,
+                "isNeutralLeech": false,
+                "isPersonalFreeleech": false,
+                "canUseToken": true,
+                "hasSnatched": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "tracker": "orpheus",
+      "params": {
+        "action": "torrentgroup",
+        "id": "1493225"
+      },
+      "response": {
+        "group": {
+          "wikiBody": "<strong><span class=\"size4\">Tracklist</span></strong><br>\n<strong>01.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Miroirs, M. 43: IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman) <span style=\"font-style: italic;\">(6:21)</span><br>\n<strong>02.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment &amp; Jean-Christophe Maltot): I. Lever du jour <span style=\"font-style: italic;\">(5:25)</span><br>\n<strong>03.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment &amp; Jean-Christophe Maltot): II. Pantomime <span style=\"font-style: italic;\">(5:48)</span><br>\n<strong>04.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment &amp; Jean-Christophe Maltot): III. Danse générale <span style=\"font-style: italic;\">(4:46)</span><br>\n<strong>05.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury) <span style=\"font-style: italic;\">(5:54)</span><br>\n<strong>06.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd &amp; Karine Deshayes) - Shéhérazade, M. 41: II. La flûte enchantée <span style=\"font-style: italic;\">(2:59)</span><br>\n<strong>07.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Piano Concerto in G Major, M. 83: II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh) <span style=\"font-style: italic;\">(9:05)</span><br>\n<strong>08.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Five o&apos;Clock Foxtrot (After L&apos;Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin) <span style=\"font-style: italic;\">(2:30)</span><br>\n<strong>09.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Ma mère l&apos;Oye, M. 60: I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(1:37)</span><br>\n<strong>10.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Ma mère l&apos;Oye, M. 60: II. Petit Poucet (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(3:06)</span><br>\n<strong>11.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: I. Modéré (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(4:35)</span><br>\n<strong>12.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(3:30)</span><br>\n<strong>13.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: III. Animé (Arr. for Flute and Piano by Léon Roques) <span style=\"font-style: italic;\">(3:45)</span><br>\n<strong>14.</strong> Julien Beaudiment (feat. Célia Oneto Bensaïd) - Deux Mélodies hébraïques, M.A 22: I. Kaddisch (Arr. for Flute and Piano by Lucien Garband) <span style=\"font-style: italic;\">(5:35)</span><br>\n<br>\n<strong>Total length: </strong>64:56<br>\n<br>\n<strong>More info:</strong> <span style=\"display: inline-block; padding: 0px 3px\"><a rel=\"noreferrer\" target=\"_blank\" href=\"https://www.qobuz.com/album/-/ujo2fd6pilw5a\"><img loading=\"lazy\" class=\"scale_image\" onclick=\"lightbox.init(this, $(this).width());\" alt=\"https://ptpimg.me/e4d045.png\" src=\"https://ptpimg.me/e4d045.png\"> Qobuz</a></span>",
+          "wikiBBcode": "[b][size=4]Tracklist[/b]\n[b]01.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Miroirs, M. 43: IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman) [i](6:21)[/i]\n[b]02.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe Maltot): I. Lever du jour [i](5:25)[/i]\n[b]03.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe Maltot): II. Pantomime [i](5:48)[/i]\n[b]04.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe Maltot): III. Danse générale [i](4:46)[/i]\n[b]05.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury) [i](5:54)[/i]\n[b]06.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd & Karine Deshayes) - Shéhérazade, M. 41: II. La flûte enchantée [i](2:59)[/i]\n[b]07.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Piano Concerto in G Major, M. 83: II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh) [i](9:05)[/i]\n[b]08.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Five o'Clock Foxtrot (After L'Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin) [i](2:30)[/i]\n[b]09.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Ma mère l'Oye, M. 60: I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques) [i](1:37)[/i]\n[b]10.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Ma mère l'Oye, M. 60: II. Petit Poucet (Arr. for Flute and Piano by Léon Roques) [i](3:06)[/i]\n[b]11.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: I. Modéré (Arr. for Flute and Piano by Léon Roques) [i](4:35)[/i]\n[b]12.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques) [i](3:30)[/i]\n[b]13.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Sonatine, M. 40: III. Animé (Arr. for Flute and Piano by Léon Roques) [i](3:45)[/i]\n[b]14.[/b] Julien Beaudiment (feat. Célia Oneto Bensaïd) - Deux Mélodies hébraïques, M.A 22: I. Kaddisch (Arr. for Flute and Piano by Lucien Garband) [i](5:35)[/i]\n\n[b]Total length: [/b]64:56\n\n[b]More info:[/b] [pad=0|3][url=https://www.qobuz.com/album/-/ujo2fd6pilw5a][img]https://ptpimg.me/e4d045.png[/img] Qobuz[/url][/pad]",
+          "wikiImage": "https://img2.ptscreens.com/coverc927bc760796ab27.jpg",
+          "proxyImage": "https://imgcache.opsfet.ch/i/full/OX56TFPX0AkceriW/aHR0cHM6Ly9pbWcyLnB0c2NyZWVucy5jb20vY292ZXJjOTI3YmM3NjA3OTZhYjI3LmpwZw",
+          "id": 1493225,
+          "name": "Ravel: The Flute Album",
+          "year": 2025,
+          "releaseType": 1,
+          "releaseTypeName": "Album",
+          "categoryId": 1,
+          "categoryName": "Music",
+          "time": "2025-10-31 18:17:34",
+          "vanityHouse": false,
+          "isBookmarked": false,
+          "tags": [
+            "classical",
+            "chamber.music"
+          ],
+          "musicInfo": {
+            "artists": [
+              {
+                "id": 1058661,
+                "aliasid": 1148674,
+                "artist": {
+                  "id": 1058661
+                },
+                "name": "Julien Beaudiment"
+              }
+            ],
+            "with": [
+              {
+                "id": 837952,
+                "aliasid": 918547,
+                "artist": {
+                  "id": 837952
+                },
+                "name": "Célia Oneto Bensaid"
+              },
+              {
+                "id": 40081,
+                "aliasid": 40088,
+                "artist": {
+                  "id": 40081
+                },
+                "name": "Karine Deshayes"
+              }
+            ],
+            "remixedBy": [],
+            "composers": [
+              {
+                "id": 3995,
+                "aliasid": 3995,
+                "artist": {
+                  "id": 3995
+                },
+                "name": "Maurice Ravel"
+              }
+            ],
+            "conductor": [],
+            "dj": [],
+            "producer": [],
+            "arranger": []
+          }
+        },
+        "torrents": [
+          {
+            "id": 3329484,
+            "media": "WEB",
+            "format": "FLAC",
+            "encoding": "24bit Lossless",
+            "remasterYear": 2025,
+            "remasterTitle": "",
+            "remasterRecordLabel": "Aparté",
+            "remasterCatalogueNumber": "5051083221856",
+            "scene": false,
+            "hasLog": false,
+            "hasCue": false,
+            "logScore": 0,
+            "logChecksum": false,
+            "logCount": 0,
+            "ripLogIds": [],
+            "fileCount": 16,
+            "size": 1001386872,
+            "seeders": 4,
+            "leechers": 0,
+            "snatched": 4,
+            "freeTorrent": "Normal",
+            "freeReason": "Normal",
+            "reported": false,
+            "trumpable": false,
+            "trumpable_reasons": [],
+            "time": "2025-10-31 18:15:49",
+            "description": "[hide=Spectrals][b]05. Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury).flac Full[/b]\n[img=https://img2.ptscreens.com/05-Fulla7022881037e0924.png]\n[hide=Zoomed][img=https://img2.ptscreens.com/05-Zoome5c31702777b0213.png][/hide]\n\n[b]06. Shéhérazade, M. 41 II. La flûte enchantée.flac Full[/b]\n[img=https://img2.ptscreens.com/06-Fulle7eb60ed53d9f73b.png]\n[hide=Zoomed][img=https://img2.ptscreens.com/06-Zoomc2291f190a894554.png][/hide]\n\n[b]07. Piano Concerto in G Major, M. 83 II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh).flac Full[/b]\n[img=https://img2.ptscreens.com/07-Full98bc7eac71aca260.png]\n[hide=Zoomed][img=https://img2.ptscreens.com/07-Zoom53b36852e9c7e4f2.png][/hide]\n\n[b]12. Sonatine, M. 40 II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques).flac Full[/b]\n[img=https://img2.ptscreens.com/12-Full3570faa4c980e183.png]\n[hide=Zoomed][img=https://img2.ptscreens.com/12-Zoomf8bd61141af68234.png][/hide]\n\n[/hide]\n[img]https://ptpimg.me/pu93q2.png[/img] [b]24 bit [color=#2E86C1]96.0[/color] kHz[/b]\nReleased on [b]2025-10-31[/b]\n[b]More info:[/b] [pad=0|3][url=https://www.qobuz.com/album/-/ujo2fd6pilw5a][img]https://ptpimg.me/e4d045.png[/img] Qobuz[/url][/pad]",
+            "fileList": "01. Miroirs, M. 43 IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman).flac{{{97518794}}}|||02. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{87536134}}}|||03. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{88472576}}}|||04. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{77992750}}}|||05. Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury).flac{{{90082902}}}|||06. Shéhérazade, M. 41 II. La flûte enchantée.flac{{{49957209}}}|||07. Piano Concerto in G Major, M. 83 II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh).flac{{{138413938}}}|||08. Five o'Clock Foxtrot (After L'Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin).flac{{{38261138}}}|||09. Ma mère l'Oye, M. 60 I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques).flac{{{24983700}}}|||10. Ma mère l'Oye, M. 60 II. Petit Poucet (Arr. for Flute and Piano by Léon Roques).flac{{{45165319}}}|||11. Sonatine, M. 40 I. Modéré (Arr. for Flute and Piano by Léon Roques).flac{{{67459925}}}|||12. Sonatine, M. 40 II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques).flac{{{50914043}}}|||13. Sonatine, M. 40 III. Animé (Arr. for Flute and Piano by Léon Roques).flac{{{58466598}}}|||14. Deux Mélodies hébraïques, M.A 22 I. Kaddisch (Arr. for Flute and Piano by Lucien Garband).flac{{{84667271}}}|||booklet.pdf{{{1436752}}}|||cover.jpg{{{57823}}}",
+            "filePath": "Julien Beaudiment - Ravel_ The Flute Album (2025) [WEB 24bit FLAC]",
+            "username": "Chenyx"
+          },
+          {
+            "id": 3329485,
+            "media": "WEB",
+            "format": "FLAC",
+            "encoding": "Lossless",
+            "remasterYear": 2025,
+            "remasterTitle": "",
+            "remasterRecordLabel": "Aparté",
+            "remasterCatalogueNumber": "5051083221856",
+            "scene": false,
+            "hasLog": false,
+            "hasCue": false,
+            "logScore": 0,
+            "logChecksum": false,
+            "logCount": 0,
+            "ripLogIds": [],
+            "fileCount": 16,
+            "size": 218636312,
+            "seeders": 4,
+            "leechers": 0,
+            "snatched": 4,
+            "freeTorrent": "Normal",
+            "freeReason": "Normal",
+            "reported": false,
+            "trumpable": false,
+            "trumpable_reasons": [],
+            "time": "2025-10-31 18:16:11",
+            "description": "Encode Specifics: 16 bit 48.0 kHz\n[b]Source:[/b] https://orpheus.network/torrents.php?torrentid=3329484\n[b]Transcode process:[/b] [code]sox input.flac -R -G -b 16 output.flac rate -v -L 48000 dither[/code]",
+            "fileList": "01. Miroirs, M. 43 IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman).flac{{{22129173}}}|||02. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{18512949}}}|||03. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{20225711}}}|||04. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...flac{{{19273295}}}|||05. Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury).flac{{{18137777}}}|||06. Shéhérazade, M. 41 II. La flûte enchantée.flac{{{11138651}}}|||07. Piano Concerto in G Major, M. 83 II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh).flac{{{28867730}}}|||08. Five o'Clock Foxtrot (After L'Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin).flac{{{8619157}}}|||09. Ma mère l'Oye, M. 60 I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques).flac{{{5148236}}}|||10. Ma mère l'Oye, M. 60 II. Petit Poucet (Arr. for Flute and Piano by Léon Roques).flac{{{9371629}}}|||11. Sonatine, M. 40 I. Modéré (Arr. for Flute and Piano by Léon Roques).flac{{{14191514}}}|||12. Sonatine, M. 40 II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques).flac{{{10566865}}}|||13. Sonatine, M. 40 III. Animé (Arr. for Flute and Piano by Léon Roques).flac{{{13514960}}}|||14. Deux Mélodies hébraïques, M.A 22 I. Kaddisch (Arr. for Flute and Piano by Lucien Garband).flac{{{17444090}}}|||booklet.pdf{{{1436752}}}|||cover.jpg{{{57823}}}",
+            "filePath": "Julien Beaudiment - Ravel_ The Flute Album (2025) [WEB FLAC]",
+            "username": "Chenyx"
+          },
+          {
+            "id": 3329490,
+            "media": "WEB",
+            "format": "MP3",
+            "encoding": "320",
+            "remasterYear": 2025,
+            "remasterTitle": "",
+            "remasterRecordLabel": "Aparté",
+            "remasterCatalogueNumber": "5051083221856",
+            "scene": false,
+            "hasLog": false,
+            "hasCue": false,
+            "logScore": 0,
+            "logChecksum": false,
+            "logCount": 0,
+            "ripLogIds": [],
+            "fileCount": 16,
+            "size": 157849378,
+            "seeders": 1,
+            "leechers": 0,
+            "snatched": 0,
+            "freeTorrent": "Normal",
+            "freeReason": "Normal",
+            "reported": false,
+            "trumpable": false,
+            "trumpable_reasons": [],
+            "time": "2025-10-31 18:17:04",
+            "description": "[b]Source:[/b] https://orpheus.network/torrents.php?torrentid=3329484\n[b]Transcode process:[/b] [code]flac -dcs -- input.flac | lame -S -h -b 320 --ignore-tag-errors - output.mp3[/code]",
+            "fileList": "01. Miroirs, M. 43 IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman).mp3{{{15294349}}}|||02. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...mp3{{{13039018}}}|||03. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...mp3{{{13947122}}}|||04. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...mp3{{{11483229}}}|||05. Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury).mp3{{{14215186}}}|||06. Shéhérazade, M. 41 II. La flûte enchantée.mp3{{{7180941}}}|||07. Piano Concerto in G Major, M. 83 II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh).mp3{{{21826000}}}|||08. Five o'Clock Foxtrot (After L'Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin).mp3{{{6040318}}}|||09. Ma mère l'Oye, M. 60 I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques).mp3{{{3923324}}}|||10. Ma mère l'Oye, M. 60 II. Petit Poucet (Arr. for Flute and Piano by Léon Roques).mp3{{{7477896}}}|||11. Sonatine, M. 40 I. Modéré (Arr. for Flute and Piano by Léon Roques).mp3{{{11054579}}}|||12. Sonatine, M. 40 II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques).mp3{{{8433092}}}|||13. Sonatine, M. 40 III. Animé (Arr. for Flute and Piano by Léon Roques).mp3{{{9014460}}}|||14. Deux Mélodies hébraïques, M.A 22 I. Kaddisch (Arr. for Flute and Piano by Lucien Garband).mp3{{{13425289}}}|||booklet.pdf{{{1436752}}}|||cover.jpg{{{57823}}}",
+            "filePath": "Julien Beaudiment - Ravel_ The Flute Album (2025) [WEB MP3 320]",
+            "username": "Chenyx"
+          },
+          {
+            "id": 3329491,
+            "media": "WEB",
+            "format": "MP3",
+            "encoding": "V0 (VBR)",
+            "remasterYear": 2025,
+            "remasterTitle": "",
+            "remasterRecordLabel": "Aparté",
+            "remasterCatalogueNumber": "5051083221856",
+            "scene": false,
+            "hasLog": false,
+            "hasCue": false,
+            "logScore": 0,
+            "logChecksum": false,
+            "logCount": 0,
+            "ripLogIds": [],
+            "fileCount": 16,
+            "size": 112867825,
+            "seeders": 1,
+            "leechers": 0,
+            "snatched": 0,
+            "freeTorrent": "Normal",
+            "freeReason": "Normal",
+            "reported": false,
+            "trumpable": false,
+            "trumpable_reasons": [],
+            "time": "2025-10-31 18:17:34",
+            "description": "[b]Source:[/b] https://orpheus.network/torrents.php?torrentid=3329484\n[b]Transcode process:[/b] [code]flac -dcs -- input.flac | lame -S -V 0 --vbr-new --ignore-tag-errors - output.mp3[/code]",
+            "fileList": "01. Miroirs, M. 43 IV. Alborada del gracioso (Arr. for Flute and Piano by Robert Stallman).mp3{{{11038497}}}|||02. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...mp3{{{9343166}}}|||03. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...mp3{{{10154309}}}|||04. Daphnis et Chloé, Suite No. 2, M. 57b (Arr. for Flute and Piano by Julien Beaudiment & Jean-Christophe...mp3{{{8670114}}}|||05. Pavane pour une infante défunte, M. 19 (Arr. for Flute and Piano by Louis Fleury).mp3{{{9837725}}}|||06. Shéhérazade, M. 41 II. La flûte enchantée.mp3{{{5347333}}}|||07. Piano Concerto in G Major, M. 83 II. Adagio (Arr. for Flute and Piano by Gustave Samazeuilh).mp3{{{15264373}}}|||08. Five o'Clock Foxtrot (After L'Enfant et les Sortilèges) (Arr. for Flute and Piano by André Asselin).mp3{{{4325245}}}|||09. Ma mère l'Oye, M. 60 I. Pavane de la Belle au bois dormant (Arr. for Flute and Piano by Léon Roques).mp3{{{2773824}}}|||10. Ma mère l'Oye, M. 60 II. Petit Poucet (Arr. for Flute and Piano by Léon Roques).mp3{{{5156409}}}|||11. Sonatine, M. 40 I. Modéré (Arr. for Flute and Piano by Léon Roques).mp3{{{7690354}}}|||12. Sonatine, M. 40 II. Mouvement de menuet (Arr. for Flute and Piano by Léon Roques).mp3{{{5817262}}}|||13. Sonatine, M. 40 III. Animé (Arr. for Flute and Piano by Léon Roques).mp3{{{6545082}}}|||14. Deux Mélodies hébraïques, M.A 22 I. Kaddisch (Arr. for Flute and Piano by Lucien Garband).mp3{{{9409557}}}|||booklet.pdf{{{1436752}}}|||cover.jpg{{{57823}}}",
+            "filePath": "Julien Beaudiment - Ravel_ The Flute Album (2025) [WEB MP3 V0]",
+            "username": "Chenyx"
+          }
+        ]
+      }
+    },
+    {
+      "tracker": "redacted",
+      "params": {
+        "action": "artist",
+        "artistname": "Maurice Ravel performed by Julien Beaudiment"
+      },
+      "notFound": true
+    },
+    {
+      "tracker": "redacted",
+      "params": {
+        "action": "browse",
+        "artistname": "Maurice Ravel performed by Julien Beaudiment",
+        "page": 1
+      },
+      "response": {
+        "results": [],
+        "youMightLike": []
+      }
+    },
+    {
+      "tracker": "redacted",
+      "params": {
+        "action": "artist",
+        "artistname": "Julien Beaudiment"
+      },
+      "response": {
+        "id": 1572070,
+        "name": "Julien Beaudiment",
+        "notificationsEnabled": false,
+        "hasBookmarked": false,
+        "image": "",
+        "body": "",
+        "vanityHouse": false,
+        "tags": [
+          {
+            "name": "classical",
+            "count": 5
+          },
+          {
+            "name": "chamber.music",
+            "count": 2
+          },
+          {
+            "name": "high.classical",
+            "count": 1
+          },
+          {
+            "name": "harp",
+            "count": 1
+          },
+          {
+            "name": "flute",
+            "count": 1
+          }
+        ],
+        "similarArtists": [],
+        "statistics": {
+          "numGroups": 5,
+          "numTorrents": 10,
+          "numSeeders": 33,
+          "numLeechers": 0,
+          "numSnatches": 70
+        },
+        "torrentgroup": [
+          {
+            "groupId": 2634590,
+            "groupName": "The Flute Album",
+            "groupYear": 2025,
+            "groupRecordLabel": "",
+            "groupCatalogueNumber": "",
+            "groupCategoryID": 1,
+            "tags": [
+              "classical"
+            ],
+            "releaseType": 1,
+            "wikiImage": "https://redacted.sh/i/oiekK9qiH34.jpg",
+            "groupVanityHouse": false,
+            "hasBookmarked": false,
+            "artists": [
+              {
+                "id": 1200018,
+                "name": "Célia Oneto Bensaid",
+                "aliasid": 1240153
+              },
+              {
+                "id": 1572070,
+                "name": "Julien Beaudiment",
+                "aliasid": 1761117
+              }
+            ],
+            "extendedArtists": {
+              "1": [
+                {
+                  "id": 1200018,
+                  "name": "Célia Oneto Bensaid",
+                  "aliasid": 1240153
+                },
+                {
+                  "id": 1572070,
+                  "name": "Julien Beaudiment",
+                  "aliasid": 1761117
+                }
+              ],
+              "2": [
+                {
+                  "id": 165910,
+                  "name": "Karine Deshayes",
+                  "aliasid": 166546
+                }
+              ],
+              "3": null,
+              "4": [
+                {
+                  "id": 6777,
+                  "name": "Maurice Ravel",
+                  "aliasid": 6778
+                }
+              ],
+              "5": null,
+              "6": null,
+              "7": null
+            },
+            "torrent": [
+              {
+                "id": 5844477,
+                "groupId": 2634590,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "24bit Lossless",
+                "remasterYear": 2025,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Aparté",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 17,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 1004302816,
+                "leechers": 0,
+                "seeders": 2,
+                "snatched": 3,
+                "time": "2025-10-29 10:27:33",
+                "hasFile": 5844477
+              },
+              {
+                "id": 5844476,
+                "groupId": 2634590,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "Lossless",
+                "remasterYear": 2025,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Aparté",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 16,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 215175115,
+                "leechers": 0,
+                "seeders": 3,
+                "snatched": 7,
+                "time": "2025-10-29 10:27:18",
+                "hasFile": 5844476
+              }
+            ]
+          },
+          {
+            "groupId": 2937834,
+            "groupName": "Ravel: The Flute Album",
+            "groupYear": 2025,
+            "groupRecordLabel": "",
+            "groupCatalogueNumber": "",
+            "groupCategoryID": 1,
+            "tags": [
+              "classical",
+              "chamber.music"
+            ],
+            "releaseType": 1,
+            "wikiImage": "https://img2.ptscreens.com/coverc927bc760796ab27.jpg",
+            "groupVanityHouse": false,
+            "hasBookmarked": false,
+            "artists": [
+              {
+                "id": 1572070,
+                "name": "Julien Beaudiment",
+                "aliasid": 1761117
+              }
+            ],
+            "extendedArtists": {
+              "1": [
+                {
+                  "id": 1572070,
+                  "name": "Julien Beaudiment",
+                  "aliasid": 1761117
+                }
+              ],
+              "2": [
+                {
+                  "id": 1200018,
+                  "name": "Célia Oneto Bensaid",
+                  "aliasid": 1240153
+                },
+                {
+                  "id": 165910,
+                  "name": "Karine Deshayes",
+                  "aliasid": 166546
+                }
+              ],
+              "3": null,
+              "4": [
+                {
+                  "id": 6777,
+                  "name": "Maurice Ravel",
+                  "aliasid": 6778
+                }
+              ],
+              "5": null,
+              "6": null,
+              "7": null
+            },
+            "torrent": [
+              {
+                "id": 6721035,
+                "groupId": 2937834,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "24bit Lossless",
+                "remasterYear": 2025,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Aparté",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 16,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 1001386872,
+                "leechers": 0,
+                "seeders": 8,
+                "snatched": 7,
+                "time": "2026-12-21 06:48:03",
+                "hasFile": 6721035
+              },
+              {
+                "id": 6721024,
+                "groupId": 2937834,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "Lossless",
+                "remasterYear": 2025,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Aparté",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 16,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 218636312,
+                "leechers": 0,
+                "seeders": 9,
+                "snatched": 8,
+                "time": "2026-12-21 06:41:16",
+                "hasFile": 6721024
+              }
+            ]
+          },
+          {
+            "groupId": 2371026,
+            "groupName": "Mozart",
+            "groupYear": 2024,
+            "groupRecordLabel": "",
+            "groupCatalogueNumber": "",
+            "groupCategoryID": 1,
+            "tags": [
+              "classical",
+              "high.classical"
+            ],
+            "releaseType": 1,
+            "wikiImage": "https://redacted.sh/i/mbqw5kQYAmM.jpg",
+            "groupVanityHouse": false,
+            "hasBookmarked": false,
+            "artists": [
+              {
+                "id": 840125,
+                "name": "Anaïs Gaudemard",
+                "aliasid": 867531
+              },
+              {
+                "id": 1572070,
+                "name": "Julien Beaudiment",
+                "aliasid": 1761117
+              }
+            ],
+            "extendedArtists": {
+              "1": [
+                {
+                  "id": 840125,
+                  "name": "Anaïs Gaudemard",
+                  "aliasid": 867531
+                },
+                {
+                  "id": 1572070,
+                  "name": "Julien Beaudiment",
+                  "aliasid": 1761117
+                }
+              ],
+              "2": [
+                {
+                  "id": 1305840,
+                  "name": "Orchestre de l'Opéra de Lyon",
+                  "aliasid": 1417670
+                },
+                {
+                  "id": 239779,
+                  "name": "Philippe Bernold",
+                  "aliasid": 241168
+                }
+              ],
+              "3": null,
+              "4": [
+                {
+                  "id": 2160,
+                  "name": "Wolfgang Amadeus Mozart",
+                  "aliasid": 2160
+                }
+              ],
+              "5": null,
+              "6": null,
+              "7": null
+            },
+            "torrent": [
+              {
+                "id": 5160522,
+                "groupId": 2371026,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "24bit Lossless",
+                "remasterYear": 2024,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Orchid Classics",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 15,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 1141373894,
+                "leechers": 0,
+                "seeders": 1,
+                "snatched": 5,
+                "time": "2024-11-05 16:14:54",
+                "hasFile": 5160522
+              },
+              {
+                "id": 5160521,
+                "groupId": 2371026,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "Lossless",
+                "remasterYear": 2024,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Orchid Classics",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 15,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 293786427,
+                "leechers": 0,
+                "seeders": 1,
+                "snatched": 9,
+                "time": "2024-11-05 16:14:39",
+                "hasFile": 5160521
+              }
+            ]
+          },
+          {
+            "groupId": 2297123,
+            "groupName": "Badinerie",
+            "groupYear": 2024,
+            "groupRecordLabel": "",
+            "groupCatalogueNumber": "",
+            "groupCategoryID": 1,
+            "tags": [
+              "classical",
+              "harp",
+              "flute",
+              "chamber.music"
+            ],
+            "releaseType": 1,
+            "wikiImage": "https://redacted.sh/i/xuD5CB_dXYI.jpg",
+            "groupVanityHouse": false,
+            "hasBookmarked": false,
+            "artists": [
+              {
+                "id": 1572070,
+                "name": "Julien Beaudiment",
+                "aliasid": 1761117
+              },
+              {
+                "id": 282392,
+                "name": "Marie-Pierre Langlamet",
+                "aliasid": 284189
+              }
+            ],
+            "extendedArtists": {
+              "1": [
+                {
+                  "id": 1572070,
+                  "name": "Julien Beaudiment",
+                  "aliasid": 1761117
+                },
+                {
+                  "id": 282392,
+                  "name": "Marie-Pierre Langlamet",
+                  "aliasid": 284189
+                }
+              ],
+              "2": null,
+              "3": null,
+              "4": [
+                {
+                  "id": 16683,
+                  "name": "Astor Piazzolla",
+                  "aliasid": 16689
+                },
+                {
+                  "id": 3369,
+                  "name": "Béla Bartók",
+                  "aliasid": 3369
+                },
+                {
+                  "id": 5462,
+                  "name": "Camille Saint-Saëns",
+                  "aliasid": 5462
+                },
+                {
+                  "id": 73,
+                  "name": "Christoph Willibald Gluck",
+                  "aliasid": 73
+                },
+                {
+                  "id": 2176,
+                  "name": "Claude Debussy",
+                  "aliasid": 2176
+                },
+                {
+                  "id": 39193,
+                  "name": "Francis Poulenc",
+                  "aliasid": 39243
+                },
+                {
+                  "id": 76,
+                  "name": "Johann Sebastian Bach",
+                  "aliasid": 76
+                },
+                {
+                  "id": 12639,
+                  "name": "Manuel de Falla",
+                  "aliasid": 12641
+                },
+                {
+                  "id": 13701,
+                  "name": "Nikolai Rimsky-Korsakov",
+                  "aliasid": 13703
+                },
+                {
+                  "id": 2160,
+                  "name": "Wolfgang Amadeus Mozart",
+                  "aliasid": 2160
+                }
+              ],
+              "5": null,
+              "6": null,
+              "7": null
+            },
+            "torrent": [
+              {
+                "id": 4968939,
+                "groupId": 2297123,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "24bit Lossless",
+                "remasterYear": 2024,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Orchid Classics",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 32,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 1312779152,
+                "leechers": 0,
+                "seeders": 2,
+                "snatched": 6,
+                "time": "2024-07-17 05:44:25",
+                "hasFile": 4968939
+              },
+              {
+                "id": 4968940,
+                "groupId": 2297123,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "Lossless",
+                "remasterYear": 2024,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Orchid Classics",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 32,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 303243803,
+                "leechers": 0,
+                "seeders": 4,
+                "snatched": 7,
+                "time": "2024-07-17 05:44:55",
+                "hasFile": 4968940
+              }
+            ]
+          },
+          {
+            "groupId": 2128455,
+            "groupName": "California Dreamin&#39;",
+            "groupYear": 2023,
+            "groupRecordLabel": "",
+            "groupCatalogueNumber": "",
+            "groupCategoryID": 1,
+            "tags": [
+              "classical"
+            ],
+            "releaseType": 1,
+            "wikiImage": "https://redacted.sh/i/wFtLbFd9t2g.jpg",
+            "groupVanityHouse": false,
+            "hasBookmarked": false,
+            "artists": [
+              {
+                "id": 238569,
+                "name": "Bruno Fontaine",
+                "aliasid": 239946
+              },
+              {
+                "id": 1572070,
+                "name": "Julien Beaudiment",
+                "aliasid": 1761117
+              }
+            ],
+            "extendedArtists": {
+              "1": [
+                {
+                  "id": 238569,
+                  "name": "Bruno Fontaine",
+                  "aliasid": 239946
+                },
+                {
+                  "id": 1572070,
+                  "name": "Julien Beaudiment",
+                  "aliasid": 1761117
+                }
+              ],
+              "2": [
+                {
+                  "id": 1572072,
+                  "name": "Jean Charles Patrier",
+                  "aliasid": 1761119
+                },
+                {
+                  "id": 1572071,
+                  "name": "Quatuor Magenta",
+                  "aliasid": 1761118
+                }
+              ],
+              "3": null,
+              "4": [
+                {
+                  "id": 32578,
+                  "name": "Arnold Schoenberg",
+                  "aliasid": 27039
+                },
+                {
+                  "id": 74959,
+                  "name": "Darius Milhaud",
+                  "aliasid": 75136
+                },
+                {
+                  "id": 11040,
+                  "name": "Erich Wolfgang Korngold",
+                  "aliasid": 11042
+                },
+                {
+                  "id": 108008,
+                  "name": "Franz Waxman",
+                  "aliasid": 108462
+                },
+                {
+                  "id": 5460,
+                  "name": "George Gershwin",
+                  "aliasid": 5460
+                },
+                {
+                  "id": 1572073,
+                  "name": "Hans Eisler",
+                  "aliasid": 1761120
+                },
+                {
+                  "id": 7532,
+                  "name": "Henry Mancini",
+                  "aliasid": 7534
+                },
+                {
+                  "id": 10385,
+                  "name": "Igor Stravinsky",
+                  "aliasid": 10387
+                },
+                {
+                  "id": 71968,
+                  "name": "Jascha Heifetz",
+                  "aliasid": 72140
+                },
+                {
+                  "id": 42882,
+                  "name": "John Phillips",
+                  "aliasid": 42933
+                },
+                {
+                  "id": 54086,
+                  "name": "John Stafford Smith",
+                  "aliasid": 54173
+                },
+                {
+                  "id": 497,
+                  "name": "John Williams",
+                  "aliasid": 497
+                },
+                {
+                  "id": 28204,
+                  "name": "Justin Hurwitz",
+                  "aliasid": 28234
+                },
+                {
+                  "id": 523649,
+                  "name": "Michelle Phillips",
+                  "aliasid": 534990
+                },
+                {
+                  "id": 53355,
+                  "name": "Sergei Rachmaninoff",
+                  "aliasid": 11519
+                }
+              ],
+              "5": null,
+              "6": null,
+              "7": null
+            },
+            "torrent": [
+              {
+                "id": 4531671,
+                "groupId": 2128455,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "24bit Lossless",
+                "remasterYear": 2023,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Klarthe Records",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 18,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 1087145387,
+                "leechers": 0,
+                "seeders": 2,
+                "snatched": 10,
+                "time": "2023-11-12 16:43:23",
+                "hasFile": 4531671
+              },
+              {
+                "id": 4550161,
+                "groupId": 2128455,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "Lossless",
+                "remasterYear": 2023,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Klarthe Records",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 18,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 274742848,
+                "leechers": 0,
+                "seeders": 1,
+                "snatched": 8,
+                "time": "2023-11-25 07:36:52",
+                "hasFile": 4550161
+              }
+            ]
+          }
+        ],
+        "requests": []
+      }
+    }
+  ]
+}

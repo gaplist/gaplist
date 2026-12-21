@@ -1,0 +1,153 @@
+{
+  "tracker": "redacted",
+  "userId": 9,
+  "responses": [
+    {
+      "params": { "action": "index" },
+      "response": { "id": 9, "username": "uploader" }
+    },
+    {
+      "params": { "action": "user_torrents", "id": 9, "userid": 9, "type": "uploaded", "limit": 500, "offset": 0 },
+      "response": {
+        "uploaded": [
+          { "groupId": 101, "torrentId": 1001, "name": "Night Drive", "artistName": "Artist A" },
+          { "groupId": 102, "torrentId": 1002, "name": "Twin FLAC", "artistName": "Label Artist" },
+          { "groupId": 103, "torrentId": 1004, "name": "Solo Release", "artistName": "Solo Artist" },
+          { "groupId": 104, "torrentId": 1005, "name": "Catalogue Twin", "artistName": "Catalogue Artist" }
+        ],
+        "total": 4
+      }
+    },
+    {
+      "params": { "action": "torrentgroup", "id": 101 },
+      "response": {
+        "group": {
+          "id": 101,
+          "name": "Night Drive",
+          "year": 2020,
+          "recordLabel": "Night Records",
+          "catalogueNumber": "",
+          "releaseTypeName": "Album",
+          "musicInfo": { "artists": [{ "name": "Artist A" }] }
+        },
+        "torrents": [
+          { "id": 1001, "format": "FLAC", "encoding": "Lossless", "media": "WEB", "remasterYear": 2020, "remasterRecordLabel": "Night Records" }
+        ]
+      }
+    },
+    {
+      "params": { "action": "torrentgroup", "id": 102 },
+      "response": {
+        "group": {
+          "id": 102,
+          "name": "Twin FLAC",
+          "year": 2018,
+          "recordLabel": "Twin Records",
+          "releaseTypeName": "Album",
+          "musicInfo": { "artists": [{ "name": "Label Artist" }] }
+        },
+        "torrents": [
+          { "id": 1002, "format": "FLAC", "encoding": "Lossless", "media": "CD", "remasterYear": 2018, "remasterRecordLabel": "Twin Records" },
+          { "id": 1003, "format": "FLAC", "encoding": "Lossless", "media": "CD", "remasterYear": 2018, "remasterRecordLabel": "Twin Records" },
+          { "id": 1099, "format": "FLAC", "encoding": "24bit Lossless", "media": "CD", "remasterYear": 2018, "remasterRecordLabel": "Twin Records" }
+        ]
+      }
+    },
+    {
+      "params": { "action": "torrentgroup", "id": 103 },
+      "response": {
+        "group": {
+          "id": 103,
+          "name": "Solo Release",
+          "year": 2015,
+          "recordLabel": "Solo Records",
+          "releaseTypeName": "EP",
+          "musicInfo": { "artists": [{ "name": "Solo Artist" }] }
+        },
+        "torrents": [
+          { "id": 1004, "format": "FLAC", "encoding": "Lossless", "media": "WEB", "remasterYear": 2015, "remasterRecordLabel": "Solo Records" }
+        ]
+      }
+    },
+    {
+      "params": { "action": "torrentgroup", "id": 104 },
+      "response": {
+        "group": {
+          "id": 104,
+          "name": "Catalogue Twin",
+          "year": 2019,
+          "recordLabel": "Cat Records",
+          "catalogueNumber": "CAT-9",
+          "releaseTypeName": "Album",
+          "musicInfo": { "artists": [{ "name": "Catalogue Artist" }] }
+        },
+        "torrents": [
+          {
+            "id": 1005,
+            "format": "FLAC",
+            "encoding": "Lossless",
+            "media": "CD",
+            "remasterYear": 2019,
+            "remasterRecordLabel": "Cat Records",
+            "remasterCatalogueNumber": "CAT-9",
+            "fileList": "01 Catalogue Twin.flac{{{123}}}"
+          }
+        ]
+      }
+    },
+    {
+      "params": { "action": "artist", "artistname": "Artist A" },
+      "response": {
+        "name": "Artist A",
+        "torrentgroup": [
+          { "groupId": 101, "groupName": "Night Drive", "groupYear": 2020, "groupRecordLabel": "Night Records", "artists": [{ "name": "Artist A" }] },
+          { "groupId": 201, "groupName": "Night Drive", "groupYear": 2020, "groupRecordLabel": "Night Records", "artists": [{ "name": "Artist A" }] }
+        ]
+      }
+    },
+    {
+      "params": { "action": "artist", "artistname": "Label Artist" },
+      "response": {
+        "name": "Label Artist",
+        "torrentgroup": [
+          { "groupId": 102, "groupName": "Twin FLAC", "groupYear": 2018, "groupRecordLabel": "Twin Records", "artists": [{ "name": "Label Artist" }] }
+        ]
+      }
+    },
+    {
+      "params": { "action": "artist", "artistname": "Solo Artist" },
+      "response": {
+        "name": "Solo Artist",
+        "torrentgroup": [
+          { "groupId": 103, "groupName": "Solo Release", "groupYear": 2015, "groupRecordLabel": "Solo Records", "artists": [{ "name": "Solo Artist" }] }
+        ]
+      }
+    },
+    {
+      "params": { "action": "artist", "artistname": "Catalogue Artist" },
+      "response": {
+        "name": "Catalogue Artist",
+        "torrentgroup": [
+          { "groupId": 104, "groupName": "Catalogue Twin", "groupYear": 2019, "groupRecordLabel": "Cat Records", "groupCatalogueNumber": "CAT-9", "artists": [{ "name": "Catalogue Artist" }] }
+        ]
+      }
+    },
+    {
+      "params": { "action": "browse", "cataloguenumber": "CAT-9", "page": 1 },
+      "response": {
+        "pages": 1,
+        "results": [
+          {
+            "groupId": 204,
+            "groupName": "Catalogue Twin Other Pressing",
+            "artist": "Catalogue Artist",
+            "groupYear": 2019,
+            "torrents": [
+              { "format": "FLAC", "remasterYear": 2019, "remasterRecordLabel": "Cat Records", "remasterCatalogueNumber": "CAT-9", "media": "CD" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
