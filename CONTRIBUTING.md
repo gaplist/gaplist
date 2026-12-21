@@ -27,7 +27,7 @@ Open pull requests against `master`.
 3. Run the tests:
 
    ```bash
-   docker compose run --rm --entrypoint node gaplist --test tests/
+   docker compose run --rm --entrypoint node gaplist --test "tests/*.test.js"
    ```
 
 4. Open the pull request and describe what changed.
