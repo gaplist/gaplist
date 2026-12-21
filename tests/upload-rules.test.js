@@ -12,6 +12,11 @@ test("exact Redacted release blacklist entries are blocked", () => {
   assert.match(blocked({ artist: "Dr. Dre", title: "Detox" }, ["redacted"]), /Redacted release blacklist: Dr\. Dre – Detox/);
   assert.match(blocked({ artist: "Nicole 12", title: "Any Release" }, ["redacted"]), /Nicole 12/);
   assert.match(blocked({ artist: "Various Artists", title: "Yes Means Nein" }, ["redacted"]), /Yes Means Nein/);
+  assert.match(blocked({ artist: "Adobe", title: "Adobe Master Collection (Creative Cloud)" }, ["redacted"]), /Adobe Master Collection/);
+  assert.match(blocked({ artist: "Microsoft", title: "Microsoft COFEE" }, ["redacted"]), /Microsoft COFEE/);
+  assert.match(blocked({ artist: "J.D Salinger", title: "J.D Salinger's Leaked Stories" }, ["redacted"]), /Leaked Stories/);
+  assert.match(blocked({ artist: "Cellebrite", title: "Cellebrite Hacking Utilities" }, ["redacted"]), /Cellebrite/);
+  assert.match(blocked({ artist: "J.R.R. Tolkien", title: "The Hobbit" }, ["redacted"]), /Tolkien/);
   assert.equal(blocked({ artist: "Boards of Canada", title: "Music Has the Right to Children" }, ["redacted"]), "");
   assert.equal(matches({ artist: "Viper UK", title: "Album" }, ["redacted"]).length, 0);
 });
@@ -59,6 +64,48 @@ test("category hints from titles are warnings", () => {
   assert.match(warned({ artist: "Phyllomedusa", title: "Album" }, ["redacted"]), /early releases/);
   assert.match(warned({ artist: "Various Artists", title: "Summer Playlist", releaseType: "Compilation" }, ["redacted"]), /streaming-only compilations/);
   assert.equal(matches({ artist: "Someone", title: "The Stems of Life" }, ["redacted"]).length, 0);
+});
+
+test("other upload-rule examples are warnings", () => {
+  const examples = [
+    [{ artist: "Various Artists", title: "Feel Good Music", releaseType: "Compilation" }, /generic streaming-only compilations/],
+    [{ artist: "Various Artists", title: "Cleaning Motivation", releaseType: "Compilation" }, /generic streaming-only compilations/],
+    [{ artist: "Various Artists", title: "Old Town Country Road", releaseType: "Compilation" }, /generic streaming-only compilations/],
+    [{ artist: "Various Artists", title: "Hot Girl Summer", releaseType: "Compilation" }, /generic streaming-only compilations/],
+    [{ artist: "Someone", title: "Album (Chapter 1)", releaseType: "EP" }, /service-only album excerpt/],
+    [{ artist: "Pierre Deutschmann", title: "Album" }, /procedurally generated music/],
+    [{ artist: "Various Artists", title: "Album", label: "K:lender Recordings" }, /procedurally generated music/],
+    [{ artist: "Someone", title: "Energetic Awakening" }, /AI-generated music/],
+    [{ artist: "Someone", title: "Album (Vocal Swap)" }, /vocal swap/],
+    [{ artist: "Someone", title: "Album", label: "Corn-Fed" }, /unofficial CD-R label/],
+    [{ artist: "Someone", title: "Album", label: "Creel Pone" }, /unofficial CD-R label/],
+    [{ artist: "Someone", title: "Live Concert (AUD)" }, /audience recording/],
+    [{ artist: "Someone", title: "Album", label: "Crystal Cat" }, /bootleg label/],
+    [{ artist: "Someone", title: "Album", edition: "Unofficial Release" }, /marked Unofficial/],
+    [{ artist: "Various Artists", title: "2019 Mix", releaseType: "Compilation" }, /generic streaming-only compilations/],
+    [{ artist: "Someone", title: "Album Playlist", releaseType: "EP" }, /Playlist/],
+    [{ artist: "Someone", title: "Album", label: "X5 Music Group" }, /problematic labels/],
+    [{ artist: "Someone", title: "Album", label: "Legacy Recordings" }, /problematic labels/],
+    [{ artist: "Someone", title: "Album", edition: "Unofficial" }, /marked Unofficial/],
+    [{ artist: "Someone", title: "Live Show (Audience)" }, /audience recording/],
+    [{ artist: "Someone", title: "Radio Broadcast (FM)" }, /FM recording/],
+    [{ artist: "Someone", title: "YouTube Compilation" }, /YouTube/],
+    [{ artist: "Someone", title: "Album (CD-R)" }, /CD-R/],
+    [{ artist: "Someone", title: "Album", label: "CD-Maximum" }, /greymarket/],
+    [{ artist: "Someone", title: "Album", edition: "Bootleg" }, /bootleg/],
+    [{ artist: "Someone", title: "Album", edition: "Pirate Release" }, /Pirate Release/],
+    [{ artist: "Various Artists", title: "Compilation", label: "X5" }, /label X5/],
+    [{ artist: "Various Artists", title: "Compilation", label: "UMe Global Clearing House" }, /UME - Global Clearing House/],
+  ];
+  for (const [album, pattern] of examples) {
+    for (const tracker of ["redacted", "orpheus"]) {
+      assert.equal(blocked(album, [tracker]), "", `${album.title} should not be blocked on ${tracker}`);
+      assert.match(warned(album, [tracker]), pattern, `${album.artist} - ${album.title} on ${tracker}`);
+    }
+  }
+  assert.equal(matches({ artist: "Various Artists", title: "Feel Good Music", media: "CD" }, ["redacted"]).length, 0);
+  assert.equal(matches({ artist: "Someone", title: "Audio Book" }, ["redacted"]).length, 0);
+  assert.equal(matches({ artist: "Someone", title: "Album", label: "X50 Records" }, ["redacted"]).length, 0);
 });
 
 test("streaming-only blacklist entries skip other media", () => {

@@ -557,7 +557,12 @@ document.querySelector("#compare-download-torrents").addEventListener("click", a
   const question = count === 1
     ? `Download 1 torrent file from ${tracker}?`
     : `Download ${count} torrent files from ${tracker}? They will be saved together in one ZIP file.`;
-  if (!(await askConfirm(question, { confirmLabel: "Download" }))) return;
+  const warned = items.filter((item) => Array.isArray(item.uploadWarning) && item.uploadWarning.length);
+  const ruleNotice = warned.length
+    ? ` ${warned.length === 1 ? "1 selected release has" : `${warned.length} selected releases have`} a Possible Do Not Upload match warning: ${warned.map((item) => [item.artist, item.title].filter(Boolean).join(" – ")).join("; ")}. Check the destination tracker's rules before uploading.`
+    : "";
+  const passkeyNotice = " Downloaded torrent files contain your personal passkey, so keep them private.";
+  if (!(await askConfirm(`${question}${ruleNotice}${passkeyNotice}`, { confirmLabel: "Download" }))) return;
 
   torrentDownloadBusy = true;
   const status = document.querySelector("#compare-selection-status");
