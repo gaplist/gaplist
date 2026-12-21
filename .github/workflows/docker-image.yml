@@ -68,7 +68,7 @@ jobs:
             echo "tags<<EOF"
             echo "$image:$version"
             echo "$image:stable"
-            echo "$image:latest"
+            echo "$image:latest" # same image as stable; latest is not alpha
             echo "EOF"
             echo "update_stable=true"
           } >> "$GITHUB_OUTPUT"
