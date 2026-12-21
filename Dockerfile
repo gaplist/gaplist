@@ -16,7 +16,8 @@ RUN apk add --no-cache su-exec tzdata
 
 WORKDIR /app
 
-COPY package.json ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 COPY src ./src
 COPY webui ./webui
 COPY config.example.json ./
