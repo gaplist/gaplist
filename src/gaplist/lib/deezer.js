@@ -287,10 +287,7 @@ async function albumsForArtist(artist, allowedTypes, signal) {
     pages += 1;
     if (json.next) {
       const next = new URL(json.next);
-      path = next.pathname.replace(/^\/(?=artist)/, "/") + next.search;
-      if (!path.startsWith("/")) path = "/" + path;
-      path = path.replace(/^\/?/, "/");
-      path = new URL(json.next).pathname + new URL(json.next).search;
+      path = next.pathname + next.search;
     } else {
       path = null;
     }

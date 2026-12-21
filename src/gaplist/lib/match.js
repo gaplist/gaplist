@@ -54,15 +54,21 @@ const EDITION_WORDS = new Set([
 const EDITION_HINT =
   /\b(deluxe|remaster(?:ed|ing)?|anniversary|expanded|special|bonus|explicit|clean|reissue[d]?|mono|stereo|super deluxe|legacy|collector'?s|limited|edition|version|mix|platinum)\b/i;
 
+const NAMED_ENTITIES = {
+  amp: "&",
+  quot: '"',
+  apos: "'",
+  lt: "<",
+  gt: ">",
+};
+
 function decodeEntities(value) {
-  return String(value ?? "")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0?39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&#(\d+);/g, (entity, code) => decodeCodePoint(entity, Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (entity, code) => decodeCodePoint(entity, parseInt(code, 16)));
+  return String(value ?? "").replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, body) => {
+    const name = body.toLowerCase();
+    if (name.startsWith("#x")) return decodeCodePoint(entity, parseInt(name.slice(2), 16));
+    if (name.startsWith("#")) return decodeCodePoint(entity, Number(name.slice(1)));
+    return Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name] : entity;
+  });
 }
 
 function decodeCodePoint(entity, code) {
@@ -163,8 +169,7 @@ export function normalizeTitle(value) {
     .replace(new RegExp(`\\b(disc|disk|cd|vol|volume|part|pt) (${wordPattern})\\b`, "g"), (_, label, word) => {
       const kind = ["disc", "disk", "cd"].includes(label) ? "disc" : ["vol", "volume"].includes(label) ? "volume" : "part";
       return `${kind} ${numberWords[word]}`;
-    })
-    .replace(/\btaylors version\b/g, "taylors version");
+    });
 }
 
 const OTHER_SCRIPT = /[^\u0000-\u024F\s\p{P}\p{N}]/u;

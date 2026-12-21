@@ -3,10 +3,21 @@ const password = document.querySelector("#login-password");
 const errorBox = document.querySelector("#login-error");
 const submit = document.querySelector("#login-submit");
 
+const LOGIN_DESTINATIONS = new Map([
+  ["/", "/"],
+  ["/settings", "/settings"],
+  ["/history", "/history"],
+  ["/lists", "/lists"],
+  ["/compare", "/compare"],
+  ["/setup", "/setup"],
+]);
+
 function nextPage() {
   const next = new URLSearchParams(location.search).get("next") || "/";
   if (!next.startsWith("/") || next.startsWith("//") || next.includes("\\") || /[\u0000-\u001f\u007f]/.test(next)) return "/";
-  return next;
+  const url = new URL(next, location.origin);
+  if (url.origin !== location.origin || !LOGIN_DESTINATIONS.has(url.pathname)) return "/";
+  return LOGIN_DESTINATIONS.get(url.pathname) + url.search + url.hash;
 }
 
 form.addEventListener("submit", async (event) => {
