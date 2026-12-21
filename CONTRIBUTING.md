@@ -6,7 +6,7 @@ Thanks for helping with Gaplist.
 
 Check the [issues](https://github.com/gaplist/gaplist/issues) before opening a new one. The [issue forms](https://github.com/gaplist/gaplist/issues/new/choose) ask for the details below.
 
-Report security problems privately through [security advisories](https://github.com/gaplist/gaplist/security/advisories/new).
+Report security problems privately through [security advisories](https://github.com/gaplist/gaplist/security/advisories/new). See [SECURITY.md](SECURITY.md).
 
 For a bug, include:
 
