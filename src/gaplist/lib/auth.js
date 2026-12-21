@@ -57,22 +57,22 @@ function equal(a, b) {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 
-let passwordBinding = null;
-let passwordBindingSecret = null;
+let sessionBinding = null;
+let sessionBindingSecret = null;
 
-function passwordBindingKey(secret) {
-  if (passwordBinding === null || passwordBindingSecret !== secret) {
-    passwordBinding = crypto.scryptSync(WEB_PASSWORD, secret, 32).toString("hex");
-    passwordBindingSecret = secret;
+function bindingFor(secret) {
+  if (sessionBinding === null || sessionBindingSecret !== secret) {
+    sessionBinding = crypto.scryptSync(WEB_PASSWORD, secret, 32).toString("hex");
+    sessionBindingSecret = secret;
   }
-  return passwordBinding;
+  return sessionBinding;
 }
 
 async function sign(expires, id, generation) {
   const secret = await sessionSecret();
   return crypto
     .createHmac("sha256", secret)
-    .update(`${expires}:${id}:${generation}:${passwordBindingKey(secret)}`)
+    .update(`${expires}:${id}:${generation}:${bindingFor(secret)}`)
     .digest("hex");
 }
 

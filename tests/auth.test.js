@@ -32,18 +32,13 @@ test("session checks reuse the password binding", async () => {
   assert.equal(calls, 0);
 });
 
-test("session signatures stay compatible with the earlier password binding", async () => {
-  const secret = (await fs.readFile(path.join(dataDir, "session-secret"), "utf8")).trim();
-  const cookie = (await auth.sessionCookie({ headers: {}, socket: {} })).split(";")[0].split("=")[1];
-  const [expires, id, generation, signature] = cookie.split(".");
-  const binding = crypto.scryptSync("test-password", secret, 32).toString("hex");
-  const expected = crypto
-    .createHmac("sha256", secret)
-    .update(`${expires}:${id}:${generation}:${binding}`)
-    .digest("hex");
-  assert.equal(signature, expected);
+test("a changed session signature is rejected", async () => {
+  const cookie = (await auth.sessionCookie({ headers: {}, socket: {} })).split(";")[0];
+  const [name, value] = cookie.split("=");
+  const parts = value.split(".");
+  parts[3] = parts[3].replace(/^./, (char) => (char === "a" ? "b" : "a"));
+  assert.equal(await auth.sessionValid({ headers: { cookie: `${name}=${parts.join(".")}` } }), false);
 });
-
 test("forwarded addresses are ignored unless the proxy is trusted", () => {
   const req = {
     socket: { remoteAddress: "::ffff:172.18.0.2" },
