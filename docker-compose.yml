@@ -5,11 +5,12 @@ services:
     environment:
       - TZ=America/Chicago
       - GAPLIST_PASSWORD=${GAPLIST_PASSWORD:-}
+      - GAPLIST_TRUST_PROXY=${GAPLIST_TRUST_PROXY:-}
     volumes:
       - ./config:/config
       - ./data:/data
     ports:
-      - 3847:3847
+      - 127.0.0.1:3847:3847
     restart: unless-stopped
     logging:
       driver: json-file
