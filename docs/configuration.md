@@ -28,6 +28,7 @@ To set a login password, create a `.env` file next to `docker-compose.yml` and a
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `GAPLIST_PASSWORD` | empty | Password for the login page. Leave it empty for no login |
+| `GAPLIST_TRUST_PROXY` | empty | Set to `true` when Gaplist is behind a reverse proxy, so failed logins are counted for each visitor's address from `X-Forwarded-For` |
 
 These can go in the environment section of `docker-compose.yml`:
 
@@ -45,11 +46,12 @@ services:
     environment:
       - TZ=America/Chicago
       - GAPLIST_PASSWORD=${GAPLIST_PASSWORD:-}
+      - GAPLIST_TRUST_PROXY=${GAPLIST_TRUST_PROXY:-}
     volumes:
       - ./config:/config
       - ./data:/data
     ports:
-      - 3847:3847
+      - 127.0.0.1:3847:3847
     restart: unless-stopped
     logging:
       driver: json-file
@@ -71,9 +73,11 @@ See the container log with `docker compose logs -f gaplist`.
 | `/config` | `config.json` |
 | `/data` | History, comparisons, marks, lists, notes, saved links, and the login session secret |
 
-To store those folders somewhere else, change the paths on the left of the volume lines. To use another host port, change the first number in the port line, such as `8080:3847`.
+To store those folders somewhere else, change the paths on the left of the volume lines. To use another host port, change the port number before `:3847`, such as `127.0.0.1:8080:3847`.
 
-The port is open to other machines on your network. Set a password if other people can reach it, or use `127.0.0.1:3847:3847` to allow only the machine running Docker.
+The port line `127.0.0.1:3847:3847` allows only the machine running Docker to open Gaplist. To reach it from other machines on your network, change the line to `3847:3847` and set `GAPLIST_PASSWORD`.
+
+If a reverse proxy such as Nginx Proxy Manager sits in front of Gaplist, set `GAPLIST_TRUST_PROXY=true` in the `.env` file. If the proxy runs on another machine, use `3847:3847` for the port line and set `GAPLIST_PASSWORD`. Login lockouts then use the visitor address that the proxy reports. Leave it unset when Gaplist is reached directly, because a visitor could otherwise send a made-up address.
 
 Apply changes with:
 

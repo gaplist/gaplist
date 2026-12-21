@@ -1,9 +1,11 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
+import net from "node:net";
 import path from "node:path";
 import { DATA_DIR } from "./paths.js";
 
 export const WEB_PASSWORD = process.env.GAPLIST_PASSWORD || "";
+const TRUST_PROXY = ["1", "true", "yes"].includes(String(process.env.GAPLIST_TRUST_PROXY || "").trim().toLowerCase());
 export const SESSION_COOKIE = "gaplist_session";
 const SESSION_DAYS = 30;
 const SECRET_FILE = path.join(DATA_DIR, "session-secret");
@@ -55,11 +57,22 @@ function equal(a, b) {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 
+let sessionBinding = null;
+let sessionBindingSecret = null;
+
+function bindingFor(secret) {
+  if (sessionBinding === null || sessionBindingSecret !== secret) {
+    sessionBinding = crypto.scryptSync(WEB_PASSWORD, secret, 32).toString("hex");
+    sessionBindingSecret = secret;
+  }
+  return sessionBinding;
+}
+
 async function sign(expires, id, generation) {
   const secret = await sessionSecret();
   return crypto
     .createHmac("sha256", secret)
-    .update(`${expires}:${id}:${generation}:${crypto.scryptSync(WEB_PASSWORD, secret, 32).toString("hex")}`)
+    .update(`${expires}:${id}:${generation}:${bindingFor(secret)}`)
     .digest("hex");
 }
 
@@ -118,6 +131,24 @@ export async function sessionCookie(req) {
 
 export function clearedCookie(req) {
   return `${SESSION_COOKIE}=; ${cookieFlags(req)}; Max-Age=0`;
+}
+
+function normalizeAddress(address) {
+  const value = String(address || "").trim().replace(/^\[|\]$/g, "");
+  if (value.toLowerCase().startsWith("::ffff:") && net.isIPv4(value.slice(7))) return value.slice(7);
+  return value;
+}
+
+export function clientAddress(req) {
+  const remote = normalizeAddress(req.socket?.remoteAddress);
+  if (!TRUST_PROXY) return remote;
+  const forwarded = String(req.headers?.["x-forwarded-for"] || "")
+    .split(",")
+    .map((part) => normalizeAddress(part))
+    .filter(Boolean);
+  const candidate = forwarded.at(-1);
+  if (candidate && net.isIP(candidate)) return candidate;
+  return remote;
 }
 
 export function loginBlocked(address) {

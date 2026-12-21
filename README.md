@@ -40,11 +40,12 @@ services:
     environment:
       - TZ=America/Chicago
       - GAPLIST_PASSWORD=${GAPLIST_PASSWORD:-}
+      - GAPLIST_TRUST_PROXY=${GAPLIST_TRUST_PROXY:-}
     volumes:
       - ./config:/config
       - ./data:/data
     ports:
-      - 3847:3847
+      - 127.0.0.1:3847:3847
     restart: unless-stopped
     logging:
       driver: json-file
@@ -94,6 +95,8 @@ GAPLIST_PASSWORD=your-password
 ```
 
 The Compose file passes that value to the container, and leaving it empty keeps login off.
+
+The port is published on `127.0.0.1`, so Gaplist opens only on the machine running Docker. To open it from other machines on your network, change the port line to `3847:3847` and set a password. Reverse proxy settings are in [docs/configuration.md](docs/configuration.md).
 
 Settings live in `config/config.json`. See [docs/configuration.md](docs/configuration.md) for the settings, ports, and folders.
 

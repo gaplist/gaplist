@@ -13,6 +13,7 @@ import {
   loginBlocked,
   recordLoginFailure,
   clearLoginFailures,
+  clientAddress,
 } from "./lib/auth.js";
 import { startJob, getJob, getJobOrHistory, cancelJob, hasRunningJob, hasPendingJobs, findAlbumInJob, listActiveJobs, isJobActive, markInterruptedRuns } from "./lib/jobs.js";
 import { listRuns, readRun, deleteRun, updateRunAlbumLinks, previousNewAlbumKeys, pruneHistory, clearHistory, historyRetention, seedFoundReleases } from "./lib/history.js";
@@ -1047,7 +1048,7 @@ function loginRedirect(req, res, url) {
 }
 
 async function handleLogin(req, res, url) {
-  const address = req.socket.remoteAddress || "";
+  const address = clientAddress(req);
   if (url.pathname === "/api/session" && req.method === "GET") {
     return sendJson(res, 200, { passwordEnabled: passwordEnabled(), loggedIn: await sessionValid(req) });
   }
