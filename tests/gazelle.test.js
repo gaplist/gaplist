@@ -119,3 +119,41 @@ test("the limiter is shared by clients for the same tracker", () => {
   assert.equal(limiterFor("redacted"), limiterFor("redacted"));
   assert.notEqual(limiterFor("redacted"), limiterFor("orpheus"));
 });
+
+test("a 429 response waits for Retry-After and then retries", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let browseCalls = 0;
+  globalThis.fetch = async (url) => {
+    const action = new URL(url).searchParams.get("action");
+    calls.push({ action, at: Date.now() });
+    if (action !== "browse") {
+      return Response.json({ status: "success", response: {} });
+    }
+    browseCalls += 1;
+    if (browseCalls === 1) {
+      return new Response(JSON.stringify({ status: "failure", error: "rate limit exceeded" }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": "1" },
+      });
+    }
+    return Response.json({
+      status: "success",
+      response: { currentPage: 1, pages: 1, results: [{ groupId: 1, groupName: "Backoff", artist: "Test" }] },
+    });
+  };
+  try {
+    const limiter = limiterFor("redacted");
+    limiter.blockedUntil = 0;
+    limiter.timestamps = [];
+    const client = new GazelleClient("redacted", "red-key");
+    client.cache.clear();
+    const groups = await client.browse({ groupname: "Backoff Retry After" });
+    const browses = calls.filter((call) => call.action === "browse");
+    assert.equal(groups[0].title, "Backoff");
+    assert.equal(browses.length, 2);
+    assert.ok(browses[1].at - browses[0].at >= 900, `waited ${browses[1].at - browses[0].at} ms`);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

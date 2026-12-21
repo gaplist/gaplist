@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Compare · Gaplist</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=compare-menu-1" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -19,6 +19,7 @@
     <nav class="nav" aria-label="Pages">
       <a href="/">Discover</a>
       <a href="/compare" class="active" aria-current="page" data-compare-link hidden>Compare</a>
+      <a href="/uploads" data-uploads-link hidden>Uploads</a>
       <a href="/lists">Lists</a>
       <a href="/history">History</a>
       <a href="/settings">Settings</a>
@@ -183,6 +184,10 @@
         <button type="button" class="secondary" id="compare-review-next">Next</button>
       </div>
       <p id="compare-empty" class="empty" hidden>No FLAC releases from the source tracker were missing FLAC on the destination tracker.</p>
+      <details class="compare-unverified compare-possible" id="compare-possible" hidden open>
+        <summary>Possible duplicate on <span id="compare-possible-tracker">Redacted</span> · <span id="compare-possible-count">0</span></summary>
+        <div id="compare-possible-items" class="results list-view"></div>
+      </details>
       <details class="compare-unverified" id="compare-unverified" hidden>
         <summary><span id="compare-unverified-count">0</span> unverified</summary>
         <div id="compare-unverified-items" class="results list-view"></div>
@@ -198,6 +203,7 @@
   </main>
 
   <script src="/dialog.js"></script>
-  <script src="/compare.js?v=trust-checks-1"></script>
+  <script src="/lookup-trace.js?v=lookup-trace-1"></script>
+  <script src="/compare.js?v=ops-requests-2"></script>
 </body>
 </html>

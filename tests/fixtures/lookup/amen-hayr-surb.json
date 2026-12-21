@@ -1,0 +1,1186 @@
+{
+  "source": "orpheus",
+  "target": "redacted",
+  "torrent": "1356749",
+  "group": "605334",
+  "threshold": 88,
+  "responses": [
+    {
+      "tracker": "orpheus",
+      "params": {
+        "action": "torrent",
+        "id": "1356749"
+      },
+      "response": {
+        "group": {
+          "wikiBody": "<span class=\"size5\"><strong><a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Amen Hayr Surb</strong></span><br>\n<br>\n<strong>Year:</strong> 2018-02-23<br>\n<strong>Genre:</strong> <a href=\"/torrents.php?taglist=Classical\">Classical</a><br>\n<br>\n<span class=\"size4\"><strong>Tracklist</strong></span><br>\n<strong>1.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Sirt Im Sasani, Act 1 <span style=\"font-style: italic;\">(02:01)</span><br>\n<strong>2.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Ter Voghormea <span style=\"font-style: italic;\">(05:51)</span><br>\n<strong>3.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Vor Nshanav Amenahaght <span style=\"font-style: italic;\">(03:05)</span><br>\n<strong>4.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Invention No. 11 in G Minor, BWV 782 <span style=\"font-style: italic;\">(01:48)</span><br>\n<strong>5.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Zorutyun Surb Khachi <span style=\"font-style: italic;\">(03:47)</span><br>\n<strong>6.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Nayeac Sirov <span style=\"font-style: italic;\">(03:58)</span><br>\n<strong>7.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Ov Zarmanali <span style=\"font-style: italic;\">(04:07)</span><br>\n<strong>8.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Sarabande in D Minor, BWV 1004 <span style=\"font-style: italic;\">(04:22)</span><br>\n<strong>9.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Invention No. 4 in D Minor, BWV 775 <span style=\"font-style: italic;\">(00:54)</span><br>\n<strong>10.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Miayn Surb <span style=\"font-style: italic;\">(01:48)</span><br>\n<strong>11.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Havun Havun, No. 1 <span style=\"font-style: italic;\">(04:14)</span><br>\n<strong>12.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Amen Hayr Surb <span style=\"font-style: italic;\">(03:41)</span><br>\n<strong>13.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Invention No. 13 in A Minor, BWV 784 <span style=\"font-style: italic;\">(01:35)</span><br>\n<strong>14.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Violinsonata No. 3 in C Major, BWV 1005: Largo <span style=\"font-style: italic;\">(03:13)</span><br>\n<strong>15.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Hamenayni, No. 1 <span style=\"font-style: italic;\">(00:46)</span><br>\n<strong>16.</strong> <a href=\"artist.php?artistname=Davit+Melkonyan\">Davit Melkonyan</a> – Havun Havun, No. 2 <span style=\"font-style: italic;\">(02:56)</span><br>\n<strong>17.</strong> <a href=\"artist.php?artistname=Davit+Melkonyan\">Davit Melkonyan</a> – Hamenayni, No. 2 <span style=\"font-style: italic;\">(00:50)</span><br>\n<strong>18.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Sirt Im Sasani, Act 1 and 2 <span style=\"font-style: italic;\">(03:54)</span><br>\n<strong>19.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Invention No. 14 in B Major, BWV 785 <span style=\"font-style: italic;\">(01:27)</span><br>\n<strong>20.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Avetis Tsnndyan <span style=\"font-style: italic;\">(00:32)</span><br>\n<strong>21.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Aysor Dzaynn Hayrakan <span style=\"font-style: italic;\">(02:03)</span><br>\n<strong>22.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Preludio: Aysor dzaynn Hayrakan <span style=\"font-style: italic;\">(03:41)</span><br>\n<strong>23.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Orhnutyun Eric Mankanc <span style=\"font-style: italic;\">(03:09)</span><br>\n<br>\n<strong>Total length:</strong> 01:03:42<br>\n<br>\nMore information: <a rel=\"noreferrer\" target=\"_blank\" href=\"https://itunes.apple.com/us/album/amen-hayr-surb/1359030266?uo=4\">https://itunes.apple.com/us/album/amen-hayr-surb/1359030266?uo=4</a>",
+          "wikiBBcode": "[size=5][b][artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Amen Hayr Surb[/b][/size]\n\n[b]Year:[/b] 2018-02-23\n[b]Genre:[/b] [url=https://orpheus.network/torrents.php?taglist=Classical]Classical[/url]\n\n[size=4][b]Tracklist[/b][/size]\n[b]1.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Sirt Im Sasani, Act 1 [i](02:01)[/i]\n[b]2.[/b] [artist]Lilit Tonoyan[/artist] – Ter Voghormea [i](05:51)[/i]\n[b]3.[/b] [artist]Lilit Tonoyan[/artist] – Vor Nshanav Amenahaght [i](03:05)[/i]\n[b]4.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Invention No. 11 in G Minor, BWV 782 [i](01:48)[/i]\n[b]5.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Zorutyun Surb Khachi [i](03:47)[/i]\n[b]6.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Nayeac Sirov [i](03:58)[/i]\n[b]7.[/b] [artist]Lilit Tonoyan[/artist] – Ov Zarmanali [i](04:07)[/i]\n[b]8.[/b] [artist]Lilit Tonoyan[/artist] – Sarabande in D Minor, BWV 1004 [i](04:22)[/i]\n[b]9.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Invention No. 4 in D Minor, BWV 775 [i](00:54)[/i]\n[b]10.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Miayn Surb [i](01:48)[/i]\n[b]11.[/b] [artist]Lilit Tonoyan[/artist] – Havun Havun, No. 1 [i](04:14)[/i]\n[b]12.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Amen Hayr Surb [i](03:41)[/i]\n[b]13.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Invention No. 13 in A Minor, BWV 784 [i](01:35)[/i]\n[b]14.[/b] [artist]Lilit Tonoyan[/artist] – Violinsonata No. 3 in C Major, BWV 1005: Largo [i](03:13)[/i]\n[b]15.[/b] [artist]Lilit Tonoyan[/artist] – Hamenayni, No. 1 [i](00:46)[/i]\n[b]16.[/b] [artist]Davit Melkonyan[/artist] – Havun Havun, No. 2 [i](02:56)[/i]\n[b]17.[/b] [artist]Davit Melkonyan[/artist] – Hamenayni, No. 2 [i](00:50)[/i]\n[b]18.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Sirt Im Sasani, Act 1 and 2 [i](03:54)[/i]\n[b]19.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Invention No. 14 in B Major, BWV 785 [i](01:27)[/i]\n[b]20.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Avetis Tsnndyan [i](00:32)[/i]\n[b]21.[/b] [artist]Lilit Tonoyan[/artist] – Aysor Dzaynn Hayrakan [i](02:03)[/i]\n[b]22.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Preludio: Aysor dzaynn Hayrakan [i](03:41)[/i]\n[b]23.[/b] [artist]Lilit Tonoyan[/artist] – Orhnutyun Eric Mankanc [i](03:09)[/i]\n\n[b]Total length:[/b] 01:03:42\n\nMore information: [url]https://itunes.apple.com/us/album/amen-hayr-surb/1359030266?uo=4[/url]",
+          "wikiImage": "https://ptpimg.me/l8uyqx.jpg",
+          "proxyImage": "https://imgcache.opsfet.ch/i/full/I3cPdXzVX68JiEqB/aHR0cHM6Ly9wdHBpbWcubWUvbDh1eXF4LmpwZw",
+          "id": 605334,
+          "name": "Amen Hayr Surb: Armenian Scred Music, Johann Sebastian Bach",
+          "year": 2018,
+          "releaseType": 1,
+          "releaseTypeName": "Album",
+          "categoryId": 1,
+          "categoryName": "Music",
+          "time": "2020-05-21 14:07:36",
+          "vanityHouse": false,
+          "isBookmarked": false,
+          "tags": [
+            "classical",
+            "baroque.era"
+          ],
+          "musicInfo": {
+            "artists": [
+              {
+                "id": 535023,
+                "aliasid": 558433,
+                "artist": {
+                  "id": 535023
+                },
+                "name": "Davit Melkonyan"
+              },
+              {
+                "id": 546977,
+                "aliasid": 571868,
+                "artist": {
+                  "id": 546977
+                },
+                "name": "Lilit Tonoyan"
+              }
+            ],
+            "with": [],
+            "remixedBy": [],
+            "composers": [
+              {
+                "id": 10,
+                "aliasid": 2402,
+                "artist": {
+                  "id": 10
+                },
+                "name": "Johann Sebastian Bach"
+              }
+            ],
+            "conductor": [],
+            "dj": [],
+            "producer": [],
+            "arranger": []
+          }
+        },
+        "torrent": {
+          "id": 1356749,
+          "media": "WEB",
+          "format": "FLAC",
+          "encoding": "Lossless",
+          "remasterYear": 2018,
+          "remasterTitle": "",
+          "remasterRecordLabel": "Kaleidos",
+          "remasterCatalogueNumber": "",
+          "scene": false,
+          "hasLog": false,
+          "hasCue": false,
+          "logScore": 0,
+          "logChecksum": false,
+          "logCount": 0,
+          "ripLogIds": [],
+          "fileCount": 24,
+          "size": 351376867,
+          "seeders": 3,
+          "leechers": 0,
+          "snatched": 6,
+          "freeTorrent": "Normal",
+          "freeReason": "Normal",
+          "reported": false,
+          "trumpable": false,
+          "trumpable_reasons": [],
+          "time": "2020-05-21 14:07:36",
+          "description": "",
+          "fileList": "01. Sirt Im Sasani, Act 1.flac{{{9961997}}}|||02. Ter Voghormea.flac{{{32818982}}}|||03. Vor Nshanav Amenahaght.flac{{{16282024}}}|||04. Invention No. 11 in G Minor, BWV 782.flac{{{11069080}}}|||05. Zorutyun Surb Khachi.flac{{{20687750}}}|||06. Nayeac Sirov.flac{{{22908672}}}|||07. Ov Zarmanali.flac{{{22781487}}}|||08. Sarabande in D Minor, BWV 1004.flac{{{24476068}}}|||09. Invention No. 4 in D Minor, BWV 775.flac{{{5545926}}}|||10. Miayn Surb.flac{{{9337940}}}|||11. Havun Havun, No. 1.flac{{{23178109}}}|||12. Amen Hayr Surb.flac{{{19278627}}}|||13. Invention No. 13 in A Minor, BWV 784.flac{{{9443270}}}|||14. Violinsonata No. 3 in C Major, BWV 1005 Largo.flac{{{17665168}}}|||15. Hamenayni, No. 1.flac{{{3995449}}}|||16. Havun Havun, No. 2.flac{{{13951301}}}|||17. Hamenayni, No. 2.flac{{{3695640}}}|||18. Sirt Im Sasani, Act 1 and 2.flac{{{19628146}}}|||19. Invention No. 14 in B Major, BWV 785.flac{{{8299909}}}|||20. Avetis Tsnndyan.flac{{{3411121}}}|||21. Aysor Dzaynn Hayrakan.flac{{{13089701}}}|||22. Preludio Aysor dzaynn Hayrakan.flac{{{23071798}}}|||23. Orhnutyun Eric Mankanc.flac{{{16656227}}}|||cover.jpg{{{142475}}}",
+          "filePath": "Lilit Tonoyan & Davit Melkonyan - Amen Hayr Surb (2018)",
+          "username": "JaneDigby"
+        }
+      }
+    },
+    {
+      "tracker": "orpheus",
+      "params": {
+        "action": "torrentgroup",
+        "id": 605334
+      },
+      "response": {
+        "group": {
+          "wikiBody": "<span class=\"size5\"><strong><a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Amen Hayr Surb</strong></span><br>\n<br>\n<strong>Year:</strong> 2018-02-23<br>\n<strong>Genre:</strong> <a href=\"/torrents.php?taglist=Classical\">Classical</a><br>\n<br>\n<span class=\"size4\"><strong>Tracklist</strong></span><br>\n<strong>1.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Sirt Im Sasani, Act 1 <span style=\"font-style: italic;\">(02:01)</span><br>\n<strong>2.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Ter Voghormea <span style=\"font-style: italic;\">(05:51)</span><br>\n<strong>3.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Vor Nshanav Amenahaght <span style=\"font-style: italic;\">(03:05)</span><br>\n<strong>4.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Invention No. 11 in G Minor, BWV 782 <span style=\"font-style: italic;\">(01:48)</span><br>\n<strong>5.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Zorutyun Surb Khachi <span style=\"font-style: italic;\">(03:47)</span><br>\n<strong>6.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Nayeac Sirov <span style=\"font-style: italic;\">(03:58)</span><br>\n<strong>7.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Ov Zarmanali <span style=\"font-style: italic;\">(04:07)</span><br>\n<strong>8.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Sarabande in D Minor, BWV 1004 <span style=\"font-style: italic;\">(04:22)</span><br>\n<strong>9.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Invention No. 4 in D Minor, BWV 775 <span style=\"font-style: italic;\">(00:54)</span><br>\n<strong>10.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Miayn Surb <span style=\"font-style: italic;\">(01:48)</span><br>\n<strong>11.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Havun Havun, No. 1 <span style=\"font-style: italic;\">(04:14)</span><br>\n<strong>12.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Amen Hayr Surb <span style=\"font-style: italic;\">(03:41)</span><br>\n<strong>13.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Invention No. 13 in A Minor, BWV 784 <span style=\"font-style: italic;\">(01:35)</span><br>\n<strong>14.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Violinsonata No. 3 in C Major, BWV 1005: Largo <span style=\"font-style: italic;\">(03:13)</span><br>\n<strong>15.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Hamenayni, No. 1 <span style=\"font-style: italic;\">(00:46)</span><br>\n<strong>16.</strong> <a href=\"artist.php?artistname=Davit+Melkonyan\">Davit Melkonyan</a> – Havun Havun, No. 2 <span style=\"font-style: italic;\">(02:56)</span><br>\n<strong>17.</strong> <a href=\"artist.php?artistname=Davit+Melkonyan\">Davit Melkonyan</a> – Hamenayni, No. 2 <span style=\"font-style: italic;\">(00:50)</span><br>\n<strong>18.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Sirt Im Sasani, Act 1 and 2 <span style=\"font-style: italic;\">(03:54)</span><br>\n<strong>19.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Invention No. 14 in B Major, BWV 785 <span style=\"font-style: italic;\">(01:27)</span><br>\n<strong>20.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Avetis Tsnndyan <span style=\"font-style: italic;\">(00:32)</span><br>\n<strong>21.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Aysor Dzaynn Hayrakan <span style=\"font-style: italic;\">(02:03)</span><br>\n<strong>22.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Preludio: Aysor dzaynn Hayrakan <span style=\"font-style: italic;\">(03:41)</span><br>\n<strong>23.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Orhnutyun Eric Mankanc <span style=\"font-style: italic;\">(03:09)</span><br>\n<br>\n<strong>Total length:</strong> 01:03:42<br>\n<br>\nMore information: <a rel=\"noreferrer\" target=\"_blank\" href=\"https://itunes.apple.com/us/album/amen-hayr-surb/1359030266?uo=4\">https://itunes.apple.com/us/album/amen-hayr-surb/1359030266?uo=4</a>",
+          "wikiBBcode": "[size=5][b][artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Amen Hayr Surb[/b][/size]\n\n[b]Year:[/b] 2018-02-23\n[b]Genre:[/b] [url=https://orpheus.network/torrents.php?taglist=Classical]Classical[/url]\n\n[size=4][b]Tracklist[/b][/size]\n[b]1.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Sirt Im Sasani, Act 1 [i](02:01)[/i]\n[b]2.[/b] [artist]Lilit Tonoyan[/artist] – Ter Voghormea [i](05:51)[/i]\n[b]3.[/b] [artist]Lilit Tonoyan[/artist] – Vor Nshanav Amenahaght [i](03:05)[/i]\n[b]4.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Invention No. 11 in G Minor, BWV 782 [i](01:48)[/i]\n[b]5.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Zorutyun Surb Khachi [i](03:47)[/i]\n[b]6.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Nayeac Sirov [i](03:58)[/i]\n[b]7.[/b] [artist]Lilit Tonoyan[/artist] – Ov Zarmanali [i](04:07)[/i]\n[b]8.[/b] [artist]Lilit Tonoyan[/artist] – Sarabande in D Minor, BWV 1004 [i](04:22)[/i]\n[b]9.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Invention No. 4 in D Minor, BWV 775 [i](00:54)[/i]\n[b]10.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Miayn Surb [i](01:48)[/i]\n[b]11.[/b] [artist]Lilit Tonoyan[/artist] – Havun Havun, No. 1 [i](04:14)[/i]\n[b]12.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Amen Hayr Surb [i](03:41)[/i]\n[b]13.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Invention No. 13 in A Minor, BWV 784 [i](01:35)[/i]\n[b]14.[/b] [artist]Lilit Tonoyan[/artist] – Violinsonata No. 3 in C Major, BWV 1005: Largo [i](03:13)[/i]\n[b]15.[/b] [artist]Lilit Tonoyan[/artist] – Hamenayni, No. 1 [i](00:46)[/i]\n[b]16.[/b] [artist]Davit Melkonyan[/artist] – Havun Havun, No. 2 [i](02:56)[/i]\n[b]17.[/b] [artist]Davit Melkonyan[/artist] – Hamenayni, No. 2 [i](00:50)[/i]\n[b]18.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Sirt Im Sasani, Act 1 and 2 [i](03:54)[/i]\n[b]19.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Invention No. 14 in B Major, BWV 785 [i](01:27)[/i]\n[b]20.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Avetis Tsnndyan [i](00:32)[/i]\n[b]21.[/b] [artist]Lilit Tonoyan[/artist] – Aysor Dzaynn Hayrakan [i](02:03)[/i]\n[b]22.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Preludio: Aysor dzaynn Hayrakan [i](03:41)[/i]\n[b]23.[/b] [artist]Lilit Tonoyan[/artist] – Orhnutyun Eric Mankanc [i](03:09)[/i]\n\n[b]Total length:[/b] 01:03:42\n\nMore information: [url]https://itunes.apple.com/us/album/amen-hayr-surb/1359030266?uo=4[/url]",
+          "wikiImage": "https://ptpimg.me/l8uyqx.jpg",
+          "proxyImage": "https://imgcache.opsfet.ch/i/full/I3cPdXzVX68JiEqB/aHR0cHM6Ly9wdHBpbWcubWUvbDh1eXF4LmpwZw",
+          "id": 605334,
+          "name": "Amen Hayr Surb: Armenian Scred Music, Johann Sebastian Bach",
+          "year": 2018,
+          "releaseType": 1,
+          "releaseTypeName": "Album",
+          "categoryId": 1,
+          "categoryName": "Music",
+          "time": "2020-05-21 14:07:36",
+          "vanityHouse": false,
+          "isBookmarked": false,
+          "tags": [
+            "classical",
+            "baroque.era"
+          ],
+          "musicInfo": {
+            "artists": [
+              {
+                "id": 535023,
+                "aliasid": 558433,
+                "artist": {
+                  "id": 535023
+                },
+                "name": "Davit Melkonyan"
+              },
+              {
+                "id": 546977,
+                "aliasid": 571868,
+                "artist": {
+                  "id": 546977
+                },
+                "name": "Lilit Tonoyan"
+              }
+            ],
+            "with": [],
+            "remixedBy": [],
+            "composers": [
+              {
+                "id": 10,
+                "aliasid": 2402,
+                "artist": {
+                  "id": 10
+                },
+                "name": "Johann Sebastian Bach"
+              }
+            ],
+            "conductor": [],
+            "dj": [],
+            "producer": [],
+            "arranger": []
+          }
+        },
+        "torrents": [
+          {
+            "id": 1356749,
+            "media": "WEB",
+            "format": "FLAC",
+            "encoding": "Lossless",
+            "remasterYear": 2018,
+            "remasterTitle": "",
+            "remasterRecordLabel": "Kaleidos",
+            "remasterCatalogueNumber": "",
+            "scene": false,
+            "hasLog": false,
+            "hasCue": false,
+            "logScore": 0,
+            "logChecksum": false,
+            "logCount": 0,
+            "ripLogIds": [],
+            "fileCount": 24,
+            "size": 351376867,
+            "seeders": 3,
+            "leechers": 0,
+            "snatched": 6,
+            "freeTorrent": "Normal",
+            "freeReason": "Normal",
+            "reported": false,
+            "trumpable": false,
+            "trumpable_reasons": [],
+            "time": "2020-05-21 14:07:36",
+            "description": "",
+            "fileList": "01. Sirt Im Sasani, Act 1.flac{{{9961997}}}|||02. Ter Voghormea.flac{{{32818982}}}|||03. Vor Nshanav Amenahaght.flac{{{16282024}}}|||04. Invention No. 11 in G Minor, BWV 782.flac{{{11069080}}}|||05. Zorutyun Surb Khachi.flac{{{20687750}}}|||06. Nayeac Sirov.flac{{{22908672}}}|||07. Ov Zarmanali.flac{{{22781487}}}|||08. Sarabande in D Minor, BWV 1004.flac{{{24476068}}}|||09. Invention No. 4 in D Minor, BWV 775.flac{{{5545926}}}|||10. Miayn Surb.flac{{{9337940}}}|||11. Havun Havun, No. 1.flac{{{23178109}}}|||12. Amen Hayr Surb.flac{{{19278627}}}|||13. Invention No. 13 in A Minor, BWV 784.flac{{{9443270}}}|||14. Violinsonata No. 3 in C Major, BWV 1005 Largo.flac{{{17665168}}}|||15. Hamenayni, No. 1.flac{{{3995449}}}|||16. Havun Havun, No. 2.flac{{{13951301}}}|||17. Hamenayni, No. 2.flac{{{3695640}}}|||18. Sirt Im Sasani, Act 1 and 2.flac{{{19628146}}}|||19. Invention No. 14 in B Major, BWV 785.flac{{{8299909}}}|||20. Avetis Tsnndyan.flac{{{3411121}}}|||21. Aysor Dzaynn Hayrakan.flac{{{13089701}}}|||22. Preludio Aysor dzaynn Hayrakan.flac{{{23071798}}}|||23. Orhnutyun Eric Mankanc.flac{{{16656227}}}|||cover.jpg{{{142475}}}",
+            "filePath": "Lilit Tonoyan & Davit Melkonyan - Amen Hayr Surb (2018)",
+            "username": "JaneDigby"
+          }
+        ]
+      }
+    },
+    {
+      "tracker": "orpheus",
+      "params": {
+        "action": "browse",
+        "groupname": "Amen Hayr Surb: Armenian Scred Music, Johann Sebastian Bach",
+        "format": "FLAC",
+        "group_results": 1,
+        "page": 1
+      },
+      "response": {
+        "currentPage": 1,
+        "pages": 1,
+        "results": [
+          {
+            "groupId": "605334",
+            "groupName": "Amen Hayr Surb: Armenian Scred Music, Johann Sebastian Bach",
+            "artist": "Johann Sebastian Bach performed by Davit Melkonyan and Lilit Tonoyan",
+            "cover": "https://ptpimg.me/l8uyqx.jpg",
+            "tags": [
+              "classical",
+              "baroque.era"
+            ],
+            "bookmarked": false,
+            "vanityHouse": false,
+            "groupYear": 2018,
+            "releaseType": "Album",
+            "groupTime": "2020-05-21 14:07:36",
+            "maxSize": 351376867,
+            "totalSnatched": 6,
+            "totalSeeders": 3,
+            "totalLeechers": 0,
+            "torrents": [
+              {
+                "torrentId": 1356749,
+                "editionId": 1,
+                "artists": [
+                  {
+                    "id": 535023,
+                    "aliasid": 558433,
+                    "artist": {
+                      "id": 535023
+                    },
+                    "name": "Davit Melkonyan"
+                  },
+                  {
+                    "id": 546977,
+                    "aliasid": 571868,
+                    "artist": {
+                      "id": 546977
+                    },
+                    "name": "Lilit Tonoyan"
+                  }
+                ],
+                "remasterYear": 2018,
+                "remasterRecordLabel": "Kaleidos",
+                "remasterCatalogueNumber": "",
+                "remasterTitle": "",
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "Lossless",
+                "hasLog": false,
+                "logScore": 0,
+                "hasCue": false,
+                "scene": false,
+                "vanityHouse": false,
+                "fileCount": 24,
+                "time": "2020-05-21 14:07:36",
+                "size": 351376867,
+                "snatches": 6,
+                "seeders": 3,
+                "leechers": 0,
+                "isFreeleech": false,
+                "isNeutralLeech": false,
+                "isPersonalFreeleech": false,
+                "canUseToken": true,
+                "hasSnatched": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "tracker": "orpheus",
+      "params": {
+        "action": "torrentgroup",
+        "id": "605334"
+      },
+      "response": {
+        "group": {
+          "wikiBody": "<span class=\"size5\"><strong><a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Amen Hayr Surb</strong></span><br>\n<br>\n<strong>Year:</strong> 2018-02-23<br>\n<strong>Genre:</strong> <a href=\"/torrents.php?taglist=Classical\">Classical</a><br>\n<br>\n<span class=\"size4\"><strong>Tracklist</strong></span><br>\n<strong>1.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Sirt Im Sasani, Act 1 <span style=\"font-style: italic;\">(02:01)</span><br>\n<strong>2.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Ter Voghormea <span style=\"font-style: italic;\">(05:51)</span><br>\n<strong>3.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Vor Nshanav Amenahaght <span style=\"font-style: italic;\">(03:05)</span><br>\n<strong>4.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Invention No. 11 in G Minor, BWV 782 <span style=\"font-style: italic;\">(01:48)</span><br>\n<strong>5.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Zorutyun Surb Khachi <span style=\"font-style: italic;\">(03:47)</span><br>\n<strong>6.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Nayeac Sirov <span style=\"font-style: italic;\">(03:58)</span><br>\n<strong>7.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Ov Zarmanali <span style=\"font-style: italic;\">(04:07)</span><br>\n<strong>8.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Sarabande in D Minor, BWV 1004 <span style=\"font-style: italic;\">(04:22)</span><br>\n<strong>9.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Invention No. 4 in D Minor, BWV 775 <span style=\"font-style: italic;\">(00:54)</span><br>\n<strong>10.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Miayn Surb <span style=\"font-style: italic;\">(01:48)</span><br>\n<strong>11.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Havun Havun, No. 1 <span style=\"font-style: italic;\">(04:14)</span><br>\n<strong>12.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Amen Hayr Surb <span style=\"font-style: italic;\">(03:41)</span><br>\n<strong>13.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Invention No. 13 in A Minor, BWV 784 <span style=\"font-style: italic;\">(01:35)</span><br>\n<strong>14.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Violinsonata No. 3 in C Major, BWV 1005: Largo <span style=\"font-style: italic;\">(03:13)</span><br>\n<strong>15.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Hamenayni, No. 1 <span style=\"font-style: italic;\">(00:46)</span><br>\n<strong>16.</strong> <a href=\"artist.php?artistname=Davit+Melkonyan\">Davit Melkonyan</a> – Havun Havun, No. 2 <span style=\"font-style: italic;\">(02:56)</span><br>\n<strong>17.</strong> <a href=\"artist.php?artistname=Davit+Melkonyan\">Davit Melkonyan</a> – Hamenayni, No. 2 <span style=\"font-style: italic;\">(00:50)</span><br>\n<strong>18.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Sirt Im Sasani, Act 1 and 2 <span style=\"font-style: italic;\">(03:54)</span><br>\n<strong>19.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Invention No. 14 in B Major, BWV 785 <span style=\"font-style: italic;\">(01:27)</span><br>\n<strong>20.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Avetis Tsnndyan <span style=\"font-style: italic;\">(00:32)</span><br>\n<strong>21.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Aysor Dzaynn Hayrakan <span style=\"font-style: italic;\">(02:03)</span><br>\n<strong>22.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan+%26+Davit+Melkonyan\">Lilit Tonoyan &amp; Davit Melkonyan</a> – Preludio: Aysor dzaynn Hayrakan <span style=\"font-style: italic;\">(03:41)</span><br>\n<strong>23.</strong> <a href=\"artist.php?artistname=Lilit+Tonoyan\">Lilit Tonoyan</a> – Orhnutyun Eric Mankanc <span style=\"font-style: italic;\">(03:09)</span><br>\n<br>\n<strong>Total length:</strong> 01:03:42<br>\n<br>\nMore information: <a rel=\"noreferrer\" target=\"_blank\" href=\"https://itunes.apple.com/us/album/amen-hayr-surb/1359030266?uo=4\">https://itunes.apple.com/us/album/amen-hayr-surb/1359030266?uo=4</a>",
+          "wikiBBcode": "[size=5][b][artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Amen Hayr Surb[/b][/size]\n\n[b]Year:[/b] 2018-02-23\n[b]Genre:[/b] [url=https://orpheus.network/torrents.php?taglist=Classical]Classical[/url]\n\n[size=4][b]Tracklist[/b][/size]\n[b]1.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Sirt Im Sasani, Act 1 [i](02:01)[/i]\n[b]2.[/b] [artist]Lilit Tonoyan[/artist] – Ter Voghormea [i](05:51)[/i]\n[b]3.[/b] [artist]Lilit Tonoyan[/artist] – Vor Nshanav Amenahaght [i](03:05)[/i]\n[b]4.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Invention No. 11 in G Minor, BWV 782 [i](01:48)[/i]\n[b]5.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Zorutyun Surb Khachi [i](03:47)[/i]\n[b]6.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Nayeac Sirov [i](03:58)[/i]\n[b]7.[/b] [artist]Lilit Tonoyan[/artist] – Ov Zarmanali [i](04:07)[/i]\n[b]8.[/b] [artist]Lilit Tonoyan[/artist] – Sarabande in D Minor, BWV 1004 [i](04:22)[/i]\n[b]9.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Invention No. 4 in D Minor, BWV 775 [i](00:54)[/i]\n[b]10.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Miayn Surb [i](01:48)[/i]\n[b]11.[/b] [artist]Lilit Tonoyan[/artist] – Havun Havun, No. 1 [i](04:14)[/i]\n[b]12.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Amen Hayr Surb [i](03:41)[/i]\n[b]13.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Invention No. 13 in A Minor, BWV 784 [i](01:35)[/i]\n[b]14.[/b] [artist]Lilit Tonoyan[/artist] – Violinsonata No. 3 in C Major, BWV 1005: Largo [i](03:13)[/i]\n[b]15.[/b] [artist]Lilit Tonoyan[/artist] – Hamenayni, No. 1 [i](00:46)[/i]\n[b]16.[/b] [artist]Davit Melkonyan[/artist] – Havun Havun, No. 2 [i](02:56)[/i]\n[b]17.[/b] [artist]Davit Melkonyan[/artist] – Hamenayni, No. 2 [i](00:50)[/i]\n[b]18.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Sirt Im Sasani, Act 1 and 2 [i](03:54)[/i]\n[b]19.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Invention No. 14 in B Major, BWV 785 [i](01:27)[/i]\n[b]20.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Avetis Tsnndyan [i](00:32)[/i]\n[b]21.[/b] [artist]Lilit Tonoyan[/artist] – Aysor Dzaynn Hayrakan [i](02:03)[/i]\n[b]22.[/b] [artist]Lilit Tonoyan & Davit Melkonyan[/artist] – Preludio: Aysor dzaynn Hayrakan [i](03:41)[/i]\n[b]23.[/b] [artist]Lilit Tonoyan[/artist] – Orhnutyun Eric Mankanc [i](03:09)[/i]\n\n[b]Total length:[/b] 01:03:42\n\nMore information: [url]https://itunes.apple.com/us/album/amen-hayr-surb/1359030266?uo=4[/url]",
+          "wikiImage": "https://ptpimg.me/l8uyqx.jpg",
+          "proxyImage": "https://imgcache.opsfet.ch/i/full/I3cPdXzVX68JiEqB/aHR0cHM6Ly9wdHBpbWcubWUvbDh1eXF4LmpwZw",
+          "id": 605334,
+          "name": "Amen Hayr Surb: Armenian Scred Music, Johann Sebastian Bach",
+          "year": 2018,
+          "releaseType": 1,
+          "releaseTypeName": "Album",
+          "categoryId": 1,
+          "categoryName": "Music",
+          "time": "2020-05-21 14:07:36",
+          "vanityHouse": false,
+          "isBookmarked": false,
+          "tags": [
+            "classical",
+            "baroque.era"
+          ],
+          "musicInfo": {
+            "artists": [
+              {
+                "id": 535023,
+                "aliasid": 558433,
+                "artist": {
+                  "id": 535023
+                },
+                "name": "Davit Melkonyan"
+              },
+              {
+                "id": 546977,
+                "aliasid": 571868,
+                "artist": {
+                  "id": 546977
+                },
+                "name": "Lilit Tonoyan"
+              }
+            ],
+            "with": [],
+            "remixedBy": [],
+            "composers": [
+              {
+                "id": 10,
+                "aliasid": 2402,
+                "artist": {
+                  "id": 10
+                },
+                "name": "Johann Sebastian Bach"
+              }
+            ],
+            "conductor": [],
+            "dj": [],
+            "producer": [],
+            "arranger": []
+          }
+        },
+        "torrents": [
+          {
+            "id": 1356749,
+            "media": "WEB",
+            "format": "FLAC",
+            "encoding": "Lossless",
+            "remasterYear": 2018,
+            "remasterTitle": "",
+            "remasterRecordLabel": "Kaleidos",
+            "remasterCatalogueNumber": "",
+            "scene": false,
+            "hasLog": false,
+            "hasCue": false,
+            "logScore": 0,
+            "logChecksum": false,
+            "logCount": 0,
+            "ripLogIds": [],
+            "fileCount": 24,
+            "size": 351376867,
+            "seeders": 3,
+            "leechers": 0,
+            "snatched": 6,
+            "freeTorrent": "Normal",
+            "freeReason": "Normal",
+            "reported": false,
+            "trumpable": false,
+            "trumpable_reasons": [],
+            "time": "2020-05-21 14:07:36",
+            "description": "",
+            "fileList": "01. Sirt Im Sasani, Act 1.flac{{{9961997}}}|||02. Ter Voghormea.flac{{{32818982}}}|||03. Vor Nshanav Amenahaght.flac{{{16282024}}}|||04. Invention No. 11 in G Minor, BWV 782.flac{{{11069080}}}|||05. Zorutyun Surb Khachi.flac{{{20687750}}}|||06. Nayeac Sirov.flac{{{22908672}}}|||07. Ov Zarmanali.flac{{{22781487}}}|||08. Sarabande in D Minor, BWV 1004.flac{{{24476068}}}|||09. Invention No. 4 in D Minor, BWV 775.flac{{{5545926}}}|||10. Miayn Surb.flac{{{9337940}}}|||11. Havun Havun, No. 1.flac{{{23178109}}}|||12. Amen Hayr Surb.flac{{{19278627}}}|||13. Invention No. 13 in A Minor, BWV 784.flac{{{9443270}}}|||14. Violinsonata No. 3 in C Major, BWV 1005 Largo.flac{{{17665168}}}|||15. Hamenayni, No. 1.flac{{{3995449}}}|||16. Havun Havun, No. 2.flac{{{13951301}}}|||17. Hamenayni, No. 2.flac{{{3695640}}}|||18. Sirt Im Sasani, Act 1 and 2.flac{{{19628146}}}|||19. Invention No. 14 in B Major, BWV 785.flac{{{8299909}}}|||20. Avetis Tsnndyan.flac{{{3411121}}}|||21. Aysor Dzaynn Hayrakan.flac{{{13089701}}}|||22. Preludio Aysor dzaynn Hayrakan.flac{{{23071798}}}|||23. Orhnutyun Eric Mankanc.flac{{{16656227}}}|||cover.jpg{{{142475}}}",
+            "filePath": "Lilit Tonoyan & Davit Melkonyan - Amen Hayr Surb (2018)",
+            "username": "JaneDigby"
+          }
+        ]
+      }
+    },
+    {
+      "tracker": "redacted",
+      "params": {
+        "action": "artist",
+        "artistname": "Johann Sebastian Bach performed by Davit Melkonyan and Lilit Tonoyan"
+      },
+      "notFound": true
+    },
+    {
+      "tracker": "redacted",
+      "params": {
+        "action": "browse",
+        "artistname": "Johann Sebastian Bach performed by Davit Melkonyan and Lilit Tonoyan",
+        "page": 1
+      },
+      "response": {
+        "results": [],
+        "youMightLike": []
+      }
+    },
+    {
+      "tracker": "redacted",
+      "params": {
+        "action": "artist",
+        "artistname": "Davit Melkonyan"
+      },
+      "response": {
+        "id": 568379,
+        "name": "Davit Melkonyan",
+        "notificationsEnabled": false,
+        "hasBookmarked": false,
+        "image": "",
+        "body": "",
+        "vanityHouse": false,
+        "tags": [
+          {
+            "name": "classical",
+            "count": 6
+          },
+          {
+            "name": "fusion",
+            "count": 1
+          },
+          {
+            "name": "traditional",
+            "count": 2
+          },
+          {
+            "name": "armenian",
+            "count": 1
+          },
+          {
+            "name": "romantic.era",
+            "count": 1
+          },
+          {
+            "name": "violin",
+            "count": 1
+          },
+          {
+            "name": "baroque.era",
+            "count": 1
+          },
+          {
+            "name": "violin.solo",
+            "count": 1
+          },
+          {
+            "name": "cello",
+            "count": 1
+          }
+        ],
+        "similarArtists": [],
+        "statistics": {
+          "numGroups": 6,
+          "numTorrents": 11,
+          "numSeeders": 42,
+          "numLeechers": 0,
+          "numSnatches": 115
+        },
+        "torrentgroup": [
+          {
+            "groupId": 2337413,
+            "groupName": "Krunk &#8211; Armenian Secular Music",
+            "groupYear": 2024,
+            "groupRecordLabel": "",
+            "groupCatalogueNumber": "",
+            "groupCategoryID": 1,
+            "tags": [
+              "classical",
+              "fusion",
+              "traditional",
+              "armenian"
+            ],
+            "releaseType": 1024,
+            "wikiImage": "https://redacted.sh/i/w3mv4RUH4Mc.jpg",
+            "groupVanityHouse": false,
+            "hasBookmarked": false,
+            "artists": [
+              {
+                "id": 738207,
+                "name": "Lilit Tonoyan",
+                "aliasid": 761542
+              }
+            ],
+            "extendedArtists": {
+              "1": [
+                {
+                  "id": 738207,
+                  "name": "Lilit Tonoyan",
+                  "aliasid": 761542
+                }
+              ],
+              "2": [
+                {
+                  "id": 1686094,
+                  "name": "André Meisner",
+                  "aliasid": 1887802
+                },
+                {
+                  "id": 568379,
+                  "name": "Davit Melkonyan",
+                  "aliasid": 582820
+                },
+                {
+                  "id": 663431,
+                  "name": "Giuseppe Mautone",
+                  "aliasid": 681951
+                }
+              ],
+              "3": null,
+              "4": [
+                {
+                  "id": 1686095,
+                  "name": "Gabriel Yeranyan",
+                  "aliasid": 1887803
+                },
+                {
+                  "id": 1015116,
+                  "name": "Sayat Nova",
+                  "aliasid": 1048822
+                },
+                {
+                  "id": 914792,
+                  "name": "Traditional",
+                  "aliasid": 945909
+                },
+                {
+                  "id": 1686096,
+                  "name": "Vaspurakan",
+                  "aliasid": 1887804
+                }
+              ],
+              "5": null,
+              "6": null,
+              "7": null
+            },
+            "torrent": [
+              {
+                "id": 5076335,
+                "groupId": 2337413,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "24bit Lossless",
+                "remasterYear": 2024,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Kaleidos",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 25,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 1526267703,
+                "leechers": 0,
+                "seeders": 4,
+                "snatched": 6,
+                "time": "2024-09-18 08:10:17",
+                "hasFile": 5076335
+              },
+              {
+                "id": 5076334,
+                "groupId": 2337413,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "Lossless",
+                "remasterYear": 2024,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Kaleidos",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 25,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 398045686,
+                "leechers": 0,
+                "seeders": 5,
+                "snatched": 13,
+                "time": "2024-09-18 08:09:33",
+                "hasFile": 5076334
+              }
+            ]
+          },
+          {
+            "groupId": 1439986,
+            "groupName": "Antoine Reicha: Symphonies Concertantes",
+            "groupYear": 2020,
+            "groupRecordLabel": "",
+            "groupCatalogueNumber": "",
+            "groupCategoryID": 1,
+            "tags": [
+              "classical"
+            ],
+            "releaseType": 1,
+            "wikiImage": "https://redacted.sh/i/cbTQP4imCms.jpg",
+            "groupVanityHouse": false,
+            "hasBookmarked": false,
+            "artists": [
+              {
+                "id": 173757,
+                "name": "Alexis Kossenko",
+                "aliasid": 174439
+              },
+              {
+                "id": 553565,
+                "name": "Chouchane Siranossian",
+                "aliasid": 567238
+              },
+              {
+                "id": 63112,
+                "name": "Christophe Coin",
+                "aliasid": 63220
+              },
+              {
+                "id": 568379,
+                "name": "Davit Melkonyan",
+                "aliasid": 582820
+              },
+              {
+                "id": 698466,
+                "name": "Gli Angeli Genève",
+                "aliasid": 719301
+              }
+            ],
+            "extendedArtists": {
+              "1": [
+                {
+                  "id": 173757,
+                  "name": "Alexis Kossenko",
+                  "aliasid": 174439
+                },
+                {
+                  "id": 553565,
+                  "name": "Chouchane Siranossian",
+                  "aliasid": 567238
+                },
+                {
+                  "id": 63112,
+                  "name": "Christophe Coin",
+                  "aliasid": 63220
+                },
+                {
+                  "id": 568379,
+                  "name": "Davit Melkonyan",
+                  "aliasid": 582820
+                },
+                {
+                  "id": 698466,
+                  "name": "Gli Angeli Genève",
+                  "aliasid": 719301
+                }
+              ],
+              "2": null,
+              "3": null,
+              "4": [
+                {
+                  "id": 109543,
+                  "name": "Antoine Reicha",
+                  "aliasid": 46330
+                }
+              ],
+              "5": [
+                {
+                  "id": 152621,
+                  "name": "Stephan MacLeod",
+                  "aliasid": 153225
+                }
+              ],
+              "6": null,
+              "7": null
+            },
+            "torrent": [
+              {
+                "id": 3062327,
+                "groupId": 1439986,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "24bit Lossless",
+                "remasterYear": 2020,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 7,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 1340960677,
+                "leechers": 0,
+                "seeders": 2,
+                "snatched": 11,
+                "time": "2020-12-04 11:35:07",
+                "hasFile": 3062327
+              },
+              {
+                "id": 3074809,
+                "groupId": 1439986,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "Lossless",
+                "remasterYear": 2020,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Claves Records",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 8,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 337960202,
+                "leechers": 0,
+                "seeders": 6,
+                "snatched": 28,
+                "time": "2020-12-15 16:25:15",
+                "hasFile": 3074809
+              },
+              {
+                "id": 3075774,
+                "groupId": 1439986,
+                "media": "WEB",
+                "format": "MP3",
+                "encoding": "320",
+                "remasterYear": 2020,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Claves Records",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 8,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 173343870,
+                "leechers": 0,
+                "seeders": 1,
+                "snatched": 0,
+                "time": "2020-12-16 05:13:43",
+                "hasFile": 3075774
+              },
+              {
+                "id": 3075772,
+                "groupId": 1439986,
+                "media": "WEB",
+                "format": "MP3",
+                "encoding": "V0 (VBR)",
+                "remasterYear": 2020,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Claves Records",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 8,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 130812496,
+                "leechers": 0,
+                "seeders": 1,
+                "snatched": 0,
+                "time": "2020-12-16 05:12:24",
+                "hasFile": 3075772
+              }
+            ]
+          },
+          {
+            "groupId": 918671,
+            "groupName": "Tartini: Sonate, Op. 1",
+            "groupYear": 2018,
+            "groupRecordLabel": "Ricercar",
+            "groupCatalogueNumber": "RIC 391",
+            "groupCategoryID": 1,
+            "tags": [
+              "classical"
+            ],
+            "releaseType": 1024,
+            "wikiImage": "https://redacted.sh/i/FG8-chFKaKc.jpg",
+            "groupVanityHouse": false,
+            "hasBookmarked": false,
+            "artists": [
+              {
+                "id": 763722,
+                "name": "Evgeny Sviridov",
+                "aliasid": 788381
+              }
+            ],
+            "extendedArtists": {
+              "1": [
+                {
+                  "id": 763722,
+                  "name": "Evgeny Sviridov",
+                  "aliasid": 788381
+                }
+              ],
+              "2": [
+                {
+                  "id": 568379,
+                  "name": "Davit Melkonyan",
+                  "aliasid": 582820
+                },
+                {
+                  "id": 763723,
+                  "name": "Stanislav Gres",
+                  "aliasid": 788382
+                }
+              ],
+              "3": null,
+              "4": [
+                {
+                  "id": 24503,
+                  "name": "Giuseppe Tartini",
+                  "aliasid": 24525
+                }
+              ],
+              "5": null,
+              "6": null,
+              "7": null
+            },
+            "torrent": [
+              {
+                "id": 1976811,
+                "groupId": 918671,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "24bit Lossless",
+                "remasterYear": 2018,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Ricercar",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 22,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 1359388067,
+                "leechers": 0,
+                "seeders": 6,
+                "snatched": 17,
+                "time": "2018-09-26 12:29:52",
+                "hasFile": 1976811
+              }
+            ]
+          },
+          {
+            "groupId": 892971,
+            "groupName": "In Time (Violin Concerto &amp; Octet)",
+            "groupYear": 2018,
+            "groupRecordLabel": "Alpha",
+            "groupCatalogueNumber": "",
+            "groupCategoryID": 1,
+            "tags": [
+              "classical",
+              "romantic.era"
+            ],
+            "releaseType": 1024,
+            "wikiImage": "https://redacted.sh/i/iJueQPg4qDc.jpg",
+            "groupVanityHouse": false,
+            "hasBookmarked": false,
+            "artists": [
+              {
+                "id": 170170,
+                "name": "Anima Eterna Brugge",
+                "aliasid": 143243
+              },
+              {
+                "id": 553565,
+                "name": "Chouchane Siranossian",
+                "aliasid": 567238
+              }
+            ],
+            "extendedArtists": {
+              "1": [
+                {
+                  "id": 170170,
+                  "name": "Anima Eterna Brugge",
+                  "aliasid": 143243
+                },
+                {
+                  "id": 553565,
+                  "name": "Chouchane Siranossian",
+                  "aliasid": 567238
+                }
+              ],
+              "2": [
+                {
+                  "id": 500254,
+                  "name": "Astrig Siranossian",
+                  "aliasid": 509005
+                },
+                {
+                  "id": 745288,
+                  "name": "Balázs Bozzai",
+                  "aliasid": 769246
+                },
+                {
+                  "id": 469706,
+                  "name": "Bernadette Verhagen",
+                  "aliasid": 477439
+                },
+                {
+                  "id": 568379,
+                  "name": "Davit Melkonyan",
+                  "aliasid": 582820
+                },
+                {
+                  "id": 745290,
+                  "name": "Katya Polin",
+                  "aliasid": 769248
+                },
+                {
+                  "id": 745289,
+                  "name": "Nicolas Mazzoleni",
+                  "aliasid": 769247
+                }
+              ],
+              "3": null,
+              "4": [
+                {
+                  "id": 11401,
+                  "name": "Felix Mendelssohn",
+                  "aliasid": 11403
+                }
+              ],
+              "5": [
+                {
+                  "id": 745291,
+                  "name": "Jakob Lehmann",
+                  "aliasid": 769249
+                }
+              ],
+              "6": null,
+              "7": null
+            },
+            "torrent": [
+              {
+                "id": 6070364,
+                "groupId": 892971,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "24bit Lossless",
+                "remasterYear": 2018,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Alpha",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 10,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 1086187229,
+                "leechers": 0,
+                "seeders": 1,
+                "snatched": 0,
+                "time": "2026-02-11 15:09:49",
+                "hasFile": 6070364
+              },
+              {
+                "id": 1923516,
+                "groupId": 892971,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "Lossless",
+                "remasterYear": 2018,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Alpha",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 9,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 295813277,
+                "leechers": 0,
+                "seeders": 7,
+                "snatched": 28,
+                "time": "2018-08-24 18:22:44",
+                "hasFile": 1923516
+              }
+            ]
+          },
+          {
+            "groupId": 882245,
+            "groupName": "Amen Hayr Surb: Armenian Sacred Music, Johann Sebastian Bach",
+            "groupYear": 2018,
+            "groupRecordLabel": "Kaleidos",
+            "groupCatalogueNumber": "",
+            "groupCategoryID": 1,
+            "tags": [
+              "classical",
+              "violin",
+              "traditional",
+              "baroque.era",
+              "violin.solo"
+            ],
+            "releaseType": 1,
+            "wikiImage": "https://redacted.sh/i/5pMMZTEPLVA.jpg",
+            "groupVanityHouse": false,
+            "hasBookmarked": false,
+            "artists": [
+              {
+                "id": 568379,
+                "name": "Davit Melkonyan",
+                "aliasid": 582820
+              },
+              {
+                "id": 738207,
+                "name": "Lilit Tonoyan",
+                "aliasid": 761542
+              }
+            ],
+            "extendedArtists": {
+              "1": [
+                {
+                  "id": 568379,
+                  "name": "Davit Melkonyan",
+                  "aliasid": 582820
+                },
+                {
+                  "id": 738207,
+                  "name": "Lilit Tonoyan",
+                  "aliasid": 761542
+                }
+              ],
+              "2": null,
+              "3": null,
+              "4": [
+                {
+                  "id": 76,
+                  "name": "Johann Sebastian Bach",
+                  "aliasid": 76
+                }
+              ],
+              "5": null,
+              "6": null,
+              "7": null
+            },
+            "torrent": [
+              {
+                "id": 4453156,
+                "groupId": 882245,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "Lossless",
+                "remasterYear": 2018,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "Kaleidos",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 24,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 351376867,
+                "leechers": 0,
+                "seeders": 1,
+                "snatched": 2,
+                "time": "2023-09-25 12:11:13",
+                "hasFile": 4453156
+              }
+            ]
+          },
+          {
+            "groupId": 638328,
+            "groupName": "Cello Concertos Nos. 1 &amp; 5",
+            "groupYear": 2016,
+            "groupRecordLabel": "CPO Records",
+            "groupCatalogueNumber": "",
+            "groupCategoryID": 1,
+            "tags": [
+              "classical",
+              "cello"
+            ],
+            "releaseType": 1,
+            "wikiImage": "https://redacted.sh/i/Fn3TtlqccOM.jpg",
+            "groupVanityHouse": false,
+            "hasBookmarked": false,
+            "artists": [
+              {
+                "id": 568379,
+                "name": "Davit Melkonyan",
+                "aliasid": 582820
+              },
+              {
+                "id": 326281,
+                "name": "Kölner Akademie",
+                "aliasid": 329745
+              }
+            ],
+            "extendedArtists": {
+              "1": [
+                {
+                  "id": 568379,
+                  "name": "Davit Melkonyan",
+                  "aliasid": 582820
+                },
+                {
+                  "id": 326281,
+                  "name": "Kölner Akademie",
+                  "aliasid": 329745
+                }
+              ],
+              "2": null,
+              "3": null,
+              "4": [
+                {
+                  "id": 150846,
+                  "name": "Sigmund Romberg",
+                  "aliasid": 151447
+                }
+              ],
+              "5": [
+                {
+                  "id": 326282,
+                  "name": "Michael Alexander Willens",
+                  "aliasid": 329746
+                }
+              ],
+              "6": null,
+              "7": null
+            },
+            "torrent": [
+              {
+                "id": 1365031,
+                "groupId": 638328,
+                "media": "WEB",
+                "format": "FLAC",
+                "encoding": "Lossless",
+                "remasterYear": 2016,
+                "remastered": true,
+                "remasterTitle": "",
+                "remasterRecordLabel": "CPO Records",
+                "scene": false,
+                "hasLog": false,
+                "hasCue": false,
+                "logScore": 0,
+                "fileCount": 8,
+                "freeTorrent": false,
+                "isNeutralleech": false,
+                "isFreeload": false,
+                "size": 298221712,
+                "leechers": 0,
+                "seeders": 8,
+                "snatched": 10,
+                "time": "2017-09-20 07:15:21",
+                "hasFile": 1365031
+              }
+            ]
+          }
+        ],
+        "requests": []
+      }
+    }
+  ]
+}

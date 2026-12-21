@@ -116,8 +116,8 @@ async function writeRun(job, options) {
   const previous = await readRun(job.id);
   const savedBarcodes = new Map();
   if (previous) {
-    for (const list of ["results", "differences", "excluded", "unverified", "candidates"]) {
-      for (const album of previous[list] || []) {
+  for (const list of ["results", "differences", "excluded", "unverified", "possibleDuplicates", "candidates"]) {
+    for (const album of previous[list] || []) {
         if (album.upc) savedBarcodes.set(`${album.streamingSource || "Deezer"}:${album.id}`, album);
       }
     }
@@ -138,7 +138,7 @@ async function writeRun(job, options) {
       background: Boolean(options.background),
     },
   };
-  for (const list of ["results", "differences", "excluded", "unverified", "candidates"]) {
+  for (const list of ["results", "differences", "excluded", "unverified", "possibleDuplicates", "candidates"]) {
     if (!Array.isArray(record[list])) continue;
     record[list] = record[list].map((album) => {
       const saved = savedBarcodes.get(`${album.streamingSource || "Deezer"}:${album.id}`);
@@ -314,8 +314,8 @@ export function deleteRun(id) {
 }
 
 function regroupCheckedAlbums(run) {
-  const moved = { results: [], differences: [], excluded: [], unverified: [] };
-  for (const list of ["results", "differences", "excluded", "unverified"]) {
+  const moved = { results: [], differences: [], excluded: [], unverified: [], possibleDuplicates: [] };
+  for (const list of ["results", "differences", "excluded", "unverified", "possibleDuplicates"]) {
     for (const album of run[list] || []) {
       if (!album.recheckedAt) {
         moved[list].push(album);
@@ -325,6 +325,7 @@ function regroupCheckedAlbums(run) {
       if (isTrackerDifference(album)) moved.differences.push(album);
       else if (checks.some((check) => check.status === "found")) moved.excluded.push(album);
       else if (checks.some((check) => check.status === "error")) moved.unverified.push(album);
+      else if (checks.some((check) => check.status === "review" && !check.notDuplicate)) moved.possibleDuplicates.push(album);
       else moved.results.push(album);
     }
   }
@@ -332,12 +333,13 @@ function regroupCheckedAlbums(run) {
   run.differences = moved.differences;
   run.excluded = moved.excluded;
   run.unverified = moved.unverified;
+  run.possibleDuplicates = moved.possibleDuplicates;
   delete run.missingFlac;
   applyResultViews(run);
 }
 
 export function applyRecheckToRun(run, updates) {
-  for (const list of ["results", "differences", "excluded", "unverified"]) {
+  for (const list of ["results", "differences", "excluded", "unverified", "possibleDuplicates"]) {
     for (const album of run[list] || []) {
       const update = updates.get(markKey(album));
       if (!update) continue;

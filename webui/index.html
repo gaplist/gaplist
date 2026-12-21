@@ -19,6 +19,7 @@
     <nav class="nav" aria-label="Pages">
       <a href="/" class="active" aria-current="page">Discover</a>
       <a href="/compare" data-compare-link hidden>Compare</a>
+      <a href="/uploads" data-uploads-link hidden>Uploads</a>
       <a href="/lists">Lists</a>
       <a href="/history">History</a>
       <a href="/settings">Settings</a>
@@ -140,6 +141,7 @@
         <div id="stat-differences-box" hidden><span id="stat-differences">0</span><small>Differences</small></div>
         <div><span id="stat-excluded">0</span><small>Excluded</small></div>
         <div><span id="stat-unverified">0</span><small>Unverified</small></div>
+        <div id="stat-possible-box" hidden><span id="stat-possible">0</span><small>Possible duplicates</small></div>
       </div>
     </section>
 
@@ -151,6 +153,7 @@
           <button type="button" class="tab" data-list="excluded" role="tab" aria-selected="false">Excluded <span id="tab-excluded">0</span></button>
           <button type="button" class="tab" data-list="missing-flac" role="tab" aria-selected="false" hidden>Missing FLAC <span id="tab-missing-flac">0</span></button>
           <button type="button" class="tab" data-list="unverified" role="tab" aria-selected="false">Unverified <span id="tab-unverified">0</span></button>
+          <button type="button" class="tab" data-list="possible-duplicates" role="tab" aria-selected="false" hidden>Possible duplicates <span id="tab-possible">0</span></button>
         </div>
         <div class="results-view">
           <div class="view-toggle" role="group" aria-label="Result layout">
@@ -243,6 +246,7 @@
   </main>
 
   <script src="/dialog.js"></script>
-  <script src="/app.js?v=upload-checks-1"></script>
+  <script src="/lookup-trace.js?v=lookup-trace-1"></script>
+  <script src="/app.js?v=lookup-trace-1"></script>
 </body>
 </html>

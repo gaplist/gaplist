@@ -2,7 +2,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { GazelleClient, TRACKERS } from "./gazelle.js";
-import { lookupAlbum, hasPendingJobs, splitArtistNames } from "./jobs.js";
+import { lookupAlbumWithTrace, hasPendingJobs, splitArtistNames } from "./jobs.js";
+import { decodeEntities } from "./match.js";
+import { traceForResult } from "./lookup-trace.js";
+import { distinctiveTrackNames } from "./torrent-download.js";
 import { readConfig } from "./config.js";
 import { DATA_DIR } from "./paths.js";
 import { isUncertainCheck } from "./results.js";
@@ -10,7 +13,7 @@ import { yearInRange } from "./deezer.js";
 import { comparisonRestriction } from "./upload-rules.js";
 import { checkGeneratedContent, sourceStoreLinks } from "./generated-content.js";
 import { annotateUploadChecks } from "./upload-checks.js";
-import { ensureBlocklistFile } from "./upload-blocklist.js";
+import { blocklistMatches, ensureBlocklistFile } from "./upload-blocklist.js";
 import {
   checkCatalogue,
   discogsToken,
@@ -19,21 +22,6 @@ import {
   summarizeArtistHistory,
 } from "./trust-checks.js";
 import { log, logError, shortId, duration, count } from "./log.js";
-function decodeCodePoint(entity, code) {
-  return code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : entity;
-}
-
-function decodeEntities(value) {
-  return String(value ?? "")
-    .replace(/&#(\d+);/g, (entity, code) => decodeCodePoint(entity, Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (entity, code) => decodeCodePoint(entity, parseInt(code, 16)))
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&");
-}
-
 const RESULT_FILE = path.join(DATA_DIR, "tracker-comparison.json");
 const CHECKED_FILE = path.join(DATA_DIR, "tracker-comparison-checked.json");
 const COMPARE_HISTORY_DIR = path.join(DATA_DIR, "compare-history");
@@ -144,6 +132,7 @@ export async function listComparisonHistory() {
       checked: saved.checked || 0,
       results: Array.isArray(saved.results) ? saved.results.length : 0,
       unverified: Array.isArray(saved.unverified) ? saved.unverified.length : 0,
+      possibleDuplicates: Array.isArray(saved.possibleDuplicates) ? saved.possibleDuplicates.length : 0,
       present: saved.present || 0,
     });
   }
@@ -335,6 +324,7 @@ function publicJob(job) {
     skippedPrevious: job.skippedPrevious,
     present: job.present,
     unverified: filterComparisonReleaseTypes(job).unverified,
+    possibleDuplicates: filterComparisonReleaseTypes(job).possibleDuplicates,
     results: filterComparisonReleaseTypes(job).results,
     hidden: filterComparisonReleaseTypes(job).hidden,
     startedAt: job.startedAt,
@@ -384,7 +374,7 @@ async function readCheckedGroups() {
     if (latest?.options?.source && latest?.options?.target) {
       const pair = comparisonPair(latest.options.source, latest.options.target);
       const previous = Array.isArray(saved[pair]) ? saved[pair] : [];
-      const known = [...(latest.results || []), ...(latest.unverified || [])].map(groupKey);
+      const known = [...(latest.results || []), ...(latest.unverified || []), ...(latest.possibleDuplicates || [])].map(groupKey);
       saved[pair] = [...new Set([...previous, ...known])];
     }
   } catch {
@@ -474,6 +464,7 @@ export function listActiveComparisons() {
         checked: saved.checked || 0,
         results: Array.isArray(saved.results) ? saved.results.length : 0,
         unverified: Array.isArray(saved.unverified) ? saved.unverified.length : 0,
+        possibleDuplicates: Array.isArray(saved.possibleDuplicates) ? saved.possibleDuplicates.length : 0,
         present: saved.present || 0,
       };
     });
@@ -489,6 +480,29 @@ export async function savedComparison(id) {
   if (comparison && await comparisonRemovedFromHistory(comparison)) return null;
   if (comparison && !isSupportedComparison(comparison)) return null;
   return filterComparisonReleaseTypes(comparison);
+}
+
+function comparisonItemKey(item) {
+  return `${item.groupId || ""}:${item.torrentId}`;
+}
+
+export async function markComparisonNotDuplicate(id, key, notDuplicate) {
+  const live = comparisons.get(id);
+  const saved = live || await readComparisonHistory(id);
+  if (!saved) return null;
+  const item = (saved.possibleDuplicates || []).find((entry) => comparisonItemKey(entry) === String(key))
+    || (saved.unverified || []).find((entry) => comparisonItemKey(entry) === String(key) && (entry.review || entry.dupeUncertain));
+  if (!item) return null;
+  item.notDuplicate = Boolean(notDuplicate);
+  item.review = true;
+  if (!Array.isArray(saved.possibleDuplicates)) saved.possibleDuplicates = [];
+  if (!saved.possibleDuplicates.includes(item)) {
+    saved.possibleDuplicates.push(item);
+    saved.unverified = (saved.unverified || []).filter((entry) => entry !== item);
+  }
+  if (live) await saveLatest(live);
+  else await saveComparisonHistory(saved);
+  return savedComparison(id);
 }
 
 export function cancelComparison(id) {
@@ -625,6 +639,7 @@ async function createComparison(input) {
     checkedGroups: [],
     present: 0,
     unverified: [],
+    possibleDuplicates: [],
     results: [],
     startedAt: Date.now(),
     finishedAt: null,
@@ -713,6 +728,7 @@ function filterComparisonReleaseTypes(comparison) {
   };
   const sourceResults = [...(keep(comparison.results) || [])];
   const sourceUnverified = [];
+  const sourcePossible = [...(keep(comparison.possibleDuplicates) || [])];
   for (const item of keep(comparison.unverified) || []) {
     // Releases moved here by an earlier upload-rule check return to the results and are checked again.
     const movedByEarlierCheck = Array.isArray(item.uploadRestriction) && item.reason === item.uploadRestriction.join(" ");
@@ -721,6 +737,8 @@ function filterComparisonReleaseTypes(comparison) {
       if (original.originalReason) original.reason = original.originalReason;
       delete original.originalReason;
       sourceResults.push(original);
+    } else if (item.review || item.dupeUncertain) {
+      sourcePossible.push(item);
     } else {
       sourceUnverified.push(item);
     }
@@ -751,18 +769,35 @@ function filterComparisonReleaseTypes(comparison) {
     if (copy.hidden && !restriction.blocked) hidden.push({ ...copy, hiddenFrom: "unverified" });
     else unverified.push(copy);
   }
+  const possibleDuplicates = [];
+  for (const item of sourcePossible) {
+    const restriction = comparisonRestriction(item, target);
+    const copy = annotate(withUploadWarning({
+      ...item,
+      review: true,
+      reason: item.reason || `Possible duplicate on ${TRACKERS[target]?.name || "the destination tracker"}.`,
+    }, restriction.warnings));
+    if (restriction.blocked) copy.uploadRestriction = restriction.reasons;
+    else delete copy.uploadRestriction;
+    if (copy.hidden && !restriction.blocked) hidden.push({ ...copy, hiddenFrom: "possibleDuplicates" });
+    else possibleDuplicates.push(copy);
+  }
   for (const item of keep(comparison.hidden) || []) {
     const warned = annotate(withUploadWarning(item, comparisonRestriction(item, target).warnings));
     if (warned.hidden) hidden.push(warned);
     else if (item.hiddenFrom === "unverified") {
       const { hiddenFrom, ...restored } = warned;
       unverified.push(restored);
+    } else if (item.hiddenFrom === "possibleDuplicates" || warned.review || warned.dupeUncertain) {
+      const { hiddenFrom, ...restored } = warned;
+      possibleDuplicates.push(restored);
     } else results.push(warned);
   }
   return {
     ...comparison,
     results: Array.isArray(comparison.results) ? results : comparison.results,
     unverified: Array.isArray(comparison.unverified) ? [...unverified, ...restricted] : comparison.unverified,
+    possibleDuplicates,
     hidden,
   };
 }
@@ -887,22 +922,34 @@ export async function loadSourceDetails(client, candidate, signal) {
   if (!merged.catalogueNumber && details.catalogueNumber) merged.catalogueNumber = details.catalogueNumber;
   if (!merged.label && group.recordLabel) merged.label = decodeEntities(String(group.recordLabel));
   if (!merged.catalogueNumber && group.catalogueNumber) merged.catalogueNumber = String(group.catalogueNumber);
+  const fileNames = distinctiveTrackNames(torrent.fileList);
+  if (fileNames.length) merged.fileNames = fileNames;
+  if (group.musicInfo) merged.musicInfo = group.musicInfo;
   return merged;
 }
 
-async function addTrustChecks(item, { targetClient, target, config, signal }) {
-  if (target === "redacted" && item.artist && !/^various( artists)?$/i.test(item.artist)) {
-    try {
-      const releases = await targetClient.artistReleases(item.artist, signal);
-      item.artistHistory = summarizeArtistHistory(releases.groups, item, releases.found);
-    } catch (error) {
-      if (error.name === "AbortError" || signal?.aborted) throw error;
+export async function addTrustChecks(item, { targetClient, target, config, signal }) {
+  const destination = target === "redacted" || target === "orpheus";
+  const blocked = destination && (
+    comparisonRestriction(item, target).blocked
+    || item.generatedContent?.matched
+    || blocklistMatches(item).length > 0
+  );
+  if (destination && !blocked) {
+    if (item.artist && !/^various( artists)?$/i.test(item.artist)) {
+      try {
+        const releases = await targetClient.artistReleases(item.artist, signal);
+        item.artistHistory = summarizeArtistHistory(releases.groups, item, releases.found);
+      } catch (error) {
+        if (error.name === "AbortError" || signal?.aborted) throw error;
+      }
     }
     try {
       item.openRequests = await findOpenRequests(targetClient, item, signal);
     } catch (error) {
       if (error.name === "AbortError" || signal?.aborted) throw error;
       if (error.auth) throw error;
+      item.openRequests = [];
     }
   }
   if (needsCatalogueCheck(item)) {
@@ -1052,16 +1099,23 @@ async function runComparison(job, config) {
       artist: candidate.artist,
       title: candidate.title,
       year: candidate.year,
+      ...(candidate.originalYear ? { originalYear: candidate.originalYear } : {}),
+      ...(candidate.editionYear ? { editionYear: candidate.editionYear } : {}),
       releaseType: candidate.releaseType,
       label: candidate.label,
       media: candidate.media,
       catalogueNumber: candidate.catalogueNumber,
       ...(candidate.upc ? { upc: candidate.upc } : {}),
       ...(candidate.contributors?.length ? { contributors: candidate.contributors } : {}),
+      ...(candidate.fileNames?.length ? { fileNames: candidate.fileNames } : {}),
+      ...(candidate.musicInfo ? { musicInfo: candidate.musicInfo } : {}),
     };
     let match;
+    let trace;
     try {
-      match = await lookupAlbum(targetClient, album, options.threshold, signal);
+      const lookedUp = await lookupAlbumWithTrace(targetClient, album, options.threshold, signal);
+      match = lookedUp.match;
+      trace = lookedUp.trace;
     } catch (error) {
       if (error.name === "AbortError" || signal.aborted) throw error;
       if (error.auth) throw error;
@@ -1079,12 +1133,18 @@ async function runComparison(job, config) {
       artistScore: match?.artistScore ?? null,
     };
     if (!match?.matched && match?.review) {
-      job.unverified.push(await addTrustChecks(await withGeneratedContent({
+      job.possibleDuplicates.push(await addTrustChecks(await withGeneratedContent({
         ...candidate,
+        review: true,
         dupeUncertain: true,
-        reason: `${TRACKERS[options.target].name} has a release by the same artist with the same year and label, but a different title. Check whether it is the same release.`,
+        titleScore: match.titleScore ?? null,
+        artistScore: match.artistScore ?? null,
+        evidence: Array.isArray(match.evidence) ? match.evidence : [],
+        reason: `Possible duplicate on ${TRACKERS[options.target].name}.`,
         targetUrl: match.group?.url || null,
         targetTitle: decodeEntities(match.group?.title || ""),
+        targetGroupId: match.group?.groupId ?? null,
+        trace: traceForResult("review", trace),
       }, options.target, signal), { targetClient, target: options.target, config, signal }));
     } else if (isUncertainCheck(check, album, options.threshold)) {
       job.unverified.push(await addTrustChecks(await withGeneratedContent({
@@ -1093,7 +1153,7 @@ async function runComparison(job, config) {
         targetUrl: match?.group?.url || null,
       }, options.target, signal), { targetClient, target: options.target, config, signal }));
     } else if (!match?.matched) {
-      job.results.push(await addTrustChecks(await withGeneratedContent({ ...candidate, destination: "missing", targetUrl: null, targetFormats: [] }, options.target, signal), { targetClient, target: options.target, config, signal }));
+      job.results.push(await addTrustChecks(await withGeneratedContent({ ...candidate, destination: "missing", targetUrl: null, targetFormats: [], trace: traceForResult("missing", trace) }, options.target, signal), { targetClient, target: options.target, config, signal }));
     } else {
       const formats = Array.isArray(match.group.formats) ? match.group.formats : null;
       if (formats === null || formats.length === 0) {
@@ -1111,6 +1171,7 @@ async function runComparison(job, config) {
           targetUrl: match.group.url || null,
           targetFormats: formats,
           targetTitle: decodeEntities(match.group.title || ""),
+          trace: traceForResult("missing-flac", trace),
         }, options.target, signal), { targetClient, target: options.target, config, signal }));
       }
     }
