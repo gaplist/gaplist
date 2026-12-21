@@ -8,7 +8,7 @@ test("authorization headers follow each tracker's documentation", () => {
   assert.equal(TRACKERS.orpheus.authorization("token abc"), "token abc");
 });
 
-test("Redacted and Orpheus rate limits match RedCurry", () => {
+test("Redacted and Orpheus rate limits follow their request limits", () => {
   assert.equal(TRACKERS.redacted.maxRequests, 10);
   assert.equal(TRACKERS.redacted.windowMs, 10_500);
   assert.equal(TRACKERS.redacted.minGapMs, 0);

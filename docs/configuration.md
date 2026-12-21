@@ -51,6 +51,11 @@ services:
     ports:
       - 3847:3847
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 ```
 
 `ghcr.io/gaplist/gaplist:stable` follows the latest release. `ghcr.io/gaplist/gaplist:master` follows the `master` branch.
