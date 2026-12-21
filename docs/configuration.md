@@ -23,7 +23,7 @@ Keys are stored as plain text in `config.json`, so keep the config folder privat
 
 ## Docker
 
-Copy `.env.example` to `.env` to set a login password.
+To set a login password, create a `.env` file next to `docker-compose.yml` and add `GAPLIST_PASSWORD=your-password`. If you cloned the repository, you can copy `.env.example` to `.env` instead.
 
 | Variable | Default | What it does |
 | --- | --- | --- |

@@ -6,3 +6,5 @@ config/
 .env
 *.log
 server*.log
+gaplist-profile.png
+gaplist-profile.svg

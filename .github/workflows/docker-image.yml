@@ -56,12 +56,21 @@ jobs:
               exit 1
             fi
           fi
+          newest=$(git tag --list | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          highest=$(printf '%s\n%s\n' "$newest" "$version" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          if [ "$highest" != "$version" ]; then
+            echo "$version is older than $newest. Publishing only $image:$version."
+            echo "tags=$image:$version" >> "$GITHUB_OUTPUT"
+            echo "update_stable=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           {
             echo "tags<<EOF"
             echo "$image:$version"
             echo "$image:stable"
             echo "$image:latest"
             echo "EOF"
+            echo "update_stable=true"
           } >> "$GITHUB_OUTPUT"
 
       - name: Log in to GHCR
@@ -86,7 +95,7 @@ jobs:
           tags: ${{ steps.version.outputs.tags }}
 
       - name: Move the stable branch to the release
-        if: (github.event_name == 'release' && github.event.release.prerelease == false) || (github.event_name == 'workflow_dispatch' && github.ref_type == 'tag')
+        if: steps.version.outputs.update_stable == 'true' && ((github.event_name == 'release' && github.event.release.prerelease == false) || (github.event_name == 'workflow_dispatch' && github.ref_type == 'tag'))
         env:
           TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref_name }}
         run: |

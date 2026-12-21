@@ -87,7 +87,13 @@ docker pull ghcr.io/gaplist/gaplist:stable
 
 Open http://127.0.0.1:3847. The first visit walks you through adding tracker access. You can skip it and add keys later on the Settings page.
 
-A login password is optional. To require one, copy `.env.example` to `.env` and set `GAPLIST_PASSWORD`. The Compose file passes that value to the container, and leaving it empty keeps login off.
+A login password is optional. To require one, create a `.env` file next to `docker-compose.yml` with this line, using your own password:
+
+```
+GAPLIST_PASSWORD=your-password
+```
+
+The Compose file passes that value to the container, and leaving it empty keeps login off.
 
 Settings live in `config/config.json`. See [docs/configuration.md](docs/configuration.md) for the settings, ports, and folders.
 
