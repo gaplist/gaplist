@@ -1,5 +1,6 @@
 import { titleSimilarity, artistSimilarity, splitArtists } from "./match.js";
 import { readConfig } from "./config.js";
+import { logError } from "./log.js";
 import { readCachedLinks, writeCachedLinks, enabledLinkServices, missingLinkServices } from "./link-cache.js";
 import { LINK_SERVICES } from "./config.js";
 import {
@@ -663,7 +664,7 @@ export async function findDirectLinks(album, { force = false } = {}) {
     try {
       const result = await pending;
       await writeCachedLinks(album, result).catch((error) => {
-        console.error(`Could not save link cache: ${error.message}`);
+        logError(`Could not save link cache: ${error.message}`);
       });
       return result;
     } catch (error) {
@@ -755,7 +756,7 @@ export async function findDirectLinks(album, { force = false } = {}) {
   try {
     const result = keepPreviousLinks(await pending);
     await writeCachedLinks(album, result).catch((error) => {
-      console.error(`Could not save link cache: ${error.message}`);
+      logError(`Could not save link cache: ${error.message}`);
     });
     cache.set(key, Promise.resolve(result));
     return result;

@@ -1,6 +1,7 @@
 import { findDirectLinks } from "./links.js";
 import { readCachedLinks, LINK_CACHE_VERSION, enabledLinkServices, cacheCoversEnabled, missingLinkServices } from "./link-cache.js";
 import { listRuns, readRun, updateRunAlbumLinks } from "./history.js";
+import { logError } from "./log.js";
 
 function missingLinks(album) {
   return !(
@@ -87,6 +88,6 @@ export function scheduleAlbumLinks(albums, runId = null, options = {}) {
   linkQueue = linkQueue
     .catch(() => undefined)
     .then(() => fillLinksForAlbums(copies, runId, options))
-    .catch((error) => console.error(`Could not look up store links: ${error.message}`));
+    .catch((error) => logError(`Could not look up store links: ${error.message}`));
   return linkQueue;
 }

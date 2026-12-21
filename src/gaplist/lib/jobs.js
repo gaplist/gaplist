@@ -534,7 +534,7 @@ export function startJob(options) {
     queue.push(job.id);
     updateQueuePositions();
     log(`[discovery ${shortId(job.id)}] Queued at position ${job.queuePosition || queue.length}: ${discoveryDescription(job)}.`);
-    saveSnapshot(job).catch((error) => console.error(`Could not save run history: ${error.message}`));
+    saveSnapshot(job).catch((error) => logError(`Could not save run history: ${error.message}`));
     return publicJob(job);
   }
 
@@ -550,7 +550,7 @@ function launchJob(job) {
   job.queuePosition = null;
   activeJobId = job.id;
   log(`[discovery ${shortId(job.id)}] Started: ${discoveryDescription(job)}.`);
-  saveSnapshot(job).catch((error) => console.error(`Could not save run history: ${error.message}`));
+  saveSnapshot(job).catch((error) => logError(`Could not save run history: ${error.message}`));
 
   const snapshotTimer = setInterval(() => {
     if (job.status === "running") saveSnapshot(job).catch(() => undefined);
@@ -640,7 +640,7 @@ async function runJob(job, options) {
   if (discovery.note) log(`[discovery ${shortId(job.id)}] ${discovery.note}`);
   // Store links load alongside the tracker checks and do not hold up the end of the run.
   void prefetchJobLinks(job, () => [...jobs.values()].some((other) => other !== job && (other.status === "running" || other.status === "queued"))).catch((error) => {
-    console.error(`Could not look up store links: ${error.message}`);
+    logError(`Could not look up store links: ${error.message}`);
   });
   job.artistName = discovery.artistName;
   job.note = discovery.note;

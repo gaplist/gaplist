@@ -52,8 +52,8 @@ jobs:
           else
             version="$REF_NAME"
             if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "tags=$image:$version" >> "$GITHUB_OUTPUT"
-              exit 0
+              echo "Run this workflow on a release tag such as 1.0.4. '$version' is not a release version." >&2
+              exit 1
             fi
           fi
           {

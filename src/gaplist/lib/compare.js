@@ -48,7 +48,7 @@ export function saveComparisonHistory(snapshot) {
       await fs.rename(temporary, file);
     })
     .catch((error) => {
-      console.error(`Could not save the comparison in history: ${error.message}`);
+      logError(`Could not save the comparison in history: ${error.message}`);
     });
   return historyWriteQueue;
 }
@@ -345,7 +345,7 @@ function saveLatest(job) {
       await fs.rename(temporary, RESULT_FILE);
     })
     .catch((error) => {
-      console.error(`Could not save the tracker comparison: ${error.message}`);
+      logError(`Could not save the tracker comparison: ${error.message}`);
     });
   return saveQueue;
 }
@@ -396,7 +396,7 @@ function rememberCheckedGroups(job) {
       await fs.rename(temporary, CHECKED_FILE);
     })
     .catch((error) => {
-      console.error(`Could not save previously checked comparison releases: ${error.message}`);
+      logError(`Could not save previously checked comparison releases: ${error.message}`);
     });
   return checkedWriteQueue;
 }

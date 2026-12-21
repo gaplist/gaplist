@@ -4,6 +4,7 @@ import { readConfig } from "./config.js";
 import { DATA_DIR } from "./paths.js";
 import { markKey } from "./marks.js";
 import { applyResultViews, resultViews, isTrackerDifference } from "./results.js";
+import { logError } from "./log.js";
 
 export const HISTORY_DIR = path.join(DATA_DIR, "history");
 const FOUND_FILE = path.join(DATA_DIR, "found-releases.json");
@@ -46,7 +47,7 @@ export function rememberFoundReleases(run) {
     for (const key of keys) saved.add(key);
     if (saved.size !== before) await writeFoundKeys([...saved]);
   });
-  foundWriteQueue = write.catch((error) => console.error(`Could not remember previously found releases: ${error.message}`));
+  foundWriteQueue = write.catch((error) => logError(`Could not remember previously found releases: ${error.message}`));
   return foundWriteQueue;
 }
 
@@ -74,13 +75,13 @@ export function seedFoundReleases() {
     }
     if (!existing || saved.size !== before) await writeFoundKeys([...saved]);
   });
-  foundWriteQueue = write.catch((error) => console.error(`Could not remember previously found releases: ${error.message}`));
+  foundWriteQueue = write.catch((error) => logError(`Could not remember previously found releases: ${error.message}`));
   return foundWriteQueue;
 }
 
 function clearFoundReleases() {
   const write = foundWriteQueue.then(() => writeFoundKeys([]));
-  foundWriteQueue = write.catch((error) => console.error(`Could not clear previously found releases: ${error.message}`));
+  foundWriteQueue = write.catch((error) => logError(`Could not clear previously found releases: ${error.message}`));
   return foundWriteQueue;
 }
 
