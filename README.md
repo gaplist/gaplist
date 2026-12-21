@@ -211,3 +211,5 @@ webui/        Web interface
 ## License
 
 Gaplist is available under the [Apache License 2.0](LICENSE).
+
+You're responsible for what you upload and for following each tracker's rules.
