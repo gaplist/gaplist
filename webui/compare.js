@@ -51,11 +51,21 @@ function itemHtml(item, { selectable = true } = {}) {
   const sourceName = comparison?.sourceName || "source tracker";
   const targetName = comparison?.targetName || "destination tracker";
   let destination = "";
+  const bandcamp = item.generatedContent?.url && item.generatedContent?.matched
+    ? ` <a href="${escapeHtml(safeUrl(item.generatedContent.url))}" target="_blank" rel="noopener noreferrer">Bandcamp ↗</a>`
+    : "";
+  const rules = `${Array.isArray(item.uploadRestriction) && item.uploadRestriction.length && !item.uploadBlocked
+    ? `<div class="upload-restriction"><strong>Do Not Upload:</strong> ${item.uploadRestriction.map(escapeHtml).join(" ")}</div>`
+    : ""}${Array.isArray(item.uploadWarning) && item.uploadWarning.length
+    ? `<div class="upload-restriction upload-warning"><strong>Possible Do Not Upload match:</strong> ${item.uploadWarning.map(escapeHtml).join(" ")} Check the tracker's rules before uploading.${bandcamp}</div>`
+    : ""}`;
   if (item.reason) {
-    destination = `<div class="match-info">${escapeHtml(item.reason)}${item.targetUrl ? ` · <a href="${escapeHtml(safeUrl(item.targetUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(targetName)} ↗</a>` : ""}</div>`;
+    destination = `<div class="match-info">${escapeHtml(item.reason)}${item.uploadBlocked && !item.uploadWarning?.length ? bandcamp : ""}${item.targetUrl ? ` · <a href="${escapeHtml(safeUrl(item.targetUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(targetName)} ↗</a>` : ""}${rules}</div>`;
   } else if (item.destination === "missing-flac") {
     const formats = (item.targetFormats || []).join(", ");
-    destination = `<div class="match-info"><strong>On ${escapeHtml(targetName)} without FLAC</strong>${formats ? ` · ${escapeHtml(formats)}` : ""}${item.targetUrl ? ` · <a href="${escapeHtml(safeUrl(item.targetUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(targetName)} ↗</a>` : ""}</div>`;
+    destination = `<div class="match-info"><strong>On ${escapeHtml(targetName)} without FLAC</strong>${formats ? ` · ${escapeHtml(formats)}` : ""}${item.targetUrl ? ` · <a href="${escapeHtml(safeUrl(item.targetUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(targetName)} ↗</a>` : ""}${rules}</div>`;
+  } else if (rules) {
+    destination = `<div class="match-info">${rules}</div>`;
   }
   return `
     <article class="card list-item compare-item${selected.has(key) ? " selected" : ""}">

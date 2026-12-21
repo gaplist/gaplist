@@ -9,6 +9,8 @@ import { saveRun, readRun, listRuns } from "./history.js";
 import { previousNewAlbumKeys } from "./history.js";
 import { readMarks, markKey } from "./marks.js";
 import { classifyChecks, isTrackerDifference, resultViews } from "./results.js";
+import { checkGeneratedContent } from "./generated-content.js";
+import { ruleTrackers, uploadDestinations } from "./upload-rules.js";
 import { log, logError, shortId, duration, count } from "./log.js";
 
 function discoveryDescription(job) {
@@ -630,6 +632,30 @@ export async function markInterruptedRuns() {
   return interrupted;
 }
 
+async function checkUploadRules(job, candidates, signal) {
+  let checked = 0;
+  for (const album of candidates) {
+    if (signal.aborted) throw abortError();
+    checked += 1;
+    job.phase = "rules";
+    job.message = `Checking upload rules ${checked} of ${candidates.length}: ${album.artist} – ${album.title}`;
+    try {
+      const generated = await checkGeneratedContent(album, signal);
+      album.generatedContent = {
+        checked: generated.checked,
+        matched: generated.matched,
+        quote: generated.quote,
+        url: generated.url,
+      };
+      if (generated.labels?.length) {
+        album.labels = [...new Set([...(album.label ? [album.label] : []), ...(album.labels || []), ...generated.labels])];
+      }
+    } catch (error) {
+      if (error.name === "AbortError" || signal.aborted) throw error;
+    }
+  }
+}
+
 async function runJob(job, options) {
   const signal = job.controller.signal;
   const quality = createQualityFilter(options, job);
@@ -663,9 +689,14 @@ async function runJob(job, options) {
   if (!clients.length) {
     job.results = job.candidates.map((album) => ({ ...album, checks: [] }));
     job.checked = job.candidates.length;
+    await checkUploadRules(job, job.results, signal);
+    if (signal.aborted) throw abortError();
     job.status = "done";
     job.phase = "done";
-    job.message = `Found ${job.results.length} streamable releases. No tracker was selected, so none were excluded.`;
+    const restricted = resultViews(job).excluded.filter((album) => album.uploadRestriction?.length).length;
+    job.message = restricted
+      ? `Found ${job.results.length} streamable releases. No tracker was selected. ${restricted} ${restricted === 1 ? "release was" : "releases were"} excluded by upload rules.`
+      : `Found ${job.results.length} streamable releases. No tracker was selected, so none were excluded.`;
     job.finishedAt = Date.now();
     return;
   }
@@ -735,8 +766,16 @@ async function runJob(job, options) {
     job.checked += 1;
   }
 
+  if (ruleTrackers(options.trackers).length) {
+    const candidates = [...job.results, ...job.differences, ...job.unverified, ...job.excluded, ...(job.missingFlac || [])].filter(
+      (album, index, all) => all.indexOf(album) === index && uploadDestinations(album, options.trackers).length,
+    );
+    await checkUploadRules(job, candidates, signal);
+  }
+
   job.status = "done";
   job.phase = "done";
   job.finishedAt = Date.now();
-  job.message = `Finished. ${job.results.length} release${job.results.length === 1 ? "" : "s"} had no fuzzy match on ${names}.`;
+  const views = resultViews(job);
+  job.message = `Finished. ${views.results.length} release${views.results.length === 1 ? "" : "s"} had no fuzzy match on ${names}.`;
 }

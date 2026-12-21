@@ -232,6 +232,26 @@ function formatUploadDate(value) {
   return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
+function listStatusWithRules(item) {
+  const rules = uploadRulesHtml(item);
+  const status = recheckHtml(item) || savedTrackerHtml(item);
+  if (status) return rules ? status.replace(/<\/div>$/, `${rules}</div>`) : status;
+  return rules ? `<div class="match-info">${rules}</div>` : "";
+}
+
+function uploadRulesHtml(item) {
+  const bandcamp = item.generatedContent?.url && item.generatedContent?.matched
+    ? ` <a href="${escapeHtml(safeUrl(item.generatedContent.url))}" target="_blank" rel="noopener noreferrer">Bandcamp ↗</a>`
+    : "";
+  const blocked = Array.isArray(item.uploadRestriction) && item.uploadRestriction.length
+    ? `<div class="upload-restriction"><strong>Do Not Upload:</strong> ${item.uploadRestriction.map(escapeHtml).join(" ")}${item.uploadWarning?.length ? "" : bandcamp}</div>`
+    : "";
+  const warning = Array.isArray(item.uploadWarning) && item.uploadWarning.length
+    ? `<div class="upload-restriction upload-warning"><strong>Possible Do Not Upload match:</strong> ${item.uploadWarning.map(escapeHtml).join(" ")} Check the tracker's rules before uploading.${bandcamp}</div>`
+    : "";
+  return `${blocked}${warning}`;
+}
+
 function compareStatusHtml(item) {
   const targetName = item.targetName || "destination tracker";
   const recheck = item.compareRecheck;
@@ -282,7 +302,7 @@ function compareItemHtml(item) {
           <a class="confirmed" href="${escapeHtml(safeUrl(item.sourceUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(sourceName)} FLAC ↗</a>
           ${itemMenu(item)}
         </div>
-        ${compareStatusHtml(item)}
+        ${compareStatusHtml(item).replace(/<\/div>$/, `${uploadRulesHtml(item)}</div>`)}
         ${item.note ? `<p class="release-note">${escapeHtml(item.note)}</p>` : ""}
       </div>
     </article>`;
@@ -316,8 +336,7 @@ function itemHtml(item) {
         <div class="artist-name">${escapeHtml(item.artist)}</div>
         <div class="meta">${compareAvailable ? '<span class="list-origin">Discover</span>' : ""}${quality}<span>${escapeHtml(meta)}</span>${badge}</div>
         <div class="links">${linkHtml(item)}${itemMenu(item)}</div>
-        ${recheckHtml(item)}
-        ${savedTrackerHtml(item)}
+        ${listStatusWithRules(item)}
         ${item.note ? `<p class="release-note">${escapeHtml(item.note)}</p>` : ""}
       </div>
     </article>`;

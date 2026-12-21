@@ -402,6 +402,19 @@ document.addEventListener("click", async (event) => {
   }
 });
 
+function uploadRulesHtml(item) {
+  const bandcamp = item.generatedContent?.url && item.generatedContent?.matched
+    ? ` <a href="${escapeHtml(safeUrl(item.generatedContent.url))}" target="_blank" rel="noopener noreferrer">Bandcamp ↗</a>`
+    : "";
+  const blocked = Array.isArray(item.uploadRestriction) && item.uploadRestriction.length
+    ? `<div class="upload-restriction"><strong>Do Not Upload:</strong> ${item.uploadRestriction.map(escapeHtml).join(" ")}${item.uploadWarning?.length ? "" : bandcamp}</div>`
+    : "";
+  const warning = Array.isArray(item.uploadWarning) && item.uploadWarning.length
+    ? `<div class="upload-restriction upload-warning"><strong>Possible Do Not Upload match:</strong> ${item.uploadWarning.map(escapeHtml).join(" ")} Check the tracker's rules before uploading.${bandcamp}</div>`
+    : "";
+  return `${blocked}${warning}`;
+}
+
 function cardHtml(album) {
   const cover = album.cover
     ? `<img class="cover" src="${escapeHtml(safeUrl(album.cover))}" alt="" loading="lazy" />`
@@ -527,7 +540,7 @@ function cardHtml(album) {
           ${album.mark === "uploaded" ? '<span class="mark-badge uploaded">Uploaded</span>' : album.mark === "skipped" ? '<span class="mark-badge skipped">Skipped</span>' : ""}
         </div>
         <div class="links">${links}</div>
-        ${checks ? `<div class="match-info">${checks}</div>` : ""}
+        ${checks || album.uploadRestriction?.length || album.uploadWarning?.length ? `<div class="match-info">${checks}${uploadRulesHtml(album)}</div>` : ""}
         ${album.recheckedAt ? `<div class="recheck-note">Checked again ${escapeHtml(new Date(album.recheckedAt).toLocaleString())}</div>` : ""}
         ${album.note ? `<p class="release-note">${escapeHtml(album.note)}</p>` : ""}
       </div>

@@ -7,6 +7,8 @@ import { readConfig } from "./config.js";
 import { DATA_DIR } from "./paths.js";
 import { isUncertainCheck } from "./results.js";
 import { yearInRange } from "./deezer.js";
+import { comparisonRestriction } from "./upload-rules.js";
+import { checkGeneratedContent } from "./generated-content.js";
 import { log, logError, shortId, duration, count } from "./log.js";
 function decodeCodePoint(entity, code) {
   return code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : entity;
@@ -116,8 +118,9 @@ export async function listComparisonHistory() {
   }
   const runs = [];
   for (const name of files) {
-    const saved = await readComparisonHistory(name.slice(0, -5));
-    if (!saved || !isSupportedComparison(saved)) continue;
+    const stored = await readComparisonHistory(name.slice(0, -5));
+    if (!stored || !isSupportedComparison(stored)) continue;
+    const saved = filterComparisonReleaseTypes(stored);
     runs.push({
       id: saved.id,
       kind: "compare",
@@ -322,12 +325,8 @@ function publicJob(job) {
     skippedYear: job.skippedYear,
     skippedPrevious: job.skippedPrevious,
     present: job.present,
-    unverified: Array.isArray(job.unverified)
-      ? job.unverified.filter((item) => compareReleaseTypeAllowed(item, job.options.recordTypes))
-      : job.unverified,
-    results: Array.isArray(job.results)
-      ? job.results.filter((item) => compareReleaseTypeAllowed(item, job.options.recordTypes))
-      : job.results,
+    unverified: filterComparisonReleaseTypes(job).unverified,
+    results: filterComparisonReleaseTypes(job).results,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
   };
@@ -679,15 +678,76 @@ function compareReleaseTypeAllowed(item, recordTypes) {
   return Boolean(type) && selected.includes(type);
 }
 
+function withUploadWarning(item, warnings) {
+  const copy = { ...item };
+  delete copy.uploadWarning;
+  if (warnings.length) copy.uploadWarning = warnings;
+  return copy;
+}
+
 function filterComparisonReleaseTypes(comparison) {
-  if (!comparison || !Array.isArray(comparison.options?.recordTypes)) return comparison;
-  const recordTypes = comparison.options.recordTypes;
-  const keep = (items) => (Array.isArray(items) ? items.filter((item) => compareReleaseTypeAllowed(item, recordTypes)) : items);
+  if (!comparison) return comparison;
+  const recordTypes = comparison.options?.recordTypes;
+  const filterTypes = Array.isArray(recordTypes);
+  const keep = (items) => (Array.isArray(items) && filterTypes ? items.filter((item) => compareReleaseTypeAllowed(item, recordTypes)) : items);
+  const target = comparison.target || comparison.options?.target;
+  const results = [];
+  const restricted = [];
+  const sourceResults = [...(keep(comparison.results) || [])];
+  const sourceUnverified = [];
+  for (const item of keep(comparison.unverified) || []) {
+    // Releases moved here by an earlier upload-rule check return to the results and are checked again.
+    const movedByEarlierCheck = Array.isArray(item.uploadRestriction) && item.reason === item.uploadRestriction.join(" ");
+    if ((item.uploadBlocked || movedByEarlierCheck) && Array.isArray(item.uploadRestriction)) {
+      const { uploadBlocked, uploadRestriction, reason, ...original } = item;
+      if (original.originalReason) original.reason = original.originalReason;
+      delete original.originalReason;
+      sourceResults.push(original);
+    } else {
+      sourceUnverified.push(item);
+    }
+  }
+  for (const item of sourceResults) {
+    const restriction = comparisonRestriction(item, target);
+    if (restriction.blocked) {
+      restricted.push({
+        ...item,
+        reason: `Do Not Upload: ${restriction.reasons.join(" ")}`,
+        originalReason: item.reason,
+        uploadRestriction: restriction.reasons,
+        uploadBlocked: true,
+        ...(restriction.warnings.length ? { uploadWarning: restriction.warnings } : {}),
+      });
+    } else {
+      results.push(withUploadWarning(item, restriction.warnings));
+    }
+  }
+  const unverified = [];
+  for (const item of sourceUnverified) {
+    const restriction = comparisonRestriction(item, target);
+    const copy = withUploadWarning(item, restriction.warnings);
+    if (restriction.blocked) copy.uploadRestriction = restriction.reasons;
+    else delete copy.uploadRestriction;
+    unverified.push(copy);
+  }
   return {
     ...comparison,
-    results: keep(comparison.results),
-    unverified: keep(comparison.unverified),
+    results: Array.isArray(comparison.results) ? results : comparison.results,
+    unverified: Array.isArray(comparison.unverified) ? [...unverified, ...restricted] : comparison.unverified,
   };
+}
+
+async function withGeneratedContent(item, target, signal) {
+  if (target !== "redacted" && target !== "orpheus") return item;
+  if (comparisonRestriction(item, target).blocked) return item;
+  try {
+    const generated = await checkGeneratedContent(item, signal);
+    item.generatedContent = { checked: generated.checked, matched: generated.matched, quote: generated.quote, url: generated.url };
+    if (generated.labels?.length) item.labels = generated.labels;
+  } catch (error) {
+    if (error.name === "AbortError" || signal?.aborted) throw error;
+  }
+  return item;
 }
 
 function sourceGroup(item, torrent, source) {
@@ -705,6 +765,8 @@ function sourceGroup(item, torrent, source) {
     releaseType: item.releaseType ?? null,
     media: torrent.media || "",
     encoding: torrent.encoding || "",
+    edition: torrent.remasterTitle || "",
+    label: torrent.remasterRecordLabel || "",
     format: "FLAC",
     uploadedAt: parseUploadTime(torrent.time),
     sourceUrl: torrent.torrentId || torrent.id
@@ -870,31 +932,31 @@ async function runComparison(job, config) {
       artistScore: match?.artistScore ?? null,
     };
     if (isUncertainCheck(check, album, options.threshold)) {
-      job.unverified.push({
+      job.unverified.push(await withGeneratedContent({
         ...candidate,
         reason: `The closest match on ${TRACKERS[options.target].name} is near the fuzzy match threshold.`,
         targetUrl: match?.group?.url || null,
-      });
+      }, options.target, signal));
     } else if (!match?.matched) {
-      job.results.push({ ...candidate, destination: "missing", targetUrl: null, targetFormats: [] });
+      job.results.push(await withGeneratedContent({ ...candidate, destination: "missing", targetUrl: null, targetFormats: [] }, options.target, signal));
     } else {
       const formats = Array.isArray(match.group.formats) ? match.group.formats : null;
       if (formats === null || formats.length === 0) {
-        job.unverified.push({
+        job.unverified.push(await withGeneratedContent({
           ...candidate,
           reason: `${TRACKERS[options.target].name} did not list the formats for the matching release.`,
           targetUrl: match.group.url || null,
-        });
+        }, options.target, signal));
       } else if (hasFlac(formats)) {
         job.present += 1;
       } else {
-        job.results.push({
+        job.results.push(await withGeneratedContent({
           ...candidate,
           destination: "missing-flac",
           targetUrl: match.group.url || null,
           targetFormats: formats,
           targetTitle: decodeEntities(match.group.title || ""),
-        });
+        }, options.target, signal));
       }
     }
     job.checked += 1;

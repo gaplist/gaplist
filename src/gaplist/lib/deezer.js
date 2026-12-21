@@ -128,6 +128,7 @@ function applyCredits(album, details) {
     if (primary && !contributors.some((name) => normalizeArtist(name) === normalizeArtist(primary))) contributors.unshift(primary);
     album.artist = contributors.join(", ");
   }
+  if (details?.label && !album.label) album.label = String(details.label);
   album.key = albumKey(album.artist, album.title);
   return album;
 }
@@ -145,6 +146,7 @@ async function loadCredits(album, signal) {
     albumCredits.set(album.id, {
       artist: details?.artist || null,
       contributors: details?.contributors || [],
+      label: details?.label || null,
     });
     if (!album.releaseDate && date) {
       album.releaseDate = date;
