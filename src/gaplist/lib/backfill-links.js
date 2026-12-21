@@ -1,5 +1,5 @@
 import { findDirectLinks } from "./links.js";
-import { readCachedLinks, LINK_CACHE_VERSION, enabledLinkServices, cacheCoversEnabled, missingLinkServices } from "./link-cache.js";
+import { readCachedLinks, LINK_CACHE_VERSION, DISCOGS_LOOKUP_VERSION, enabledLinkServices, cacheCoversEnabled, missingLinkServices } from "./link-cache.js";
 import { listRuns, readRun, updateRunAlbumLinks } from "./history.js";
 import { logError } from "./log.js";
 
@@ -50,7 +50,9 @@ async function fillAlbumLinks(album, enabled, runId, options) {
     }
     return;
   }
-  if (!cached && albumCoversEnabled(album, enabled)) return;
+  const albumLinks = { ...(album.partialLinks || {}), ...(album.directLinks || {}) };
+  const albumDiscogsStale = enabled.includes("discogs") && !albumLinks.discogs && album.discogsLookupVersion !== DISCOGS_LOOKUP_VERSION;
+  if (!cached && albumCoversEnabled(album, enabled) && !albumDiscogsStale) return;
   if (!(await waitUntilAllowed(options))) return;
   try {
     const result = await findDirectLinks(album);
