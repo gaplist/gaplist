@@ -74,21 +74,14 @@ docker build -t ghcr.io/gaplist/gaplist:stable .
 docker compose up -d
 ```
 
-The `master` branch is the unreleased code. Pull `ghcr.io/gaplist/gaplist:alpha` to run that.
-
 ### Docker images
 
 The images are on the [GitHub Container Registry](https://github.com/gaplist/gaplist/pkgs/container/gaplist).
 
 | Image | Follows |
 | --- | --- |
-| `ghcr.io/gaplist/gaplist:1.0.20` | That release. This tag does not move. |
-| `ghcr.io/gaplist/gaplist:stable` | The `stable` branch, the latest release |
-| `ghcr.io/gaplist/gaplist:latest` | The same image as `stable` |
-| `ghcr.io/gaplist/gaplist:alpha` | The `master` branch, the newest changes before a release |
-| `ghcr.io/gaplist/gaplist:master` | A backup name for the `alpha` image |
-
-`stable` and `alpha` are the names to use. `latest` is only another name for `stable`. Pull `alpha` to test unreleased changes. The `master` tag is the same build as `alpha`, kept so older Compose files still work. Each master push also keeps `alpha-<commit>` for that exact build.
+| `ghcr.io/gaplist/gaplist:stable` | The latest release |
+| `ghcr.io/gaplist/gaplist:alpha` | The newest changes, before a release |
 
 ```bash
 docker pull ghcr.io/gaplist/gaplist:stable
