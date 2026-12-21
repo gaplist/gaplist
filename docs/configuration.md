@@ -84,8 +84,8 @@ See the container log with `docker compose logs -f gaplist`.
 
 | Folder | Contents |
 | --- | --- |
-| `/config` | `config.json` |
-| `/data` | History, comparisons, marks, lists, notes, saved links, and the login session secret |
+| `/config` | `config.json` and `upload-blocklist.json` |
+| `/data` | History, comparisons, marks, lists, notes, saved links, upload checks, and the login session secret |
 
 To store those folders somewhere else, change the paths on the left of the volume lines. To use another host port, change the port number before `:3847`, such as `127.0.0.1:8080:3847`.
 
@@ -109,9 +109,50 @@ A successful login is remembered for 30 days. **Log out** ends the session. Five
 
 Over HTTPS, the login cookie is marked HTTPS-only.
 
+## Lookup searches
+
+Discover, Compare, Check my uploads, and the replay CLI use the same tracker lookup. Each search is one request per page. Browse searches read up to 2 pages. The lookup stops as soon as it finds a definite match. Repeated searches for the same artist or browse query use the saved response.
+
+| Search | When it runs | Cost |
+| --- | --- | --- |
+| Artist | Main artist, then contributors | 1 artist request each. If the main artist is missing, browse by artist name, up to 2 pages. A missing contributor does not get that extra browse |
+| Credited artists | Various Artists, or no artist was found | Up to 4 credited composers, performers, or conductors. A missing credited artist also browses by artist name, up to 2 pages |
+| Catalogue number | A catalogue number is known | The given number and a compacted form, each as `cataloguenumber` and `remastercataloguenumber`, up to 2 pages each. Discover usually has no catalogue number |
+| File name | Compare, replay, or Check my uploads has torrent file names | Up to 2 distinctive track names, up to 2 pages each |
+| Title | After the identity searches | Full title, title without a credited prefix, artist and title if the title search has more pages, title without brackets, then title fragments. Title browses read up to 2 pages. Artist and title reads 1 page |
+| Dupe-check strings | No definite match yet | Up to 3 `searchstr` searches, up to 2 pages each |
+| Label and year | Still no definite match, and the label is not self-released | 1 browse, up to 2 pages |
+
+A typical definite match stops after the artist search. A review result does not stop the lookup. A miss can use the later searches. Redacted stays at 10 requests per 10.5 seconds. Orpheus follows the endpoint costs and remaining balance it reports. HTTP 429 waits for `Retry-After` when the tracker sends it. Redacted and Orpheus otherwise wait 10.5 seconds, doubled on each retry. DIC otherwise waits 10 seconds, or the reported `ttl` up to 60 seconds. Each tracker then tries again.
+
+## Replay a lookup
+
+Replay works for Redacted and Orpheus. Save access for both trackers named in the command. DIC is not supported.
+
+From a clone, with access saved in `config/config.json`:
+
+```bash
+npm run explain -- --source orpheus --target redacted --torrent 3329484
+```
+
+From Docker, with the container already running:
+
+```bash
+docker compose exec gaplist node src/gaplist/explain.js --source orpheus --target redacted --torrent 3329484
+```
+
+`--group` can stand in for `--torrent`. `--threshold` defaults to 88. The command prints the source release, each search and result count, the best 3 groups with scores and evidence, and the verdict: `matched`, `review`, or `missing`.
+
+Add `--save-fixtures path.json` to save the tracker responses for tests. The path is required. Saved fixtures drop API keys, passkeys, authkeys, announce URLs, and user IDs. Tests replay those files and do not use the network.
+
 ## Saved data
 
 In the data folder:
 
 - `tracker-comparison-checked.json` remembers releases checked in earlier comparisons, so later comparisons of the same two trackers skip them.
 - `found-releases.json` remembers releases listed as new in earlier runs. **Skip previously found releases** uses it. **Clear history** on the Settings page clears it too.
+- `upload-audit.json` keeps the latest upload check, including progress, findings, and whether it can be resumed. A check that was running when Gaplist restarted can be resumed from the Uploads page.
+- `upload-audit-cache.json` remembers checked upload groups. A later run skips a group when its uploaded torrent IDs are unchanged.
+- Marks for **Checked, not a duplicate** are saved with the discovery run or comparison.
+
+Missing and review results keep a short lookup trace: up to 30 searches and the best 3 groups. Compare also keeps a trace on Missing FLAC results. Stored traces leave out keys, passkeys, authkeys, and announce URLs.

@@ -63,7 +63,7 @@ export async function applyMarks(job) {
   const notes = await readNotes();
   const copy = { ...job };
   const views = resultViews(job);
-  for (const list of ["results", "differences", "excluded", "unverified", "missingFlac"]) {
+  for (const list of ["results", "differences", "excluded", "unverified", "missingFlac", "possibleDuplicates"]) {
     copy[list] = views[list];
   }
   copy.counts = {
@@ -73,8 +73,9 @@ export async function applyMarks(job) {
     excluded: views.excluded.length,
     missingFlac: views.missingFlac.length,
     unverified: views.unverified.length,
+    possibleDuplicates: views.possibleDuplicates.length,
   };
-  for (const list of ["results", "differences", "excluded", "unverified", "missingFlac"]) {
+  for (const list of ["results", "differences", "excluded", "unverified", "missingFlac", "possibleDuplicates"]) {
     if (!Array.isArray(copy[list])) continue;
     copy[list] = copy[list].map((album) => {
       const key = markKey(album);

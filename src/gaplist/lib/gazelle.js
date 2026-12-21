@@ -1,4 +1,4 @@
-import { normalizeArtist } from "./match.js";
+import { decodeEntities, normalizeArtist } from "./match.js";
 
 export const TRACKERS = {
   redacted: {
@@ -459,9 +459,9 @@ export class GazelleClient {
         }
         return {
           groupId: item.groupId ?? item.groupid ?? null,
-          title: String(item.groupName ?? item.groupname ?? "").trim(),
-          artist: String(item.artist ?? "").trim(),
-          artists: [...new Set([String(item.artist ?? "").trim(), ...torrentArtists].filter(Boolean))],
+          title: decodeEntities(String(item.groupName ?? item.groupname ?? "").trim()),
+          artist: decodeEntities(String(item.artist ?? "").trim()),
+          artists: [...new Set([decodeEntities(String(item.artist ?? "").trim()), ...torrentArtists.map((name) => decodeEntities(name))].filter(Boolean))],
           year: item.groupYear ?? null,
           releaseType: item.releaseType ?? null,
           formats: this.formatsOf(item),
@@ -472,7 +472,7 @@ export class GazelleClient {
   }
 
   parseArtist(response) {
-    const artistName = String(response?.name ?? "").trim();
+    const artistName = decodeEntities(String(response?.name ?? "").trim());
     const groups = Array.isArray(response?.torrentgroup) ? response.torrentgroup : [];
     return groups
       .map((item) => {
@@ -489,9 +489,9 @@ export class GazelleClient {
         }
         return {
           groupId: item.groupId ?? null,
-          title: String(item.groupName ?? "").trim(),
+          title: decodeEntities(String(item.groupName ?? "").trim()),
           artist: artistName,
-          artists: [...new Set(names.filter(Boolean))],
+          artists: [...new Set(names.map((name) => decodeEntities(name)).filter(Boolean))],
           year: item.groupYear ?? null,
           releaseType: item.releaseType ?? null,
           formats: this.formatsOf(item),
@@ -499,6 +499,15 @@ export class GazelleClient {
         };
       })
       .filter((group) => group.title);
+  }
+
+  requestsSearch(search, signal) {
+    const key = `requests:${String(search || "").trim().toLowerCase()}`;
+    return this.cached(key, () => this.request({
+      action: "requests",
+      search,
+      show_filled: "false",
+    }, signal));
   }
 
   artistReleases(artistName, signal) {

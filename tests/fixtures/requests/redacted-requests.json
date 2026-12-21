@@ -1,0 +1,171 @@
+{
+  "tracker": "redacted",
+  "action": "requests",
+  "search": "Fear Not",
+  "response": {
+    "currentPage": 1,
+    "pages": 1,
+    "results": [
+      {
+        "requestId": 363544,
+        "timeAdded": "2026-02-13 10:29:22",
+        "lastVote": "2026-02-17 10:57:59",
+        "voteCount": 2,
+        "bounty": 10842275840,
+        "categoryId": 3,
+        "categoryName": "E-Books",
+        "artists": [],
+        "tags": {
+          "6316": "health",
+          "221178": "cancer",
+          "557410": "wellness"
+        },
+        "title": "Cancer Is Not a Disease; It Is a Symptom: Beyond Fear: Unlocking the Body&#8217;s Silent Signals and Reclaiming Your Path to Well-Being - Ali Zaeteri",
+        "year": 0,
+        "image": "https://redacted.sh/i/KJx3s2eNu0o.jpg",
+        "bbDescription": "For years, we&#8217;ve been taught to fear cancer&#8212;to see it as an enemy to fight. But what if there&#8217;s another way to look at it?\r\n\r\nIn Cancer Is Not a Disease; It Is a Symptom, Ali Zaeteri shares his personal reflections on holistic wellness, resilience, and how to rethink the body&#8217;s responses. Through stories and thought-provoking insights, he invites readers to explore how lifestyle, mindset, and daily choices shape our health journey.\r\n\r\nNote: This book does not offer medical advice, diagnosis, or treatment.\r\nIt is a collection of reflections meant to encourage exploration and conversation.",
+        "description": "For years, we&#8217;ve been taught to fear cancer&#8212;to see it as an enemy to fight. But what if there&#8217;s another way to look at it?<br />\r\n<br />\r\nIn Cancer Is Not a Disease; It Is a Symptom, Ali Zaeteri shares his personal reflections on holistic wellness, resilience, and how to rethink the body&#8217;s responses. Through stories and thought-provoking insights, he invites readers to explore how lifestyle, mindset, and daily choices shape our health journey.<br />\r\n<br />\r\nNote: This book does not offer medical advice, diagnosis, or treatment.<br />\r\nIt is a collection of reflections meant to encourage exploration and conversation.",
+        "recordLabel": "",
+        "catalogueNumber": "",
+        "releaseType": null,
+        "bitrateList": [],
+        "formatList": [],
+        "mediaList": [],
+        "logCue": "",
+        "isFilled": false,
+        "groupId": 0,
+        "torrentId": 0,
+        "timeFilled": "0000-00-00 00:00:00"
+      },
+      {
+        "requestId": 279646,
+        "timeAdded": "2023-07-11 15:15:56",
+        "lastVote": "2023-07-11 15:15:56",
+        "voteCount": 1,
+        "bounty": 104857600,
+        "categoryId": 1,
+        "categoryName": "Music",
+        "artists": [
+          [
+            {
+              "name": "Indian Fall"
+            }
+          ]
+        ],
+        "tags": {
+          "350": "death.metal",
+          "12601": "atmospheric.black.metal"
+        },
+        "title": "Fear: 4 Stages",
+        "year": 2010,
+        "image": "https://f4.bcbits.com/img/a0934303104_10.jpg",
+        "bbDescription": "http://indianfall.bandcamp.com/album/fear-4-stages\r\n\r\n1. Nature 06:28\r\n2. You 05:07\r\n3. Divinity 05:04\r\n4. Fight 05:08",
+        "description": "<a rel=\"noreferrer\" target=\"_blank\" href=\"http://indianfall.bandcamp.com/album/fear-4-stages\">http://indianfall.bandcamp.com/album/fear-4-stages</a><br />\r\n<br />\r\n1. Nature 06:28<br />\r\n2. You 05:07<br />\r\n3. Divinity 05:04<br />\r\n4. Fight 05:08",
+        "recordLabel": "Not On Label",
+        "catalogueNumber": "",
+        "releaseType": "EP",
+        "bitrateList": [
+          "Lossless",
+          "24bit Lossless"
+        ],
+        "formatList": [
+          "FLAC"
+        ],
+        "mediaList": [
+          "CD",
+          "WEB"
+        ],
+        "logCue": "",
+        "isFilled": false,
+        "groupId": 0,
+        "torrentId": 0,
+        "timeFilled": "0000-00-00 00:00:00"
+      },
+      {
+        "requestId": 155120,
+        "timeAdded": "2020-03-26 15:22:59",
+        "lastVote": "2022-10-13 18:14:12",
+        "voteCount": 2,
+        "bounty": 335544320,
+        "categoryId": 1,
+        "categoryName": "Music",
+        "artists": [
+          [
+            {
+              "name": "Lowfish"
+            }
+          ]
+        ],
+        "tags": {
+          "48": "electronic",
+          "111": "synthpop",
+          "298": "electro"
+        },
+        "title": "Fear Not The Snow And Other Lo-fiing Objects",
+        "year": 1999,
+        "image": "https://redacted.sh/i/vlxm_XZjO2Q.jpg",
+        "bbDescription": "100% log score rip please",
+        "description": "100% log score rip please",
+        "recordLabel": "",
+        "catalogueNumber": "",
+        "releaseType": "Album",
+        "bitrateList": [
+          "Lossless"
+        ],
+        "formatList": [
+          "FLAC"
+        ],
+        "mediaList": [
+          "CD"
+        ],
+        "logCue": "Log (100%) + Cue",
+        "isFilled": false,
+        "groupId": 1131270,
+        "torrentId": 0,
+        "timeFilled": "0000-00-00 00:00:00"
+      },
+      {
+        "requestId": 148884,
+        "timeAdded": "2020-02-13 02:43:12",
+        "lastVote": "2020-02-13 02:43:12",
+        "voteCount": 1,
+        "bounty": 104857600,
+        "categoryId": 1,
+        "categoryName": "Music",
+        "artists": [
+          [
+            {
+              "name": "My Heart to Fear"
+            }
+          ]
+        ],
+        "tags": {
+          "1": "rock",
+          "521": "metalcore"
+        },
+        "title": "Invictus",
+        "year": 2009,
+        "image": "https://img.discogs.com/E-GK5bOIyAG618ZAdPskvvhpt2U=/fit-in/200x200/filters:strip_icc():format(jpeg):mode_rgb():quality(90)/discogs-images/R-9018387-1473356185-6610.jpeg.jpg",
+        "bbDescription": "[size=4][b]Tracklist[/b][/size]\r\n[b]1.[/b] Meus Deus Meus Vires (My God My Strength) [i](01:29)[/i]\r\n[b]2.[/b] A Strength From Within [i](04:46)[/i]\r\n[b]3.[/b] Sleeping In The Arms Of Irony [i](04:49)[/i]\r\n[b]4.[/b] The Escape [i](04:27)[/i]\r\n[b]5.[/b] Rise Up My Fallen Soldier [i](04:33)[/i]\r\n[b]6.[/b] Sheep In Wolves Clothing [i](06:39)[/i]\r\n[b]7.[/b] Invictus [i](05:23)[/i]\r\n[b]8.[/b] The Weeping Demon [i](04:54)[/i]\r\n[b]9.[/b] Here I Am Falling [i](04:46)[/i]\r\n[b]10.[/b] Cardboard Cities [i](03:42)[/i]\r\n\r\n[b]Total length:[/b] 45:28\r\n\r\nMore information: [url]https://www.discogs.com/My-Heart-To-Fear-Invictus/release/9018387[/url]",
+        "description": "<span class=\"size4\"><strong>Tracklist</strong></span><br />\r\n<strong>1.</strong> Meus Deus Meus Vires (My God My Strength) <span style=\"font-style: italic;\">(01:29)</span><br />\r\n<strong>2.</strong> A Strength From Within <span style=\"font-style: italic;\">(04:46)</span><br />\r\n<strong>3.</strong> Sleeping In The Arms Of Irony <span style=\"font-style: italic;\">(04:49)</span><br />\r\n<strong>4.</strong> The Escape <span style=\"font-style: italic;\">(04:27)</span><br />\r\n<strong>5.</strong> Rise Up My Fallen Soldier <span style=\"font-style: italic;\">(04:33)</span><br />\r\n<strong>6.</strong> Sheep In Wolves Clothing <span style=\"font-style: italic;\">(06:39)</span><br />\r\n<strong>7.</strong> Invictus <span style=\"font-style: italic;\">(05:23)</span><br />\r\n<strong>8.</strong> The Weeping Demon <span style=\"font-style: italic;\">(04:54)</span><br />\r\n<strong>9.</strong> Here I Am Falling <span style=\"font-style: italic;\">(04:46)</span><br />\r\n<strong>10.</strong> Cardboard Cities <span style=\"font-style: italic;\">(03:42)</span><br />\r\n<br />\r\n<strong>Total length:</strong> 45:28<br />\r\n<br />\r\nMore information: <a rel=\"noreferrer\" target=\"_blank\" href=\"https://www.discogs.com/My-Heart-To-Fear-Invictus/release/9018387\">https://www.discogs.com/My-Heart-To-Fear-Invictus/release/9018387</a>",
+        "recordLabel": "Not On Label",
+        "catalogueNumber": "",
+        "releaseType": "Album",
+        "bitrateList": [
+          "Lossless"
+        ],
+        "formatList": [
+          "FLAC"
+        ],
+        "mediaList": [
+          "CD"
+        ],
+        "logCue": "Log (100%) + Cue",
+        "isFilled": false,
+        "groupId": 0,
+        "torrentId": 0,
+        "timeFilled": "0000-00-00 00:00:00"
+      }
+    ]
+  }
+}

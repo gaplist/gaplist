@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { GazelleClient, TRACKERS } from "./gazelle.js";
-import { lookupAlbum, hasPendingJobs, applyRecheckToJob, getJob } from "./jobs.js";
+import { lookupAlbumWithTrace, hasPendingJobs, applyRecheckToJob, getJob } from "./jobs.js";
+import { traceForResult } from "./lookup-trace.js";
 import { abortError } from "./deezer.js";
 import { readConfig } from "./config.js";
 import { readRun, updateRunRecheck, applyRecheckToRun } from "./history.js";
@@ -42,14 +43,15 @@ async function saveHistoryChecks(runId, updates) {
 async function checkAlbum(album, clients, threshold, signal) {
   const outcomes = await Promise.all(clients.map(async (client) => {
     try {
-      return { client, match: await lookupAlbum(client, album, threshold, signal) };
+      const lookedUp = await lookupAlbumWithTrace(client, album, threshold, signal);
+      return { client, match: lookedUp.match, trace: lookedUp.trace };
     } catch (error) {
       return { client, error };
     }
   }));
 
   const checks = [];
-  for (const { client, match, error } of outcomes) {
+  for (const { client, match, error, trace } of outcomes) {
     if (error) {
       if (error.name === "AbortError" || signal.aborted) throw error;
       checks.push({
@@ -60,13 +62,17 @@ async function checkAlbum(album, clients, threshold, signal) {
       });
       continue;
     }
+    const review = Boolean(match?.review && !match?.matched);
+    const status = match?.matched ? "found" : review ? "review" : "missing";
     checks.push({
         tracker: client.tracker.id,
         trackerName: client.tracker.name,
-        status: match?.matched ? "found" : "missing",
+        status,
         titleScore: match?.titleScore ?? null,
         artistScore: match?.artistScore ?? null,
-        match: match?.matched
+        evidence: review ? (match.evidence || []) : undefined,
+        trace: traceForResult(status, trace),
+        match: match?.matched || review
           ? {
               title: match.group.title,
               artist: match.group.artist || (match.group.artists || []).join(", "),
@@ -91,8 +97,11 @@ async function checkCompareItem(item, config, threshold, signal, clientCache) {
   const client = clientCache.get(target);
   const album = { artist: item.artist, title: item.title, year: item.year, releaseType: item.releaseType };
   let match;
+  let trace;
   try {
-    match = await lookupAlbum(client, album, threshold, signal);
+    const lookedUp = await lookupAlbumWithTrace(client, album, threshold, signal);
+    match = lookedUp.match;
+    trace = lookedUp.trace;
   } catch (error) {
     if (error.name === "AbortError" || signal.aborted) throw error;
     return { status: "unverified", reason: error.message, targetUrl: item.targetUrl || null, checkedAt: Date.now() };
@@ -106,7 +115,20 @@ async function checkCompareItem(item, config, threshold, signal, clientCache) {
   if (isUncertainCheck(check, album, threshold)) {
     return { status: "unverified", reason: `The closest match on ${targetName} is near the fuzzy match threshold.`, targetUrl, checkedAt: Date.now() };
   }
-  if (!match?.matched) return { status: "missing", targetUrl: null, formats: [], checkedAt: Date.now() };
+  if (!match?.matched && match?.review) {
+    return {
+      status: "review",
+      reason: `Possible duplicate on ${targetName}.`,
+      targetUrl,
+      titleScore: match.titleScore ?? null,
+      artistScore: match.artistScore ?? null,
+      evidence: Array.isArray(match.evidence) ? match.evidence : [],
+      targetTitle: match.group?.title || "",
+      trace: traceForResult("review", trace),
+      checkedAt: Date.now(),
+    };
+  }
+  if (!match?.matched) return { status: "missing", targetUrl: null, formats: [], trace: traceForResult("missing", trace), checkedAt: Date.now() };
   const formats = Array.isArray(match.group.formats) ? match.group.formats : null;
   if (formats === null || formats.length === 0) {
     return { status: "unverified", reason: `${targetName} did not list the formats for the matching release.`, targetUrl, checkedAt: Date.now() };
@@ -114,7 +136,7 @@ async function checkCompareItem(item, config, threshold, signal, clientCache) {
   if (formats.some((format) => String(format).trim().toUpperCase() === "FLAC")) {
     return { status: "has-flac", targetUrl, formats, checkedAt: Date.now() };
   }
-  return { status: "missing-flac", targetUrl, formats, checkedAt: Date.now() };
+  return { status: "missing-flac", targetUrl, formats, trace: traceForResult("missing-flac", trace), checkedAt: Date.now() };
 }
 
 async function runRecheck(job) {
@@ -157,7 +179,7 @@ async function runRecheck(job) {
         }
         const recheck = await checkCompareItem(album, config, job.threshold, job.controller.signal, compareClients);
         if (recheck.status === "has-flac") job.found += 1;
-        else if (recheck.status === "unverified") job.unverified += 1;
+        else if (recheck.status === "unverified" || recheck.status === "review") job.unverified += 1;
         else job.missing += 1;
         if (album.compareTarget) usedTrackers.add(album.compareTarget);
         if (job.listId) await updateCompareListRecheck(job.listId, album.entryId, recheck);
@@ -179,9 +201,11 @@ async function runRecheck(job) {
         ? "found"
         : checks.some((check) => check.status === "error")
           ? "unverified"
-          : "missing";
+          : checks.some((check) => check.status === "review" && !check.notDuplicate)
+            ? "review"
+            : "missing";
       if (status === "found") job.found += 1;
-      else if (status === "unverified") job.unverified += 1;
+      else if (status === "unverified" || status === "review") job.unverified += 1;
       else job.missing += 1;
       const key = markKey(album);
       updates.set(key, { checks, checkedAt });

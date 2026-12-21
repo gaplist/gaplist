@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findBestMatch, normalizeTitle, titleSimilarity } from "../src/gaplist/lib/match.js";
+import { findBestMatch, normalizeLabel, normalizeTitle, parseTitleDates, titleSimilarity } from "../src/gaplist/lib/match.js";
 
 test("edition suffixes normalize to the base title", () => {
   assert.equal(normalizeTitle("OK Computer (OKNOTOK)"), "ok computer oknotok");
@@ -112,6 +112,84 @@ test("does not match an album with a shorter title contained in it", () => {
     88,
   );
   assert.notEqual(match?.matched, true);
+});
+
+test("a contained multi-word title by the same artist goes to review", () => {
+  const match = findBestMatch(
+    {
+      artist: "Sergei Prokofiev performed by Matti Raekallio",
+      title: "Piano Sonatas Nos. 1-9, Romeo and Juliet, Visions fugitives, other piano works",
+      contributors: ["Sergei Prokofiev", "Matti Raekallio"],
+    },
+    [{
+      artist: "Matti Raekallio",
+      title: "Prokofiev: Piano Sonatas Nos. 1-9",
+      artists: ["Sergei Prokofiev", "Matti Raekallio"],
+    }],
+    88,
+  );
+  assert.equal(match?.matched, false);
+  assert.equal(match?.review, true);
+});
+
+test("a presents prefix is ignored when it matches the label", () => {
+  const match = findBestMatch(
+    {
+      artist: "Various Artists",
+      title: "Fool's Gold Presents: Loosies",
+      label: "Fool's Gold Records",
+      contributors: ["A-Trak", "Nick Catchdubs"],
+    },
+    [{ artist: "A-Trak", title: "Loosies", artists: ["A-Trak", "Nick Catchdubs"] }],
+    88,
+  );
+  assert.equal(match?.matched, true);
+});
+
+test("live titles with the same artist and date match", () => {
+  const match = findBestMatch(
+    { artist: "Dead & Company", title: "2023-05-19: Kia Forum, Inglewood, CA" },
+    [{ artist: "Dead & Company", title: "Live At Kia Forum, Inglewood, CA 51923" }],
+    88,
+  );
+  assert.equal(match?.matched, true);
+  assert.notEqual(
+    findBestMatch(
+      { artist: "Dead & Company", title: "2023-05-20: Kia Forum, Inglewood, CA" },
+      [{ artist: "Dead & Company", title: "Live At Kia Forum, Inglewood, CA 51923" }],
+      88,
+    )?.matched,
+    true,
+  );
+  assert.deepEqual(parseTitleDates("5/19/23"), ["2023-05-19"]);
+  assert.deepEqual(parseTitleDates("05.19.2023"), ["2023-05-19"]);
+  assert.deepEqual(parseTitleDates("19.05.2023"), ["2023-05-19"]);
+  assert.deepEqual(parseTitleDates("May 19, 2023"), ["2023-05-19"]);
+  assert.deepEqual(parseTitleDates("2023"), []);
+  assert.deepEqual(parseTitleDates("457 964-2"), []);
+  assert.deepEqual(parseTitleDates("ODE 1103-2Q"), []);
+  assert.deepEqual(parseTitleDates("Cat. 12345"), []);
+  assert.deepEqual(parseTitleDates("12345"), []);
+  assert.deepEqual(parseTitleDates("24 tracks"), []);
+  assert.deepEqual(parseTitleDates("Live At Kia Forum, Inglewood, CA 51923"), ["2023-05-19"]);
+});
+
+test("Piano Works inside a long compilation does not match on containment alone", () => {
+  const match = findBestMatch(
+    {
+      artist: "Sergei Prokofiev performed by Matti Raekallio",
+      title: "Piano Sonatas Nos. 1-9, Romeo and Juliet, Visions fugitives, other piano works",
+      contributors: ["Sergei Prokofiev", "Matti Raekallio"],
+    },
+    [{
+      artist: "Matti Raekallio",
+      title: "Piano Works",
+      artists: ["Sergei Prokofiev", "Matti Raekallio"],
+    }],
+    88,
+  );
+  assert.notEqual(match?.matched, true);
+  assert.notEqual(match?.review, true);
 });
 
 test("matches a volume written with and without the word volume", () => {
@@ -237,6 +315,189 @@ test("matches a title that begins with the artist name", () => {
 test("keeps instrumental and alternate versions distinct", () => {
   assert.ok(titleSimilarity("Papercuts: Instrumentals", "Papercuts") < 88);
   assert.ok(titleSimilarity("Dawn FM (Alternate World)", "Dawn FM") < 88);
+});
+
+test("classical number markers and ranges compare as the same work set", () => {
+  assert.equal(normalizeTitle("Symphonies № 5"), normalizeTitle("Symphonies No. 5"));
+  assert.equal(normalizeTitle("Symphonies Nos. 5"), normalizeTitle("Symphonies Nr. 5"));
+  assert.equal(normalizeTitle("Symphonies Nº 5"), normalizeTitle("Symphonies No. 5"));
+  assert.ok(titleSimilarity("Symphonies № 2-6, 8", "Symphonies Nos. 2, 3, 4, 5, 6 & 8") >= 95);
+  assert.ok(titleSimilarity("Symphonies Nos. 3-6", "Symphonies Nos. 2-6") < 88);
+  assert.ok(titleSimilarity("Symphonies Nos. 3, 5, 7 & 8", "Symphonies Nos. 2, 3, 4, 5, 6 & 8") < 88);
+  assert.ok(titleSimilarity("Romeo and Juliet - Complete ballet", "Romeo & Juliet, Op. 64") >= 95);
+  assert.ok(titleSimilarity("The Nutcracker - Highlights", "Swan Lake - Complete ballet") < 88);
+  assert.ok(titleSimilarity("The Nutcracker - Highlights", "The Nutcracker - Complete ballet") < 88);
+});
+
+test("unrelated classical albums by the same composer do not match", () => {
+  const match = findBestMatch(
+    { artist: "Franz Schubert", title: "Schubert: Symphonies Nos. 3, 5, 7 & 8", year: 1998, label: "Deutsche Grammophon", media: "CD" },
+    [{
+      artist: "Berliner Philharmoniker",
+      title: "Symphonies Nos. 2, 3, 4, 5, 6 & 8",
+      artists: ["Franz Schubert", "Berliner Philharmoniker"],
+      year: 1998,
+      editions: [{ label: "Deutsche Grammophon", media: "CD", year: 1998 }],
+    }],
+    88,
+  );
+  assert.notEqual(match?.matched, true);
+  assert.ok(titleSimilarity("Winterreise, D. 911", "Die schöne Müllerin, D. 795") < 88);
+});
+
+test("fuzzy labels and matching identifiers decide release details", () => {
+  assert.equal(normalizeLabel("Fool's Gold Records"), normalizeLabel("Fool's Gold"));
+  assert.equal(normalizeLabel("Ondine Oy, Helsinki"), normalizeLabel("Ondine"));
+  const duplicate = findBestMatch(
+    { artist: "Various Artists", title: "A Different Compiler Title", year: 2011, label: "Ondine", media: "WEB", catalogueNumber: "ODE 1103-2Q" },
+    [{
+      artist: "Matti Raekallio",
+      title: "Prokofiev: Piano Sonatas Nos. 1-9",
+      year: 2011,
+      editions: [{ label: "Ondine Oy, Helsinki", media: "CD", catalogueNumber: "ODE 1103-2Q", year: 2011 }],
+    }],
+    88,
+  );
+  assert.equal(duplicate?.matched, true);
+  const differentYear = findBestMatch(
+    { artist: "Various Artists", title: "A Different Compiler Title", year: 2012, catalogueNumber: "ODE 1103-2Q" },
+    [{
+      artist: "Matti Raekallio",
+      title: "Prokofiev: Piano Sonatas Nos. 1-9",
+      year: 2011,
+      editions: [{ label: "Ondine Oy, Helsinki", media: "CD", catalogueNumber: "ODE 1103-2Q", year: 2011 }],
+    }],
+    88,
+  );
+  assert.equal(differentYear?.matched, false);
+  assert.equal(differentYear?.review, true);
+  const noIdentifier = findBestMatch(
+    { artist: "Example Artist", title: "An Entirely Different Title", year: 2021, label: "The Example", media: "WEB" },
+    [{
+      artist: "Example Artist",
+      title: "Original Title",
+      year: 2021,
+      editions: [{ label: "Example Records", media: "WEB", year: 2021 }],
+    }],
+    88,
+  );
+  assert.equal(noIdentifier?.matched, false);
+  assert.equal(noIdentifier?.review, true);
+});
+
+test("the same label and year with a different catalogue number do not match", () => {
+  const match = findBestMatch(
+    { artist: "Example Artist", title: "An Entirely Different Title", year: 2021, label: "Example Records", media: "WEB", catalogueNumber: "ER-2" },
+    [{
+      artist: "Example Artist",
+      title: "Original Title",
+      year: 2021,
+      editions: [{ label: "Example Records", media: "WEB", year: 2021, catalogueNumber: "ER-1" }],
+    }],
+    88,
+  );
+  assert.notEqual(match?.matched, true);
+  assert.notEqual(match?.review, true);
+  const sameTitle = findBestMatch(
+    { artist: "Example Artist", title: "Original Title", year: 2021, label: "Example Records", media: "WEB", catalogueNumber: "ER-2" },
+    [{
+      artist: "Example Artist",
+      title: "Original Title",
+      year: 2021,
+      editions: [{ label: "Example Records", media: "WEB", year: 2021, catalogueNumber: "ER-1" }],
+    }],
+    88,
+  );
+  assert.notEqual(sameTitle?.matched, true);
+  assert.notEqual(sameTitle?.review, true);
+});
+
+test("a label that only shares the word Music is not the same label", () => {
+  assert.notEqual(normalizeLabel("Music"), normalizeLabel("Sony Music"));
+  assert.notEqual(normalizeLabel("Warp Music"), normalizeLabel("Sony Music"));
+  const match = findBestMatch(
+    { artist: "Example Artist", title: "An Entirely Different Title", year: 2021, label: "Music", media: "WEB" },
+    [{
+      artist: "Example Artist",
+      title: "Original Title",
+      year: 2021,
+      editions: [{ label: "Sony Music", media: "WEB", year: 2021 }],
+    }],
+    88,
+  );
+  assert.notEqual(match?.matched, true);
+  assert.notEqual(match?.review, true);
+  const sharedWord = findBestMatch(
+    { artist: "Example Artist", title: "An Entirely Different Title", year: 2021, label: "Warp Music", media: "WEB" },
+    [{
+      artist: "Example Artist",
+      title: "Original Title",
+      year: 2021,
+      editions: [{ label: "Sony Music", media: "WEB", year: 2021 }],
+    }],
+    88,
+  );
+  assert.notEqual(sharedWord?.matched, true);
+  assert.notEqual(sharedWord?.review, true);
+});
+
+test("a large artist list still finds the matching group", () => {
+  const groups = Array.from({ length: 4000 }, (_, index) => ({
+    groupId: index + 1,
+    artist: "Franz Schubert",
+    title: `Unrelated Work ${index + 1}`,
+    year: 1990,
+  }));
+  groups[3210] = {
+    groupId: 1508652,
+    artist: "Berliner Philharmoniker",
+    artists: ["Franz Schubert", "Berliner Philharmoniker"],
+    title: "Symphonies Nos. 2, 3, 4, 5, 6 & 8",
+    year: 1998,
+    editions: [{ label: "Deutsche Grammophon", media: "CD", catalogueNumber: "457 964-2", year: 1998 }],
+  };
+  const started = Date.now();
+  const match = findBestMatch(
+    {
+      artist: "Franz Schubert performed by Berliner Philharmoniker under Lorin Maazel",
+      title: "Franz Schubert: Symphonies № 2-6, 8",
+      year: 1998,
+      label: "Deutsche Grammophon",
+      media: "CD",
+      catalogueNumber: "457 964-2",
+      contributors: ["Franz Schubert", "Berliner Philharmoniker", "Lorin Maazel"],
+    },
+    groups,
+    88,
+  );
+  assert.equal(match?.matched, true);
+  assert.equal(match.group.groupId, 1508652);
+  assert.ok(Date.now() - started < 1500, `scored 4000 groups in ${Date.now() - started} ms`);
+});
+
+test("a large artist list still matches a short title and a bracketed other-script title", () => {
+  const groups = Array.from({ length: 400 }, (_, index) => ({
+    groupId: index + 1,
+    artist: "Example Artist",
+    title: `Unrelated Work ${index + 1}`,
+    year: 2001,
+  }));
+  groups[12] = { groupId: 12, artist: "Example Artist", title: "Up", year: 2009 };
+  groups[40] = { groupId: 40, artist: "Example Artist", title: "First Love (初恋)", year: 2018 };
+  const shortTitle = findBestMatch(
+    { artist: "Example Artist", title: "Up", year: 2009 },
+    groups,
+    88,
+  );
+  assert.equal(shortTitle?.matched, true);
+  assert.equal(shortTitle.group.groupId, 12);
+  const otherScript = findBestMatch(
+    { artist: "Example Artist", title: "First Love", year: 2018 },
+    groups,
+    88,
+  );
+  assert.equal(otherScript?.matched, true);
+  assert.equal(otherScript.group.groupId, 40);
 });
 
 test("keeps a live recording distinct from the studio album", () => {

@@ -54,6 +54,10 @@ function confidentMatch(checks, album, threshold) {
   return hasConfidentMatch({ ...album, checks }, threshold);
 }
 
+export function openReview(check) {
+  return check?.status === "review" && !check.notDuplicate;
+}
+
 export function classifyChecks(checks, album = {}, threshold = 88) {
   if (confidentMatch(checks, album, threshold)) {
     if ((checks || []).some((check) => check.status === "missing" && isUncertainCheck(check, album, threshold))) return "unverified";
@@ -62,13 +66,14 @@ export function classifyChecks(checks, album = {}, threshold = 88) {
   if (checks.some((check) => check.status === "error")) return "unverified";
   if ((checks || []).some((check) => isUncertainCheck(check, album, threshold))) return "unverified";
   if (checks.some((check) => check.status === "found")) return "unverified";
+  if ((checks || []).some(openReview)) return "possibleDuplicate";
   return "new";
 }
 
 function allAlbums(run) {
   const seen = new Set();
   const albums = [];
-  for (const list of ["results", "differences", "excluded", "unverified", "missingFlac"]) {
+  for (const list of ["results", "differences", "excluded", "unverified", "missingFlac", "possibleDuplicates"]) {
     for (const album of run[list] || []) {
       const key = album.key || (album.id != null ? `${album.streamingSource || ""}:${album.id}` : `${album.artist || ""}\u0000${album.title || ""}`);
       if (seen.has(album) || seen.has(key)) continue;
@@ -87,6 +92,7 @@ export function resultViews(run) {
   const excluded = [];
   const missingFlac = [];
   const unverified = [];
+  const possibleDuplicates = [];
 
   const threshold = Number(run.threshold ?? run.options?.threshold) || 88;
   const trackers = run.options?.trackers || run.trackers || [];
@@ -94,7 +100,7 @@ export function resultViews(run) {
     const checks = album.checks || [];
     const category = checks.length ? classifyChecks(checks, album, threshold) : album.category || null;
     const storedIn = (name) => (run[name] || []).includes(album);
-    const bucket = category || (storedIn("unverified") ? "unverified" : storedIn("excluded") ? "excluded" : "new");
+    const bucket = category || (storedIn("possibleDuplicates") ? "possibleDuplicate" : storedIn("unverified") ? "unverified" : storedIn("excluded") ? "excluded" : "new");
 
     const restriction = discoveryRestriction(album, trackers);
     const checked = annotateUploadChecks(album);
@@ -116,6 +122,10 @@ export function resultViews(run) {
       continue;
     }
 
+    if (bucket === "possibleDuplicate") {
+      possibleDuplicates.push(album);
+      continue;
+    }
     if (bucket === "unverified") {
       unverified.push(album);
       continue;
@@ -132,7 +142,7 @@ export function resultViews(run) {
     if (isMissingFlac(album, threshold)) missingFlac.push(album);
   }
 
-  return { results, differences, excluded, missingFlac, unverified };
+  return { results, differences, excluded, missingFlac, unverified, possibleDuplicates };
 }
 
 export function applyResultViews(run) {
@@ -142,6 +152,7 @@ export function applyResultViews(run) {
   run.excluded = views.excluded;
   run.missingFlac = views.missingFlac;
   run.unverified = views.unverified;
+  run.possibleDuplicates = views.possibleDuplicates;
   run.counts = {
     ...(run.counts || {}),
     new: views.results.length,
@@ -149,6 +160,7 @@ export function applyResultViews(run) {
     excluded: views.excluded.length,
     missingFlac: views.missingFlac.length,
     unverified: views.unverified.length,
+    possibleDuplicates: views.possibleDuplicates.length,
   };
   return run;
 }
@@ -159,6 +171,7 @@ export function rowsForList(run, listName) {
   if (listName === "missing-flac") return views.missingFlac;
   if (listName === "excluded") return views.excluded;
   if (listName === "unverified") return views.unverified;
+  if (listName === "possible-duplicates") return views.possibleDuplicates;
   if (listName === "all") return allAlbums(run);
   return views.results;
 }

@@ -62,7 +62,7 @@ const NAMED_ENTITIES = {
   gt: ">",
 };
 
-function decodeEntities(value) {
+export function decodeEntities(value) {
   return String(value ?? "").replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, body) => {
     const name = body.toLowerCase();
     if (name.startsWith("#x")) return decodeCodePoint(entity, parseInt(name.slice(2), 16));
@@ -122,8 +122,80 @@ function spellSymbols(value) {
     .replace(/(\d)equals(\d)/g, "$1is$2");
 }
 
+const WORK_WORD =
+  "symphon(?:y|ies)|sonatas?|concertos?|concerti|quartets?|quintets?|trios?|suites?|overtures?|partitas?|preludes?|[eé]tudes?|nocturnes?|impromptus?|rhapsod(?:y|ies)|cantatas?|oratorios?|mass(?:es)?|requiems?|waltzes|waltz|variations?|volumes?|vol|discs?|disks?";
+const NUMBER_LIST = String.raw`(?:\d+\s*[-–—]\s*\d+|\d+)(?:\s*(?:,|&|and)\s*(?:\d+\s*[-–—]\s*\d+|\d+))*`;
+const WORK_NUMBERS = new RegExp(String.raw`\b(${WORK_WORD})\s+(?:no\.\s*)?(${NUMBER_LIST})`, "i");
+const MARKED_NUMBERS = new RegExp(String.raw`\bno\.\s*(${NUMBER_LIST})`, "i");
+export function normalizeNumberMarkers(value) {
+  return String(value ?? "").replace(/№|N[º°]|\bNos?\.|\bNr\./giu, " No. ");
+}
+
+function singularWorkWord(word) {
+  const text = String(word || "").toLowerCase();
+  if (text === "vol" || text === "volume" || text === "volumes") return "volume";
+  if (text === "disc" || text === "discs" || text === "disk" || text === "disks") return "disc";
+  if (text === "concerti") return "concerto";
+  if (text === "masses") return "mass";
+  if (text.endsWith("ies")) return `${text.slice(0, -3)}y`;
+  if (text.endsWith("s") && !text.endsWith("ss")) return text.slice(0, -1);
+  return text;
+}
+
+function expandNumberList(listText) {
+  const numbers = new Set();
+  for (const part of String(listText || "").split(/\s*(?:,|&|and)\s*/i)) {
+    const piece = part.trim();
+    if (!piece) continue;
+    const range = piece.match(/^(\d+)\s*[-–—]\s*(\d+)$/);
+    if (range) {
+      const start = Number(range[1]);
+      const end = Number(range[2]);
+      if (!Number.isInteger(start) || !Number.isInteger(end) || end < start || end - start > 40) return null;
+      for (let number = start; number <= end; number += 1) numbers.add(number);
+      continue;
+    }
+    if (!/^\d+$/.test(piece)) return null;
+    numbers.add(Number(piece));
+  }
+  return numbers.size ? numbers : null;
+}
+
+function workNumberSet(value) {
+  const text = normalizeNumberMarkers(decodeEntities(String(value ?? "")));
+  const marked = text.match(WORK_NUMBERS) || text.match(MARKED_NUMBERS);
+  if (!marked) return null;
+  const numbers = expandNumberList(marked[2] || marked[1]);
+  if (!numbers) return null;
+  const work = marked[2] ? singularWorkWord(marked[1]) : "";
+  const remainder = normalizeTitle(text.replace(marked[0], " "));
+  return {
+    work,
+    numbers: [...numbers].sort((left, right) => left - right).join(","),
+    remainder,
+  };
+}
+
+function sameNumberSet(left, right) {
+  return left.numbers === right.numbers && left.work === right.work;
+}
+
+function descriptorKind(value) {
+  const text = decodeEntities(String(value ?? "")).toLowerCase();
+  if (/\bhighlights\b/.test(text)) return "highlights";
+  if (/\bselections\b/.test(text)) return "selections";
+  if (/\bcomplete(?:\s+ballet)?\b/.test(text)) return "complete";
+  return "";
+}
+
+function classicalCore(value) {
+  return normalizeNumberMarkers(decodeEntities(String(value ?? "")))
+    .replace(/\b(?:op|bwv|hob|kv|woo|rv|[dkms])\.?\s*\d+[a-z]?\b/gi, " ")
+    .replace(/\b(?:complete\s+ballet|complete|highlights|selections)\b/gi, " ");
+}
+
 export function normalizeTitle(value) {
-  let text = stripFeaturing(spellSymbols(decodeEntities(String(value ?? ""))));
+  let text = stripFeaturing(spellSymbols(normalizeNumberMarkers(decodeEntities(String(value ?? "")))));
   text = text.replace(/\s*[-–—:]?\s*\(?\bmusic from (?:and|&) inspired by\b.*$/i, "");
   text = text.replace(/\s*\(\s*from the [^)]*\bspecial\s*\)/gi, " ");
   text = text.replace(/\s+[-–—]\s+[^-–—]*\b(?:soundtrack|original score)\b\s*$/i, "");
@@ -300,6 +372,32 @@ export function titleSimilarity(a, b) {
   }
 
   if (left === right) return 100;
+
+  const leftSet = workNumberSet(a);
+  const rightSet = workNumberSet(b);
+  if (leftSet && rightSet && leftSet.work === rightSet.work) {
+    if (!sameNumberSet(leftSet, rightSet)) return 40;
+    if (leftSet.remainder === rightSet.remainder) return 100;
+  }
+
+  const leftKind = descriptorKind(a);
+  const rightKind = descriptorKind(b);
+  if (leftKind && rightKind && leftKind !== rightKind) return Math.min(ratio(left, right), 60);
+
+  const leftCore = normalizeTitle(classicalCore(a));
+  const rightCore = normalizeTitle(classicalCore(b));
+  if (leftCore && leftCore === rightCore && (leftCore !== left || rightCore !== right)) return 100;
+  const leftCoreSet = workNumberSet(classicalCore(a));
+  const rightCoreSet = workNumberSet(classicalCore(b));
+  if (
+    leftCoreSet &&
+    rightCoreSet &&
+    leftCoreSet.work === rightCoreSet.work &&
+    sameNumberSet(leftCoreSet, rightCoreSet) &&
+    leftCoreSet.remainder === rightCoreSet.remainder
+  ) {
+    return 100;
+  }
 
   const withoutArticles = (value) => value.split(" ").filter((word) => !["the", "a", "an"].includes(word)).join(" ");
   if (withoutArticles(left) && withoutArticles(left) === withoutArticles(right)) return 100;
@@ -557,6 +655,115 @@ function groupArtistNames(group) {
   ].filter(Boolean);
 }
 
+function labelOrCreditMatches(prefix, candidate, group) {
+  const needle = normalizeArtist(prefix);
+  if (!needle) return false;
+  const names = [
+    candidate.label,
+    candidate.artist,
+    ...(Array.isArray(candidate.contributors) ? candidate.contributors : []),
+    group?.label,
+    group?.artist,
+    ...(Array.isArray(group?.artists) ? group.artists : []),
+    ...(Array.isArray(group?.editions) ? group.editions.map((edition) => edition?.label) : []),
+  ];
+  return names.some((name) => {
+    const key = normalizeArtist(name);
+    return key && (key === needle || key.startsWith(`${needle} `) || needle.startsWith(`${key} `));
+  });
+}
+
+export function stripPresentsPrefix(title, candidate, group) {
+  const text = decodeEntities(String(title ?? ""));
+  const match = text.match(/^\s*(.+?)\s+presents\s*:?\s+(\S.*)$/i);
+  if (!match) return text;
+  if (!labelOrCreditMatches(match[1], candidate, group)) return text;
+  return match[2].trim();
+}
+
+const MONTHS = {
+  january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3, april: 4, apr: 4,
+  may: 5, june: 6, jun: 6, july: 7, jul: 7, august: 8, aug: 8,
+  september: 9, sep: 9, sept: 9, october: 10, oct: 10, november: 11, nov: 11, december: 12, dec: 12,
+};
+
+function fullYear(value) {
+  const year = Number(value);
+  if (!Number.isInteger(year)) return null;
+  if (year >= 1000) return year;
+  if (year >= 0 && year <= 99) return year >= 70 ? 1900 + year : 2000 + year;
+  return null;
+}
+
+function validDate(year, month, day) {
+  if (!year || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export function parseTitleDates(title) {
+  const text = decodeEntities(String(title ?? ""));
+  const found = new Set();
+  const add = (year, month, day) => {
+    const date = validDate(fullYear(year), Number(month), Number(day));
+    if (date) found.add(date);
+  };
+
+  for (const match of text.matchAll(/\b((?:19|20)\d{2})-(\d{1,2})-(\d{1,2})\b/g)) add(match[1], match[2], match[3]);
+  for (const match of text.matchAll(/\b(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\b/g)) add(match[3], match[1], match[2]);
+  for (const match of text.matchAll(/\b(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})\b/g)) {
+    const first = Number(match[1]);
+    const second = Number(match[2]);
+    if (first > 12) add(match[3], second, first);
+    else add(match[3], first, second);
+  }
+  const compactAllowed = /\blive\b/i.test(text);
+  if (compactAllowed) {
+    for (const match of text.matchAll(/\b(\d{5}|\d{6})\b/g)) {
+      const before = text.slice(Math.max(0, match.index - 16), match.index);
+      if (/(?:cat(?:alogue|alog)?\.?|no\.?|op\.?|#)\s*$/i.test(before)) continue;
+      const digits = match[1];
+      if (digits.length === 6) add(digits.slice(4), digits.slice(0, 2), digits.slice(2, 4));
+      else add(digits.slice(3), digits.slice(0, 1), digits.slice(1, 3));
+    }
+  }
+  const monthNames = Object.keys(MONTHS).join("|");
+  for (const match of text.matchAll(new RegExp(`\\b(${monthNames})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+((?:19|20)\\d{2})\\b`, "gi"))) {
+    add(match[3], MONTHS[match[1].toLowerCase()], match[2]);
+  }
+  return [...found];
+}
+
+function titleWords(value) {
+  return normalizeTitle(value).split(" ").filter(Boolean);
+}
+
+function containedTitle(left, right) {
+  const leftWords = titleWords(left);
+  const rightWords = titleWords(right);
+  if (!leftWords.length || !rightWords.length) return false;
+  const [shorter, longer] = leftWords.length <= rightWords.length ? [leftWords, rightWords] : [rightWords, leftWords];
+  if (shorter.length < 2 || shorter.length === longer.length) return false;
+  const needle = ` ${shorter.join(" ")} `;
+  if (!` ${longer.join(" ")} `.includes(needle)) return false;
+  // A short generic phrase inside a much longer compilation is a different album.
+  return shorter.length >= 4 || shorter.length / longer.length >= 0.5;
+}
+
+function venueWords(title) {
+  return new Set(
+    basicNormalize(decodeEntities(String(title ?? "")))
+      .split(" ")
+      .filter((word) => word.length >= 3 && !["live", "the", "and", "at"].includes(word) && !/^\d+$/.test(word)),
+  );
+}
+
+function sharedVenue(left, right) {
+  const leftWords = venueWords(left);
+  return [...venueWords(right)].some((word) => leftWords.has(word));
+}
+
 function artistMatchScore(candidateArtists, group) {
   let artistScore = 0;
   for (const left of candidateArtists) {
@@ -569,6 +776,39 @@ function artistMatchScore(candidateArtists, group) {
 
 function editionKey(value) {
   return basicNormalize(value);
+}
+
+const LABEL_SUFFIX = /^(records|recordings|music|ltd|limited|inc|incorporated|gmbh|oy|sa|llc)$/;
+
+export function normalizeLabel(value) {
+  const beforeComma = String(value ?? "").split(",")[0];
+  let words = basicNormalize(beforeComma).replace(/\bs a\b/g, " ").split(" ").filter(Boolean);
+  if (words[0] === "the") words = words.slice(1);
+  while (words.length && LABEL_SUFFIX.test(words[words.length - 1])) words.pop();
+  return words.join(" ");
+}
+
+function labelsMatch(left, right) {
+  const a = normalizeLabel(left);
+  const b = normalizeLabel(right);
+  if (!a || !b) return false;
+  return a === b || a.includes(b) || b.includes(a);
+}
+
+function positiveYears(...values) {
+  return [...new Set(values.map(Number).filter((year) => Number.isInteger(year) && year > 0))];
+}
+
+function sourceYears(candidate) {
+  return positiveYears(candidate?.year, candidate?.originalYear, candidate?.editionYear);
+}
+
+function targetYears(group, edition) {
+  return positiveYears(group?.year, group?.originalYear, group?.editionYear, edition?.year);
+}
+
+function yearsOverlap(left, right) {
+  return left.some((year) => right.includes(year));
 }
 
 function groupEditions(group) {
@@ -593,17 +833,117 @@ function sameIdentifier(left, right) {
   return a === b;
 }
 
+function identifierEvidence(candidate, group) {
+  const years = sourceYears(candidate);
+  let sawIdentifier = false;
+  for (const edition of groupEditions(group)) {
+    const catalogue = sameIdentifier(candidate.catalogueNumber, edition.catalogueNumber || group.catalogueNumber);
+    const upc = sameIdentifier(candidate.upc, edition.upc || group.upc);
+    if (catalogue !== true && upc !== true) continue;
+    sawIdentifier = true;
+    if (yearsOverlap(years, targetYears(group, edition))) return "matched";
+  }
+  return sawIdentifier && years.length ? "review" : null;
+}
+
+function identifierConflict(candidate, group) {
+  const editions = groupEditions(group);
+  const groupCatalogues = [...editions.map((edition) => edition.catalogueNumber), group?.catalogueNumber].filter(Boolean);
+  const groupUpcs = [...editions.map((edition) => edition.upc), group?.upc].filter(Boolean);
+  const catalogueMatch = groupCatalogues.some((value) => sameIdentifier(candidate?.catalogueNumber, value) === true);
+  const upcMatch = groupUpcs.some((value) => sameIdentifier(candidate?.upc, value) === true);
+  if (catalogueMatch || upcMatch) return false;
+  const catalogueConflict = Boolean(candidate?.catalogueNumber) && groupCatalogues.length > 0;
+  const upcConflict = Boolean(candidate?.upc) && groupUpcs.length > 0;
+  return catalogueConflict || upcConflict;
+}
+
+const PREFILTER_SKIP = new Set(["a", "an", "the", "and", "of", "in", "on", "to", "for"]);
+
+function significantTokens(value) {
+  return new Set(
+    normalizeTitle(value)
+      .split(" ")
+      .filter((word) => word.length >= 3 && !PREFILTER_SKIP.has(word)),
+  );
+}
+
+function worthScoring(candidate, group) {
+  if (identifierEvidence(candidate, group)) return true;
+  if (sameReleaseDetails(candidate, group)) return true;
+  const candidateTitle = normalizeTitle(candidate?.title);
+  const groupTitle = normalizeTitle(group?.title);
+  if (candidateTitle && candidateTitle === groupTitle) return true;
+  if (containedTitle(candidate?.title, group?.title)) return true;
+  const candidateDates = parseTitleDates(candidate?.title);
+  const groupDates = parseTitleDates(group?.title);
+  if (candidateDates.length && groupDates.some((date) => candidateDates.includes(date))) return true;
+  for (const title of bracketedScriptTitles(candidate?.title)) {
+    if (normalizeTitle(title) && normalizeTitle(title) === groupTitle) return true;
+  }
+  for (const title of bracketedScriptTitles(group?.title)) {
+    if (normalizeTitle(title) && normalizeTitle(title) === candidateTitle) return true;
+  }
+  const left = significantTokens(candidate?.title);
+  const right = significantTokens(group?.title);
+  if (!left.size || !right.size) return true;
+  if ([...left].some((word) => right.has(word))) return true;
+  const leftCore = significantTokens(classicalCore(candidate?.title));
+  const rightCore = significantTokens(classicalCore(group?.title));
+  if (!leftCore.size || !rightCore.size) return true;
+  return [...leftCore].some((word) => rightCore.has(word));
+}
+
+function fileNameKey(value) {
+  return String(value ?? "")
+    .split(/[/\\]/)
+    .pop()
+    .replace(/\.[a-z0-9]+$/i, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "")
+    .toLowerCase();
+}
+
+function sameFileName(candidate, group) {
+  if (group?.matchedFileName) return true;
+  const left = (Array.isArray(candidate?.fileNames) ? candidate.fileNames : []).map(fileNameKey).filter(Boolean);
+  const right = [
+    ...(Array.isArray(group?.fileNames) ? group.fileNames : []),
+    ...(Array.isArray(group?.fileList) ? group.fileList : []),
+  ].map(fileNameKey).filter(Boolean);
+  return left.some((name) => right.includes(name));
+}
+
+export function reviewEvidence(candidate, group) {
+  const evidence = [];
+  const editions = groupEditions(group);
+  const catalogue = editions.some((edition) => sameIdentifier(candidate?.catalogueNumber, edition.catalogueNumber || group?.catalogueNumber) === true);
+  const upc = editions.some((edition) => sameIdentifier(candidate?.upc, edition.upc || group?.upc) === true);
+  if (catalogue) evidence.push("same catalogue number");
+  if (upc) evidence.push("same UPC");
+  if (sameFileName(candidate, group)) evidence.push("same file name");
+  const years = sourceYears(candidate);
+  const sameLabelYear = editions.some((edition) => (
+    labelsMatch(candidate?.label, edition.label || group?.label)
+    && yearsOverlap(years, targetYears(group, edition))
+  ));
+  if (sameLabelYear) evidence.push("same label and year");
+  if (containedTitle(candidate?.title, group?.title)) evidence.push("title contained");
+  const candidateDates = parseTitleDates(candidate?.title);
+  const groupDates = parseTitleDates(group?.title);
+  if (candidateDates.some((date) => groupDates.includes(date))) evidence.push("same live date");
+  return evidence;
+}
+
 // Same artist, year, label, and media suggest the same release even when titles differ.
 export function sameReleaseDetails(candidate, group) {
-  const year = Number(candidate.year);
-  const label = editionKey(candidate.label);
-  if (!year || !label) return false;
+  const years = sourceYears(candidate);
+  const label = candidate.label;
+  if (!years.length || !normalizeLabel(label)) return false;
   const media = editionKey(candidate.media);
   for (const edition of groupEditions(group)) {
-    const editionLabel = editionKey(edition.label);
-    if (!editionLabel || editionLabel !== label) continue;
-    const years = [Number(group.year), Number(edition.year)].filter((value) => value > 0);
-    if (!years.includes(year)) continue;
+    const editionLabel = edition.label || group.label;
+    if (!labelsMatch(label, editionLabel)) continue;
+    if (!yearsOverlap(years, targetYears(group, edition))) continue;
     const editionMedia = editionKey(edition.media);
     if (media && editionMedia && media !== editionMedia) continue;
     const catalogue = sameIdentifier(candidate.catalogueNumber, edition.catalogueNumber);
@@ -626,13 +966,30 @@ export function findBestMatch(candidate, groups, threshold = 88) {
   ];
 
   for (const group of groups) {
-    let titleScore = titleSimilarity(candidate.title, group.title);
+    if (groups.length > 250 && !worthScoring(candidate, group)) continue;
+    const conflict = identifierConflict(candidate, group);
+    const presentedCandidate = stripPresentsPrefix(candidate.title, candidate, group);
+    const presentedGroup = stripPresentsPrefix(group.title, candidate, group);
+    let titleScore = titleSimilarity(presentedCandidate, presentedGroup);
 
     const credited = [...candidateArtists, ...groupArtistNames(group)];
-    const candidateTitle = stripCreditedPrefix(candidate.title, credited);
-    const groupTitle = stripCreditedPrefix(group.title, credited);
-    if (candidateTitle !== decodeEntities(String(candidate.title ?? "")) || groupTitle !== decodeEntities(String(group.title ?? ""))) {
+    const candidateTitle = stripCreditedPrefix(presentedCandidate, credited);
+    const groupTitle = stripCreditedPrefix(presentedGroup, credited);
+    if (candidateTitle !== decodeEntities(String(presentedCandidate ?? "")) || groupTitle !== decodeEntities(String(presentedGroup ?? ""))) {
       titleScore = Math.max(titleScore, titleSimilarity(candidateTitle, groupTitle));
+    }
+
+    const candidateDates = parseTitleDates(candidate.title);
+    const groupDates = parseTitleDates(group.title);
+    if (candidateDates.length && groupDates.length) {
+      const sameDate = candidateDates.some((date) => groupDates.includes(date));
+      if (!sameDate) titleScore = Math.min(titleScore, 50);
+      else if (
+        artistMatchScore(candidateArtists, group) >= 82 &&
+        (/\blive\b/i.test(`${candidate.title} ${group.title}`) || sharedVenue(candidateTitle, groupTitle))
+      ) {
+        titleScore = Math.max(titleScore, 96);
+      }
     }
 
     if (titleScore < threshold) {
@@ -704,9 +1061,13 @@ export function findBestMatch(candidate, groups, threshold = 88) {
       titleScore = candidateNumber === groupNumber ? 100 : Math.min(titleScore, 50);
     }
 
+    const evidence = identifierEvidence(candidate, group);
+    if (evidence === "matched") titleScore = Math.max(titleScore, 100);
+    if (evidence === "review" || conflict) titleScore = Math.min(titleScore, threshold - 1);
+
     if (titleScore < threshold - 12) {
       const skippedArtistScore = artistMatchScore(candidateArtists, group);
-      if (skippedArtistScore >= 82 && sameReleaseDetails(candidate, group)) {
+      if (skippedArtistScore >= 82 && containedTitle(candidateTitle, groupTitle)) {
         const combined = titleScore * 0.65 + skippedArtistScore * 0.35;
         if (!review || combined > review.combined) {
           review = {
@@ -715,6 +1076,21 @@ export function findBestMatch(candidate, groups, threshold = 88) {
             combined,
             titleScore: Math.round(titleScore),
             artistScore: Math.round(skippedArtistScore),
+            evidence: reviewEvidence(candidate, group),
+            group,
+          };
+        }
+      }
+      if (!conflict && (evidence === "review" || (skippedArtistScore >= 82 && sameReleaseDetails(candidate, group)))) {
+        const combined = titleScore * 0.65 + skippedArtistScore * 0.35;
+        if (!review || combined > review.combined) {
+          review = {
+            matched: false,
+            review: true,
+            combined,
+            titleScore: Math.round(titleScore),
+            artistScore: Math.round(skippedArtistScore),
+            evidence: reviewEvidence(candidate, group),
             group,
           };
         }
@@ -744,8 +1120,8 @@ export function findBestMatch(candidate, groups, threshold = 88) {
 
     const requiredTitle = candidate.title && normalizeTitle(candidate.title).length <= 4 ? Math.max(threshold, 96) : threshold;
     const requiredArtist = 82;
-    const matched = titleScore >= requiredTitle && artistScore >= requiredArtist;
-    if (!matched && titleScore < requiredTitle && artistScore >= requiredArtist && sameReleaseDetails(candidate, group)) {
+    const matched = !conflict && evidence !== "review" && (evidence === "matched" || (titleScore >= requiredTitle && artistScore >= requiredArtist));
+    if (!conflict && !matched && artistScore >= requiredArtist && containedTitle(candidateTitle, groupTitle)) {
       const reviewCombined = titleScore * 0.65 + artistScore * 0.35;
       if (!review || reviewCombined > review.combined) {
         review = {
@@ -754,6 +1130,21 @@ export function findBestMatch(candidate, groups, threshold = 88) {
           combined: reviewCombined,
           titleScore: Math.round(titleScore),
           artistScore: Math.round(artistScore),
+          evidence: reviewEvidence(candidate, group),
+          group,
+        };
+      }
+    }
+    if (!conflict && !matched && (evidence === "review" || (titleScore < requiredTitle && artistScore >= requiredArtist && sameReleaseDetails(candidate, group)))) {
+      const reviewCombined = titleScore * 0.65 + artistScore * 0.35;
+      if (!review || reviewCombined > review.combined) {
+        review = {
+          matched: false,
+          review: true,
+          combined: reviewCombined,
+          titleScore: Math.round(titleScore),
+          artistScore: Math.round(artistScore),
+          evidence: reviewEvidence(candidate, group),
           group,
         };
       }
@@ -783,7 +1174,8 @@ export function findBestMatch(candidate, groups, threshold = 88) {
     }
   }
   if (review && !best?.matched) {
-    if (!best || review.artistScore >= 82) return { ...review, closest: best };
+    const identifierReview = Array.isArray(review.evidence) && review.evidence.some((entry) => entry === "same catalogue number" || entry === "same UPC");
+    if (!best || review.artistScore >= 82 || identifierReview) return { ...review, closest: best };
   }
   return best;
 }

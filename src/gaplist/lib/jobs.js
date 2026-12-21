@@ -5,10 +5,12 @@ import { lookupTidalAlbum } from "./links.js";
 import { prefetchJobLinks } from "./prefetch-links.js";
 import { GazelleClient } from "./gazelle.js";
 import { findBestMatch, normalizeArtist, normalizeTitle, dupeCheckSearchStrings, stripCreditedPrefix } from "./match.js";
+import { distinctiveTrackNames } from "./torrent-download.js";
 import { saveRun, readRun, listRuns } from "./history.js";
 import { previousNewAlbumKeys } from "./history.js";
 import { readMarks, markKey } from "./marks.js";
-import { classifyChecks, isTrackerDifference, resultViews } from "./results.js";
+import { classifyChecks, isTrackerDifference, isUncertainCheck, resultViews } from "./results.js";
+import { startLookupTrace, traceForResult } from "./lookup-trace.js";
 import { checkGeneratedContent } from "./generated-content.js";
 import { ruleTrackers, uploadDestinations } from "./upload-rules.js";
 import { log, logError, shortId, duration, count } from "./log.js";
@@ -32,7 +34,7 @@ function logDiscoveryFinished(job) {
   } else {
     const views = resultViews(job);
     const missingFlac = Array.isArray(views.missingFlac) ? views.missingFlac.length : 0;
-    const checkErrors = [...job.results, ...job.differences, ...job.excluded, ...job.unverified]
+    const checkErrors = [...job.results, ...job.differences, ...job.excluded, ...job.unverified, ...(job.possibleDuplicates || [])]
       .flatMap((album) => album.checks || [])
       .filter((check) => check.status === "error").length;
     log(`[discovery ${id}] Finished in ${elapsed}. Checked ${job.checked} ${job.checked === 1 ? "release" : "releases"} from ${job.source || "Deezer"}: ${views.results.length} new, ${views.differences.length} tracker differences, ${views.excluded.length} excluded, ${missingFlac} missing FLAC, ${views.unverified.length} unverified.`);
@@ -283,12 +285,14 @@ function publicJob(job) {
       excluded: views.excluded.length,
       missingFlac: views.missingFlac.length,
       unverified: views.unverified.length,
+      possibleDuplicates: views.possibleDuplicates.length,
     },
     results: views.results,
     differences: views.differences,
     excluded: views.excluded,
     missingFlac: views.missingFlac,
     unverified: views.unverified,
+    possibleDuplicates: views.possibleDuplicates,
   };
 }
 
@@ -307,11 +311,35 @@ export function applyRecheckToJob(id, updates, apply) {
   apply(job, updates);
 }
 
+function albumKey(album) {
+  return String(album?.key || `${album?.artist || ""}\u0000${album?.title || ""}`.toLowerCase());
+}
+
+export async function markDiscoveryNotDuplicate(id, key, tracker, notDuplicate) {
+  const live = jobs.get(id);
+  const run = live || await readRun(id);
+  if (!run) return null;
+  const lists = [run.results, run.differences, run.excluded, run.unverified, run.possibleDuplicates, run.missingFlac];
+  let found = null;
+  for (const list of lists) {
+    for (const album of list || []) {
+      if (albumKey(album) === String(key) || String(album.id) === String(key)) found = album;
+    }
+  }
+  if (!found) return null;
+  const check = (found.checks || []).find((entry) => entry.tracker === tracker && entry.status === "review");
+  if (!check) return null;
+  check.notDuplicate = Boolean(notDuplicate);
+  if (live) await saveSnapshot(live);
+  else await saveRun(run, run.options || {});
+  return live ? publicJob(live) : run;
+}
+
 export function findAlbumInJob(id, albumId) {
   const job = jobs.get(id);
   if (!job) return null;
-  for (const list of [job.results, job.differences, job.excluded, job.unverified]) {
-    const album = list.find((item) => String(item.id) === String(albumId));
+  for (const list of [job.results, job.differences, job.excluded, job.unverified, job.possibleDuplicates]) {
+    const album = (list || []).find((item) => String(item.id) === String(albumId));
     if (album) return album;
   }
   return null;
@@ -416,56 +444,252 @@ function matchGroups(album, groups, threshold) {
   return findBestMatch(album, expanded, threshold);
 }
 
+function matchParts(match) {
+  if (!match) return { best: null, review: null };
+  if (match.review) return { best: match.closest || null, review: match };
+  return { best: match, review: null };
+}
+
+function betterBest(best, candidate) {
+  if (!candidate) return best;
+  if (!best) return candidate;
+  const betterTie =
+    candidate.combined === best.combined &&
+    ((candidate.exactTitle && !best.exactTitle) ||
+      (candidate.exactTitle === best.exactTitle && candidate.literalDistance < best.literalDistance));
+  if ((candidate.matched && !best.matched) || (candidate.matched === best.matched && (candidate.combined > best.combined || betterTie))) {
+    return candidate;
+  }
+  return best;
+}
+
+function betterReview(review, candidate) {
+  if (!candidate) return review;
+  if (!review || candidate.combined > review.combined) return candidate;
+  return review;
+}
+
+function finishMatch(best, review) {
+  if (review && !best?.matched) {
+    const identifierReview = Array.isArray(review.evidence) && review.evidence.some((entry) => entry === "same catalogue number" || entry === "same UPC");
+    if (!best || review.artistScore >= 82 || identifierReview) return { ...review, closest: best };
+  }
+  return best;
+}
+
+function createMatcher(album, threshold) {
+  let best = null;
+  let review = null;
+  return {
+    add(groups) {
+      if (!groups?.length) return finishMatch(best, review);
+      const parts = matchParts(matchGroups(album, groups, threshold));
+      best = betterBest(best, parts.best);
+      review = betterReview(review, parts.review);
+      return finishMatch(best, review);
+    },
+    get current() {
+      return finishMatch(best, review);
+    },
+  };
+}
+
+export function catalogueSearchValues(catalogueNumber) {
+  const given = String(catalogueNumber || "").trim();
+  if (!given) return [];
+  const normalized = given.replace(/[\s-]+/g, "");
+  return [...new Set([given, normalized].filter(Boolean))];
+}
+
+const SKIP_TITLE_WORDS = new Set(["a", "an", "the", "presents", "music", "vol", "volume"]);
+
+function usableFragment(value) {
+  const text = String(value || "").replace(/\s+/g, " ").trim();
+  const words = text.split(" ").filter(Boolean);
+  if (words.length < 2 || text.length < 6) return "";
+  return text;
+}
+
+export function titleFragments(title) {
+  const text = String(title || "").trim();
+  const fragments = [];
+  const split = text.match(/^(.*?)(?::|\s-\s)(.+)$/);
+  if (split) {
+    fragments.push(usableFragment(split[1]), usableFragment(split[2]));
+  }
+  const distinctive = text
+    .split(/[^\p{L}\p{N}]+/u)
+    .map((word) => word.trim())
+    .filter((word) => word && !SKIP_TITLE_WORDS.has(word.toLowerCase()));
+  if (distinctive.length >= 3) fragments.push(usableFragment(distinctive.slice(0, 3).join(" ")));
+  if (distinctive.length >= 4) fragments.push(usableFragment(distinctive.slice(0, 4).join(" ")));
+  const seen = new Set([text.toLowerCase()]);
+  return fragments.filter((fragment) => {
+    const key = fragment.toLowerCase();
+    if (!fragment || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function creditedNames(list) {
+  return (Array.isArray(list) ? list : []).map((entry) => String(entry?.name || entry || "").trim()).filter(Boolean);
+}
+
+export function creditedSearchArtists(musicInfo, limit = 4) {
+  const composers = creditedNames(musicInfo?.composers);
+  const performers = creditedNames(musicInfo?.artists);
+  const conductors = creditedNames(musicInfo?.conductor || musicInfo?.conductors);
+  const others = [
+    ...performers.slice(1),
+    ...creditedNames(musicInfo?.with),
+  ];
+  const ordered = [];
+  const seen = new Set();
+  for (const name of [...composers, performers[0], ...conductors, ...others]) {
+    const key = normalizeArtist(name || "");
+    if (!name || !key || seen.has(key) || key === "various artists") continue;
+    seen.add(key);
+    ordered.push(name);
+    if (ordered.length >= limit) break;
+  }
+  return ordered;
+}
+
+export function labelYearSearch(album) {
+  const label = String(album?.label || "").trim();
+  const year = Number(album?.year);
+  if (!label || !year || /^self[- ]released$/i.test(label)) return null;
+  return { recordlabel: label, year };
+}
+
+function isDefiniteMatch(album, match, threshold) {
+  if (!match?.matched) return false;
+  return !isUncertainCheck(
+    {
+      status: "found",
+      titleScore: match.titleScore ?? null,
+      artistScore: match.artistScore ?? null,
+    },
+    album,
+    threshold,
+  );
+}
+
+export function identitySearchParams(album) {
+  const params = [];
+  for (const value of catalogueSearchValues(album?.catalogueNumber)) {
+    params.push({ cataloguenumber: value });
+    params.push({ remastercataloguenumber: value });
+  }
+  const names = Array.isArray(album?.fileNames) && album.fileNames.length
+    ? album.fileNames
+    : distinctiveTrackNames(album?.fileList);
+  for (const name of names.slice(0, 2)) {
+    if (name) params.push({ filelist: name });
+  }
+  return params;
+}
+
+export async function lookupAlbumWithTrace(client, album, threshold, signal) {
+  const session = startLookupTrace(client);
+  try {
+    const match = await lookupAlbum(client, album, threshold, signal);
+    return { match, trace: session.finish(album, match?.group || null) };
+  } finally {
+    session.stop();
+  }
+}
+
 export async function lookupAlbum(client, album, threshold, signal) {
   const artist = album.artist.trim();
-  const collected = [];
+  const matcher = createMatcher(album, threshold);
   const isVarious = normalizeArtist(artist) === "various artists";
   let artistFound = false;
+  const searchedArtists = new Set();
+  const searchArtist = async (name) => {
+    const key = normalizeArtist(name);
+    if (!key || searchedArtists.has(key)) return null;
+    searchedArtists.add(key);
+    const releases = await client.artistReleases(name, signal);
+    if (releases.found) artistFound = true;
+    const match = matcher.add(releases.groups);
+    if (isDefiniteMatch(album, match, threshold)) return match;
+    if (!releases.found) {
+      const browseMatch = matcher.add(await client.browse({ artistname: name }, signal, 2));
+      if (isDefiniteMatch(album, browseMatch, threshold)) return browseMatch;
+    }
+    return null;
+  };
+
   if (artist && !isVarious) {
     const releases = await client.artistReleases(artist, signal);
+    searchedArtists.add(normalizeArtist(artist));
     artistFound = releases.found;
-    collected.push(...releases.groups);
-    const match = matchGroups(album, collected, threshold);
-    if (match?.matched) return match;
+    const match = matcher.add(releases.groups);
+    if (isDefiniteMatch(album, match, threshold)) return match;
 
     if (!releases.found) {
-      collected.push(...(await client.browse({ artistname: artist }, signal, 2)));
-      const browseMatch = matchGroups(album, collected, threshold);
-      if (browseMatch?.matched) return browseMatch;
+      const browseMatch = matcher.add(await client.browse({ artistname: artist }, signal, 2));
+      if (isDefiniteMatch(album, browseMatch, threshold)) return browseMatch;
     }
 
     const contributors = Array.isArray(album.contributors) ? album.contributors : [];
     for (const contributor of contributors) {
       if (normalizeArtist(contributor) === normalizeArtist(artist)) continue;
+      searchedArtists.add(normalizeArtist(contributor));
       const contributorReleases = await client.artistReleases(contributor, signal);
       if (contributorReleases.found) artistFound = true;
-      collected.push(...contributorReleases.groups);
-      const contributorMatch = matchGroups(album, collected, threshold);
-      if (contributorMatch?.matched) return contributorMatch;
+      const contributorMatch = matcher.add(contributorReleases.groups);
+      if (isDefiniteMatch(album, contributorMatch, threshold)) return contributorMatch;
     }
   }
 
-  const title = album.title.trim();
+  if (isVarious || !artistFound) {
+    for (const credited of creditedSearchArtists(album.musicInfo)) {
+      const creditedMatch = await searchArtist(credited);
+      if (creditedMatch) return creditedMatch;
+    }
+  }
+
   let incomplete = false;
+  for (const params of identitySearchParams(album)) {
+    if (signal.aborted) throw abortError();
+    const search = await client.browse(params, signal, 2);
+    if (params.filelist && Array.isArray(search)) {
+      for (const group of search) group.matchedFileName = params.filelist;
+    }
+    if (!artistFound) incomplete = incomplete || Boolean(search.incomplete);
+    const identityMatch = matcher.add(search);
+    if (isDefiniteMatch(album, identityMatch, threshold)) return identityMatch;
+  }
+
+  const title = album.title.trim();
+  const searchedTitles = new Set();
+  const browseTitle = async (groupname) => {
+    const key = String(groupname || "").trim().toLowerCase();
+    if (!key || searchedTitles.has(key)) return [];
+    searchedTitles.add(key);
+    return client.browse({ groupname }, signal, 2);
+  };
   if (title && normalizeTitle(title)) {
     // Search by title first. When that search returns every page, it already includes
     // the releases an artist-and-title search would return, so that request is skipped.
-    const titleOnly = await client.browse({ groupname: title }, signal, 2);
+    const titleOnly = await browseTitle(title);
     const withoutPrefix = stripCreditedPrefix(title, [artist, ...(Array.isArray(album.contributors) ? album.contributors : [])]);
     if (withoutPrefix !== title && normalizeTitle(withoutPrefix)) {
-      collected.push(...(await client.browse({ groupname: withoutPrefix }, signal, 2)));
+      matcher.add(await browseTitle(withoutPrefix));
     }
-    collected.push(...titleOnly);
+    matcher.add(titleOnly);
     incomplete = Boolean(titleOnly.incomplete);
-    let match = matchGroups(album, collected, threshold);
-    if (match?.matched) return match;
+    let match = matcher.current;
+    if (isDefiniteMatch(album, match, threshold)) return match;
 
     if (!isVarious && titleOnly.incomplete) {
       try {
         const search = await client.browse({ artistname: artist, groupname: title }, signal, 1);
-        collected.push(...search);
-        match = matchGroups(album, collected, threshold);
-        if (match?.matched) return match;
+        match = matcher.add(search);
+        if (isDefiniteMatch(album, match, threshold)) return match;
       } catch (error) {
         if (!/bad artistname/i.test(error.message || "")) throw error;
       }
@@ -473,21 +697,40 @@ export async function lookupAlbum(client, album, threshold, signal) {
 
     const baseTitle = title.replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g, " ").replace(/\s+/g, " ").trim();
     if (baseTitle && normalizeTitle(baseTitle) && baseTitle !== title) {
-      const baseSearch = await client.browse({ groupname: baseTitle }, signal, 2);
-      collected.push(...baseSearch);
+      const baseSearch = await browseTitle(baseTitle);
       if (!artistFound) incomplete = incomplete || Boolean(baseSearch.incomplete);
+      const baseMatch = matcher.add(baseSearch);
+      if (isDefiniteMatch(album, baseMatch, threshold)) return baseMatch;
+    }
+
+    for (const fragment of titleFragments(title)) {
+      if (signal.aborted) throw abortError();
+      const fragmentSearch = await browseTitle(fragment);
+      if (!artistFound) incomplete = incomplete || Boolean(fragmentSearch.incomplete);
+      const fragmentMatch = matcher.add(fragmentSearch);
+      if (isDefiniteMatch(album, fragmentMatch, threshold)) return fragmentMatch;
     }
   }
-  let match = matchGroups(album, collected, threshold);
+  let match = matcher.current;
 
-  if (!match?.matched) {
+  if (!isDefiniteMatch(album, match, threshold)) {
     for (const searchstr of dupeCheckSearchStrings(album).slice(0, 3)) {
       if (signal.aborted) throw abortError();
       const search = await client.browse({ searchstr }, signal, 2);
-      collected.push(...search);
       if (!artistFound) incomplete = incomplete || Boolean(search.incomplete);
-      match = matchGroups(album, collected, threshold);
-      if (match?.matched) return match;
+      match = matcher.add(search);
+      if (isDefiniteMatch(album, match, threshold)) return match;
+    }
+  }
+
+  if (!isDefiniteMatch(album, match, threshold)) {
+    const labelSearch = labelYearSearch(album);
+    if (labelSearch) {
+      if (signal.aborted) throw abortError();
+      const search = await client.browse(labelSearch, signal, 2);
+      if (!artistFound) incomplete = incomplete || Boolean(search.incomplete);
+      match = matcher.add(search);
+      if (isDefiniteMatch(album, match, threshold)) return match;
     }
   }
 
@@ -527,6 +770,7 @@ export function startJob(options) {
     differences: [],
     excluded: [],
     unverified: [],
+    possibleDuplicates: [],
     startedAt: Date.now(),
     finishedAt: null,
     controller: new AbortController(),
@@ -721,13 +965,14 @@ async function runJob(job, options) {
     // Each tracker has its own request limit, so the selected trackers are checked at the same time.
     const outcomes = await Promise.all(clients.map(async (client) => {
       try {
-        return { client, match: await lookupAlbum(client, album, options.threshold, signal) };
+        const lookedUp = await lookupAlbumWithTrace(client, album, options.threshold, signal);
+        return { client, match: lookedUp.match, trace: lookedUp.trace };
       } catch (error) {
         return { client, error };
       }
     }));
 
-    for (const { client, match, error } of outcomes) {
+    for (const { client, match, error, trace } of outcomes) {
       if (error) {
         if (error.name === "AbortError") throw error;
         if (error.auth) throw error;
@@ -739,13 +984,17 @@ async function runJob(job, options) {
         });
         continue;
       }
+      const review = Boolean(match?.review && !match?.matched);
+      const status = match?.matched ? "found" : review ? "review" : "missing";
       checks.push({
           tracker: client.tracker.id,
           trackerName: client.tracker.name,
-          status: match?.matched ? "found" : "missing",
+          status,
           titleScore: match?.titleScore ?? null,
           artistScore: match?.artistScore ?? null,
-          match: match?.matched
+          evidence: review ? (match.evidence || []) : undefined,
+          trace: traceForResult(status, trace),
+          match: match?.matched || review
             ? {
                 title: match.group.title,
                 artist: match.group.artist || (match.group.artists || []).join(", "),
@@ -760,7 +1009,9 @@ async function runJob(job, options) {
 
     const entry = { ...album, checks };
     const category = classifyChecks(checks, entry, options.threshold);
-    if (category === "unverified") {
+    if (category === "possibleDuplicate") {
+      job.possibleDuplicates.push(entry);
+    } else if (category === "unverified") {
       job.unverified.push(entry);
     } else if (category === "excluded" && isTrackerDifference(entry)) {
       job.differences.push(entry);
@@ -773,7 +1024,7 @@ async function runJob(job, options) {
   }
 
   if (ruleTrackers(options.trackers).length) {
-    const candidates = [...job.results, ...job.differences, ...job.unverified, ...job.excluded, ...(job.missingFlac || [])].filter(
+    const candidates = [...job.results, ...job.differences, ...job.unverified, ...job.excluded, ...(job.possibleDuplicates || []), ...(job.missingFlac || [])].filter(
       (album, index, all) => all.indexOf(album) === index && uploadDestinations(album, options.trackers).length,
     );
     await checkUploadRules(job, candidates, signal);

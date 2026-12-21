@@ -16,7 +16,7 @@ import {
   clearLoginFailures,
   clientAddress,
 } from "./lib/auth.js";
-import { startJob, getJob, getJobOrHistory, cancelJob, hasRunningJob, hasPendingJobs, findAlbumInJob, listActiveJobs, isJobActive, markInterruptedRuns } from "./lib/jobs.js";
+import { startJob, getJob, getJobOrHistory, cancelJob, hasRunningJob, hasPendingJobs, findAlbumInJob, listActiveJobs, isJobActive, markInterruptedRuns, markDiscoveryNotDuplicate } from "./lib/jobs.js";
 import { listRuns, readRun, deleteRun, updateRunAlbumLinks, previousNewAlbumKeys, pruneHistory, clearHistory, historyRetention, seedFoundReleases } from "./lib/history.js";
 import { applyMarks, setAlbumMark, MARK_VALUES } from "./lib/marks.js";
 import {
@@ -43,10 +43,11 @@ import {
   readComparisonHistory,
   pruneComparisonHistoryFiles,
   clearComparisonHistory,
+  markComparisonNotDuplicate,
 } from "./lib/compare.js";
 import { isCompareItem, compareListItem, updateCompareListRecheck } from "./lib/lists.js";
 import { HISTORY_DIR } from "./lib/history.js";
-import { rowsForList } from "./lib/results.js";
+import { openReview, rowsForList } from "./lib/results.js";
 import { annotateListItem } from "./lib/upload-rules.js";
 import { RELEASE_TYPES } from "./lib/release-types.js";
 import { findDirectLinks, tidalAccessToken } from "./lib/links.js";
@@ -55,10 +56,18 @@ import { backfillHistoryLinks, scheduleAlbumLinks } from "./lib/backfill-links.j
 import { discogsThrottle, DISCOGS_USER_AGENT, retryAfterMs } from "./lib/throttle.js";
 import { GazelleClient, TRACKERS, dicSessionCookie } from "./lib/gazelle.js";
 import { downloadComparisonTorrents } from "./lib/torrent-download.js";
+import {
+  startUploadAudit,
+  latestUploadAudit,
+  getUploadAudit,
+  cancelUploadAudit,
+  resumeUploadAudit,
+  uploadAuditAvailable,
+} from "./lib/upload-audit.js";
 import { readConfig, saveApiKey, saveHiddenLinkServices, saveHistoryRetention, saveHideMarkedReleases, configIsWritable, formatStoredConfig, saveSetupCompleted, initializeSetupState } from "./lib/config.js";
 import { log, logError, shortId } from "./lib/log.js";
 
-const SETUP_PAGES = new Set(["/", "/index.html", "/settings", "/settings.html", "/history", "/history.html", "/lists", "/lists.html", "/compare", "/compare.html"]);
+const SETUP_PAGES = new Set(["/", "/index.html", "/settings", "/settings.html", "/history", "/history.html", "/lists", "/lists.html", "/compare", "/compare.html", "/uploads", "/uploads.html"]);
 
 function setupPostponed(req) {
   return String(req.headers.cookie || "")
@@ -131,6 +140,10 @@ function supportedCompareItem(item) {
 async function compareAvailable() {
   const config = await readConfig();
   return Boolean(config.keys.redacted && config.keys.orpheus);
+}
+
+async function uploadsAvailable() {
+  return uploadAuditAvailable(await readConfig());
 }
 
 async function pruneComparisonHistory(limit) {
@@ -383,6 +396,7 @@ async function renderNavigation(html) {
   let page = html;
   try {
     if (await compareAvailable()) page = showNavigationLink(page, "data-compare-link");
+    if (await uploadsAvailable()) page = showNavigationLink(page, "data-uploads-link");
   } catch {
   }
   if (passwordEnabled()) page = showNavigationLink(page, "data-logout");
@@ -430,6 +444,8 @@ async function serveStatic(req, res, pathname) {
             ? "lists.html"
             : pathname === "/compare"
               ? "compare.html"
+            : pathname === "/uploads"
+              ? "uploads.html"
           : pathname === "/setup"
             ? "setup.html"
           : pathname.replace(/^\/+/, "");
@@ -859,18 +875,31 @@ async function handleApi(req, res, url) {
           const comparison = await savedComparison(body.comparisonId);
           if (!comparison) return sendJson(res, 404, { error: "That comparison was not found." });
           const wanted = new Set(Array.isArray(body.keys) ? body.keys.map(String) : []);
-          const albums = (comparison.results || [])
+          const albums = [...(comparison.results || []), ...(comparison.possibleDuplicates || []).filter((item) => item.notDuplicate)]
             .filter((item) => wanted.has(`${item.groupId || ""}:${item.torrentId}`))
             .map((item) => compareListItem(item, comparison));
           if (!albums.length) return sendJson(res, 400, { error: "Select the releases to add to a list." });
           return sendJson(res, 200, await addToList(listId, albums, [], body.allowDuplicates === true));
         }
-        const albums = (Array.isArray(body.albums) ? body.albums.slice(0, 2000) : [])
+        let albums = (Array.isArray(body.albums) ? body.albums.slice(0, 2000) : [])
           .filter((album) => album?.origin !== "compare");
         let sourceTrackers = [];
         if (typeof body.runId === "string" && /^[a-f0-9-]{36}$/.test(body.runId)) {
           const run = await getJobOrHistory(body.runId);
           sourceTrackers = (run?.options?.trackers || run?.trackers || []).filter((id) => TRACKERS[id]);
+          const blocked = new Set(
+            rowsForList(run, "possible-duplicates")
+              .filter((album) => (album.checks || []).some(openReview))
+              .flatMap((album) => [String(album.key || ""), String(album.id || "")].filter(Boolean)),
+          );
+          albums = albums.filter((album) => !blocked.has(String(album.key || "")) && !blocked.has(String(album.id || "")));
+        }
+        if (!albums.length) {
+          return sendJson(res, 400, {
+            error: body.runId
+              ? "Mark a possible duplicate as checked, not a duplicate, before adding it to a list."
+              : "Select the releases to add to a list.",
+          });
         }
         return sendJson(res, 200, await addToList(listId, albums, sourceTrackers, body.allowDuplicates === true, !(await compareAvailable())));
       }
@@ -938,6 +967,15 @@ async function handleApi(req, res, url) {
     }
   }
 
+  const compareMarkMatch = pathname.match(/^\/api\/compare\/([a-f0-9-]+)\/not-duplicate$/);
+  if (compareMarkMatch && req.method === "POST") {
+    if (!(await compareAvailable())) return sendJson(res, 404, { error: "That comparison was not found." });
+    const body = await readBody(req);
+    const comparison = await markComparisonNotDuplicate(compareMarkMatch[1], body.key, body.notDuplicate !== false);
+    if (!comparison) return sendJson(res, 404, { error: "That possible duplicate was not found." });
+    return sendJson(res, 200, comparison);
+  }
+
   const torrentDownloadMatch = pathname.match(/^\/api\/compare\/([a-f0-9-]+)\/torrents$/);
   if (torrentDownloadMatch && req.method === "POST") {
     if (!(await compareAvailable())) return sendJson(res, 404, { error: "That comparison was not found." });
@@ -962,6 +1000,37 @@ async function handleApi(req, res, url) {
       logError(`[compare ${shortId(torrentDownloadMatch[1])}] Torrent download failed: ${error.message || "unknown error"}`);
       return sendJson(res, error.statusCode || 502, { error: error.message || "The torrent files could not be downloaded." });
     }
+  }
+
+  if (pathname === "/api/uploads/latest" && req.method === "GET") {
+    return sendJson(res, 200, { audit: await latestUploadAudit() });
+  }
+
+  if (pathname === "/api/uploads" && req.method === "POST") {
+    const body = await readBody(req);
+    try {
+      return sendJson(res, 202, await startUploadAudit(body));
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
+  const uploadMatch = pathname.match(/^\/api\/uploads\/([a-f0-9-]+)(\/cancel|\/resume)?$/);
+  if (uploadMatch) {
+    const audit = await getUploadAudit(uploadMatch[1]);
+    if (!audit) return sendJson(res, 404, { error: "That upload check was not found." });
+    if (uploadMatch[2] === "/cancel" && req.method === "POST") {
+      cancelUploadAudit(uploadMatch[1]);
+      return sendJson(res, 200, await getUploadAudit(uploadMatch[1]));
+    }
+    if (uploadMatch[2] === "/resume" && req.method === "POST") {
+      try {
+        return sendJson(res, 202, await resumeUploadAudit(uploadMatch[1]));
+      } catch (error) {
+        return sendJson(res, 400, { error: error.message });
+      }
+    }
+    if (!uploadMatch[2] && req.method === "GET") return sendJson(res, 200, audit);
   }
 
   const compareMatch = pathname.match(/^\/api\/compare\/([a-f0-9-]+)(\/cancel)?$/);
@@ -1052,6 +1121,15 @@ async function handleApi(req, res, url) {
     }
   }
 
+  const jobMarkMatch = pathname.match(/^\/api\/jobs\/([a-f0-9-]+)\/not-duplicate$/);
+  if (jobMarkMatch && req.method === "POST") {
+    const body = await readBody(req);
+    const marked = await markDiscoveryNotDuplicate(jobMarkMatch[1], body.key, body.tracker, body.notDuplicate !== false);
+    if (!marked) return sendJson(res, 404, { error: "That possible duplicate was not found." });
+    const job = await applyMarks(await applyCacheToJob(await getJobOrHistory(jobMarkMatch[1])));
+    return sendJson(res, 200, job);
+  }
+
   const jobMatch = pathname.match(/^\/api\/jobs\/([a-f0-9-]+)(\/cancel|\/export)?$/);
   if (jobMatch) {
     const found = await getJobOrHistory(jobMatch[1]);
@@ -1070,13 +1148,16 @@ async function handleApi(req, res, url) {
       const body = req.method === "POST" ? await readBody(req) : {};
       const requestedList = req.method === "POST" ? body.list : url.searchParams.get("list");
       const list = requestedList || "new";
-      const listName = ["new", "differences", "excluded", "missing-flac", "unverified"].includes(list) ? list : "new";
+      const listName = ["new", "differences", "excluded", "missing-flac", "unverified", "possible-duplicates"].includes(list) ? list : "new";
       let rows = rowsForList(job, listName);
       let selectedSuffix = "";
       if (req.method === "POST") {
         const selected = selectedKeySet(body.keys);
         if (!selected) return sendJson(res, 400, { error: "Select at least one release to export." });
         rows = rows.filter((album) => selected.has(discoverExportKey(album)));
+        if (listName === "possible-duplicates") {
+          rows = rows.filter((album) => !(album.checks || []).some(openReview));
+        }
         if (!rows.length) return sendJson(res, 400, { error: "The selected releases are not in this list." });
         selectedSuffix = "-selected";
       }

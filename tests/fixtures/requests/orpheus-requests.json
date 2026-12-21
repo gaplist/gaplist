@@ -1,0 +1,1402 @@
+{
+  "tracker": "orpheus",
+  "action": "requests",
+  "search": "Kind of Blue",
+  "response": {
+    "currentPage": 1,
+    "pages": 1,
+    "results": [
+      {
+        "requestId": 72791,
+        "timeAdded": "2025-10-28 00:11:25",
+        "voteCount": 2,
+        "lastVote": "2025-11-07 21:42:46",
+        "totalBounty": 10842275840,
+        "categoryId": 1,
+        "categoryName": "Music",
+        "title": "Bot / Some Kind Of Blue",
+        "year": 2009,
+        "image": "https://i.ibb.co/8T2rmFR/R-1687404-1401355570-1877.jpg",
+        "bbDescription": "[size=4][b]Tracklist[/b][/size]\r\n[b]A[/b] – Bot [i](06:35)[/i]\r\n[b]AA[/b] – Some Kind Of Blue [i](08:02)[/i]\r\n\r\n[b]Total length:[/b] 14:37\r\n\r\nMore information: [url]https://www.discogs.com/release/1687404-Deadmau5-Bot-Some-Kind-Of-Blue[/url]",
+        "description": "<span class=\"size4\"><strong>Tracklist</strong></span><br>\r\n<strong>A</strong> – Bot <span style=\"font-style: italic;\">(06:35)</span><br>\r\n<strong>AA</strong> – Some Kind Of Blue <span style=\"font-style: italic;\">(08:02)</span><br>\r\n<br>\r\n<strong>Total length:</strong> 14:37<br>\r\n<br>\r\nMore information: <a rel=\"noreferrer\" target=\"_blank\" href=\"https://www.discogs.com/release/1687404-Deadmau5-Bot-Some-Kind-Of-Blue\">https://www.discogs.com/release/1687404-Deadmau5-Bot-Some-Kind-Of-Blue</a>",
+        "catalogueNumber": "mau5015",
+        "recordLabel": "Mau5trap Recordings",
+        "releaseType": 9,
+        "releaseTypeName": "Single",
+        "bitrateList": [
+          "Lossless",
+          "24bit Lossless"
+        ],
+        "formatList": [
+          "FLAC"
+        ],
+        "mediaList": [
+          "Vinyl"
+        ],
+        "needCue": true,
+        "needLog": true,
+        "needLogChecksum": true,
+        "minLogScore": 100,
+        "isFilled": true,
+        "torrentId": 3338822,
+        "timeFilled": "2025-11-08 12:12:45",
+        "tags": [
+          "electro.house",
+          "progressive.house"
+        ],
+        "bounty": 10842275840,
+        "artists": [
+          [
+            {
+              "name": "deadmau5"
+            }
+          ]
+        ]
+      },
+      {
+        "requestId": 64130,
+        "timeAdded": "2024-08-19 04:34:09",
+        "voteCount": 2,
+        "lastVote": "2024-08-30 05:14:03",
+        "totalBounty": 94594138112,
+        "categoryId": 1,
+        "categoryName": "Music",
+        "title": "Now That's What I Call Music Years",
+        "year": 2004,
+        "image": "https://ptpimg.me/b29viz.jpg",
+        "bbDescription": "The scene release, while appreciated is very skippy\r\n\r\ncheck mike oldfield 2.00 and 2.20ish and onwards\r\n\r\nso just not the scene version please, im guessing itcould be trumped?",
+        "description": "The scene release, while appreciated is very skippy<br>\r\n<br>\r\ncheck mike oldfield 2.00 and 2.20ish and onwards<br>\r\n<br>\r\nso just not the scene version please, im guessing itcould be trumped?",
+        "catalogueNumber": null,
+        "recordLabel": null,
+        "releaseType": 7,
+        "releaseTypeName": "Compilation",
+        "bitrateList": [
+          "Lossless",
+          "24bit Lossless"
+        ],
+        "formatList": [
+          "FLAC"
+        ],
+        "mediaList": [
+          "CD",
+          "WEB"
+        ],
+        "needCue": false,
+        "needLog": false,
+        "needLogChecksum": false,
+        "minLogScore": 0,
+        "isFilled": true,
+        "torrentId": 2804407,
+        "timeFilled": "2024-08-23 04:16:25",
+        "tags": [
+          "ballad",
+          "britpop",
+          "pop",
+          "pop.rock",
+          "reggae",
+          "rock",
+          "synth.pop"
+        ],
+        "bounty": 94594138112,
+        "artists": [
+          [
+            {
+              "name": "3 Of A Kind"
+            },
+            {
+              "name": "Aswad"
+            },
+            {
+              "name": "Billy Idol"
+            },
+            {
+              "name": "Black Eyed Peas"
+            },
+            {
+              "name": "Blue"
+            },
+            {
+              "name": "Bonnie Tyler"
+            },
+            {
+              "name": "Busted"
+            },
+            {
+              "name": "Coldplay"
+            },
+            {
+              "name": "Crowded House"
+            },
+            {
+              "name": "Cyndi Lauper"
+            },
+            {
+              "name": "Dire Straits"
+            },
+            {
+              "name": "Duran Duran"
+            },
+            {
+              "name": "Elton John"
+            },
+            {
+              "name": "Enrique Iglesias"
+            },
+            {
+              "name": "Eurythmics"
+            },
+            {
+              "name": "Gabrielle"
+            },
+            {
+              "name": "Genesis"
+            },
+            {
+              "name": "Jamelia"
+            },
+            {
+              "name": "Kelis"
+            },
+            {
+              "name": "Kelly Osbourne"
+            },
+            {
+              "name": "Kylie Minogue"
+            },
+            {
+              "name": "LeAnn Rimes"
+            },
+            {
+              "name": "Lionel Richie"
+            },
+            {
+              "name": "Madness"
+            },
+            {
+              "name": "Michael Andrews"
+            },
+            {
+              "name": "Mike Oldfield"
+            },
+            {
+              "name": "Nelly"
+            },
+            {
+              "name": "New Radicals"
+            },
+            {
+              "name": "Nickelback"
+            },
+            {
+              "name": "Oasis"
+            },
+            {
+              "name": "Peter Gabriel"
+            },
+            {
+              "name": "Pet Shop Boys"
+            },
+            {
+              "name": "Pulp"
+            },
+            {
+              "name": "Queen"
+            },
+            {
+              "name": "Rockwell"
+            },
+            {
+              "name": "Ronan Keating"
+            },
+            {
+              "name": "Roy Orbison"
+            },
+            {
+              "name": "S Club 7"
+            },
+            {
+              "name": "Simple Minds"
+            },
+            {
+              "name": "Sophie Ellis-Bextor"
+            },
+            {
+              "name": "Soul II Soul"
+            },
+            {
+              "name": "Spice Girls"
+            },
+            {
+              "name": "Steve Miller Band"
+            },
+            {
+              "name": "Supergrass"
+            },
+            {
+              "name": "Texas"
+            },
+            {
+              "name": "The Beautiful South"
+            },
+            {
+              "name": "The Cardigans"
+            },
+            {
+              "name": "The Housemartins"
+            },
+            {
+              "name": "The KLF"
+            },
+            {
+              "name": "The Mavericks"
+            },
+            {
+              "name": "The Scorpions"
+            },
+            {
+              "name": "The Shapeshifters"
+            },
+            {
+              "name": "The Verve"
+            },
+            {
+              "name": "Tina Turner"
+            },
+            {
+              "name": "Tom Jones"
+            },
+            {
+              "name": "UB40"
+            },
+            {
+              "name": "Ultra Nate"
+            },
+            {
+              "name": "Wet Wet Wet"
+            },
+            {
+              "name": "Wham!"
+            },
+            {
+              "name": "Whitesnake"
+            }
+          ],
+          [
+            {
+              "name": "Caron Wheeler"
+            },
+            {
+              "name": "Chrissie Hynde"
+            },
+            {
+              "name": "Gary Jules"
+            },
+            {
+              "name": "Kelly Rowland"
+            },
+            {
+              "name": "Mousse T."
+            },
+            {
+              "name": "Ozzy Osbourne"
+            },
+            {
+              "name": "Tammy Wynette"
+            }
+          ]
+        ]
+      },
+      {
+        "requestId": 64123,
+        "timeAdded": "2024-08-18 18:25:16",
+        "voteCount": 1,
+        "lastVote": "2024-08-18 18:25:16",
+        "totalBounty": 61203283968,
+        "categoryId": 1,
+        "categoryName": "Music",
+        "title": "Now That's What I Call Music Years",
+        "year": 2004,
+        "image": "https://ptpimg.me/5ad5ml.jpg",
+        "bbDescription": "[size=4][b]Various Artists – Now That's What I Call Music Years[/b][/size]\r\n\r\n[b]Label/Cat#:[/b] Virgin – VTDCD 672\r\n[b]Country:[/b] UK\r\n[b]Year:[/b] 27 Sep 2004\r\n[b]Genre:[/b] Electronic, Rock, Reggae, Pop\r\n[b]Style:[/b] Europop, Pop Rock, Synth-pop, Ballad, Britpop\r\n[b]Format:[/b] 3 × CD, Compilation\r\n\r\n[size=3][b]Disc 1[/b] (01:18:25)[/size]\r\n[b]1.[/b] Queen – Radio Ga Ga [i](05:50)[/i]\r\n[b]2.[/b] Eurythmics – There Must Be An Angel (Playing With My Heart) [i](04:39)[/i]\r\n[b]3.[/b] Peter Gabriel – Sledgehammer [i](04:51)[/i]\r\n[b]4.[/b] Dire Straits – Money For Nothing [i](04:07)[/i]\r\n[b]5.[/b] Wham! – Freedom [i](05:20)[/i]\r\n[b]6.[/b] Cyndi Lauper – Girls Just Want To Have Fun [i](03:51)[/i]\r\n[b]7.[/b] Duran Duran – Is There Something I Should Know [i](04:09)[/i]\r\n[b]8.[/b] Madness – Wings Of A Dove [i](03:02)[/i]\r\n[b]9.[/b] Wet Wet Wet – Sweet Little Mystery [i](03:43)[/i]\r\n[b]10.[/b] Billy Idol – White Wedding [i](03:32)[/i]\r\n[b]11.[/b] Simple Minds – Don't You (Forget About Me) [i](04:19)[/i]\r\n[b]12.[/b] Whitesnake – Is This Love [i](04:01)[/i]\r\n[b]13.[/b] Bonnie Tyler – Total Eclipse Of The Heart [i](04:29)[/i]\r\n[b]14.[/b] The Housemartins – Caravan Of Love [i](03:40)[/i]\r\n[b]15.[/b] UB40 – I Got You Babe (feat. Chrissie Hynde) [i](03:08)[/i]\r\n[b]16.[/b] Lionel Richie – All Night Long (All Night) [i](04:17)[/i]\r\n[b]17.[/b] Rockwell – Somebody's Watching Me [i](03:58)[/i]\r\n[b]18.[/b] Pet Shop Boys – West End Girls [i](03:52)[/i]\r\n[b]19.[/b] Mike Oldfield – Moonlight Shadow [i](03:37)[/i]\r\n\r\n[size=3][b]Disc 2[/b] (01:19:12)[/size]\r\n[b]1.[/b] Elton John – Sacrifice [i](05:06)[/i]\r\n[b]2.[/b] The Steve Miller Band – The Joker [i](03:37)[/i]\r\n[b]3.[/b] The Beautiful South – Song For Whoever [i](04:06)[/i]\r\n[b]4.[/b] Crowded House – Weather With You [i](03:44)[/i]\r\n[b]5.[/b] The Scorpions – Wind Of Change [i](05:12)[/i]\r\n[b]6.[/b] Roy Orbison – You Got It [i](03:32)[/i]\r\n[b]7.[/b] Tina Turner – The Best [i](04:07)[/i]\r\n[b]8.[/b] Genesis – I Can't Dance [i](04:00)[/i]\r\n[b]9.[/b] Texas – Say What You Want [i](03:53)[/i]\r\n[b]10.[/b] Oasis – Wonderwall [i](04:19)[/i]\r\n[b]11.[/b] The Verve – Bitter Sweet Symphony [i](04:35)[/i]\r\n[b]12.[/b] Pulp – Common People [i](04:08)[/i]\r\n[b]13.[/b] The KLF – Justified And Ancient (All Bound For Mu Mu Land) (feat. Tammy Wynette) [i](03:38)[/i]\r\n[b]14.[/b] The Cardigans – My Favourite Game [i](03:38)[/i]\r\n[b]15.[/b] Supergrass – Alright [i](03:00)[/i]\r\n[b]16.[/b] The Mavericks – Dance The Night Away [i](04:23)[/i]\r\n[b]17.[/b] Ultra Naté – Free [i](03:51)[/i]\r\n[b]18.[/b] Aswad – Don't Turn Around [i](03:19)[/i]\r\n[b]19.[/b] Soul II Soul – Keep On Movin' (feat. Caron Wheeler) [i](03:34)[/i]\r\n[b]20.[/b] Spice Girls – 2 Become 1 [i](03:30)[/i]\r\n\r\n[size=3][b]Disc 3[/b] (01:17:52)[/size]\r\n[b]1.[/b] Black Eyed Peas – Where Is The Love? [i](03:52)[/i]\r\n[b]2.[/b] Nelly – Dilemma (feat. Kelly Rowland) [i](03:55)[/i]\r\n[b]3.[/b] Gabrielle – Out Of Reach [i](03:18)[/i]\r\n[b]4.[/b] Enrique Iglesias – Hero [i](04:12)[/i]\r\n[b]5.[/b] Coldplay – In My Place [i](03:46)[/i]\r\n[b]6.[/b] Blue – All Rise [i](03:43)[/i]\r\n[b]7.[/b] Jamelia – Superstar [i](03:35)[/i]\r\n[b]8.[/b] Kelis – Milkshake [i](03:03)[/i]\r\n[b]9.[/b] 3 Of A Kind – Baby Cakes [i](02:35)[/i]\r\n[b]10.[/b] Shapeshifters – Lola's Theme [i](03:27)[/i]\r\n[b]11.[/b] Kylie Minogue – Spinning Around [i](03:27)[/i]\r\n[b]12.[/b] S Club 7 – Reach [i](04:02)[/i]\r\n[b]13.[/b] Sophie Ellis-Bextor – Murder On The Dancefloor [i](03:50)[/i]\r\n[b]14.[/b] Tom Jones – Sex Bomb (feat. Mousse T.) [i](03:54)[/i]\r\n[b]15.[/b] New Radicals – You Get What You Give [i](04:40)[/i]\r\n[b]16.[/b] Busted – Year 3000 [i](03:17)[/i]\r\n[b]17.[/b] Nickelback – How You Remind Me [i](03:43)[/i]\r\n[b]18.[/b] Ronan Keating – When You Say Nothing At All [i](04:12)[/i]\r\n[b]19.[/b] LeAnn Rimes – How Do I Live [i](04:08)[/i]\r\n[b]20.[/b] Kelly Osbourne – Changes (feat. Ozzy Osbourne) [i](04:09)[/i]\r\n[b]21.[/b] Michael Andrews – Mad World (feat. Gary Jules) [i](03:04)[/i]\r\n\r\n[b]Total length:[/b] 03:55:29\r\n\r\nMore information: [url]https://www.discogs.com/release/1734010-Various-Now-Thats-What-I-Call-Music-Years[/url]",
+        "description": "<span class=\"size4\"><strong>Various Artists – Now That&apos;s What I Call Music Years</strong></span><br>\r\n<br>\r\n<strong>Label/Cat#:</strong> Virgin – VTDCD 672<br>\r\n<strong>Country:</strong> UK<br>\r\n<strong>Year:</strong> 27 Sep 2004<br>\r\n<strong>Genre:</strong> Electronic, Rock, Reggae, Pop<br>\r\n<strong>Style:</strong> Europop, Pop Rock, Synth-pop, Ballad, Britpop<br>\r\n<strong>Format:</strong> 3 × CD, Compilation<br>\r\n<br>\r\n<span class=\"size3\"><strong>Disc 1</strong> (01:18:25)</span><br>\r\n<strong>1.</strong> Queen – Radio Ga Ga <span style=\"font-style: italic;\">(05:50)</span><br>\r\n<strong>2.</strong> Eurythmics – There Must Be An Angel (Playing With My Heart) <span style=\"font-style: italic;\">(04:39)</span><br>\r\n<strong>3.</strong> Peter Gabriel – Sledgehammer <span style=\"font-style: italic;\">(04:51)</span><br>\r\n<strong>4.</strong> Dire Straits – Money For Nothing <span style=\"font-style: italic;\">(04:07)</span><br>\r\n<strong>5.</strong> Wham! – Freedom <span style=\"font-style: italic;\">(05:20)</span><br>\r\n<strong>6.</strong> Cyndi Lauper – Girls Just Want To Have Fun <span style=\"font-style: italic;\">(03:51)</span><br>\r\n<strong>7.</strong> Duran Duran – Is There Something I Should Know <span style=\"font-style: italic;\">(04:09)</span><br>\r\n<strong>8.</strong> Madness – Wings Of A Dove <span style=\"font-style: italic;\">(03:02)</span><br>\r\n<strong>9.</strong> Wet Wet Wet – Sweet Little Mystery <span style=\"font-style: italic;\">(03:43)</span><br>\r\n<strong>10.</strong> Billy Idol – White Wedding <span style=\"font-style: italic;\">(03:32)</span><br>\r\n<strong>11.</strong> Simple Minds – Don&apos;t You (Forget About Me) <span style=\"font-style: italic;\">(04:19)</span><br>\r\n<strong>12.</strong> Whitesnake – Is This Love <span style=\"font-style: italic;\">(04:01)</span><br>\r\n<strong>13.</strong> Bonnie Tyler – Total Eclipse Of The Heart <span style=\"font-style: italic;\">(04:29)</span><br>\r\n<strong>14.</strong> The Housemartins – Caravan Of Love <span style=\"font-style: italic;\">(03:40)</span><br>\r\n<strong>15.</strong> UB40 – I Got You Babe (feat. Chrissie Hynde) <span style=\"font-style: italic;\">(03:08)</span><br>\r\n<strong>16.</strong> Lionel Richie – All Night Long (All Night) <span style=\"font-style: italic;\">(04:17)</span><br>\r\n<strong>17.</strong> Rockwell – Somebody&apos;s Watching Me <span style=\"font-style: italic;\">(03:58)</span><br>\r\n<strong>18.</strong> Pet Shop Boys – West End Girls <span style=\"font-style: italic;\">(03:52)</span><br>\r\n<strong>19.</strong> Mike Oldfield – Moonlight Shadow <span style=\"font-style: italic;\">(03:37)</span><br>\r\n<br>\r\n<span class=\"size3\"><strong>Disc 2</strong> (01:19:12)</span><br>\r\n<strong>1.</strong> Elton John – Sacrifice <span style=\"font-style: italic;\">(05:06)</span><br>\r\n<strong>2.</strong> The Steve Miller Band – The Joker <span style=\"font-style: italic;\">(03:37)</span><br>\r\n<strong>3.</strong> The Beautiful South – Song For Whoever <span style=\"font-style: italic;\">(04:06)</span><br>\r\n<strong>4.</strong> Crowded House – Weather With You <span style=\"font-style: italic;\">(03:44)</span><br>\r\n<strong>5.</strong> The Scorpions – Wind Of Change <span style=\"font-style: italic;\">(05:12)</span><br>\r\n<strong>6.</strong> Roy Orbison – You Got It <span style=\"font-style: italic;\">(03:32)</span><br>\r\n<strong>7.</strong> Tina Turner – The Best <span style=\"font-style: italic;\">(04:07)</span><br>\r\n<strong>8.</strong> Genesis – I Can&apos;t Dance <span style=\"font-style: italic;\">(04:00)</span><br>\r\n<strong>9.</strong> Texas – Say What You Want <span style=\"font-style: italic;\">(03:53)</span><br>\r\n<strong>10.</strong> Oasis – Wonderwall <span style=\"font-style: italic;\">(04:19)</span><br>\r\n<strong>11.</strong> The Verve – Bitter Sweet Symphony <span style=\"font-style: italic;\">(04:35)</span><br>\r\n<strong>12.</strong> Pulp – Common People <span style=\"font-style: italic;\">(04:08)</span><br>\r\n<strong>13.</strong> The KLF – Justified And Ancient (All Bound For Mu Mu Land) (feat. Tammy Wynette) <span style=\"font-style: italic;\">(03:38)</span><br>\r\n<strong>14.</strong> The Cardigans – My Favourite Game <span style=\"font-style: italic;\">(03:38)</span><br>\r\n<strong>15.</strong> Supergrass – Alright <span style=\"font-style: italic;\">(03:00)</span><br>\r\n<strong>16.</strong> The Mavericks – Dance The Night Away <span style=\"font-style: italic;\">(04:23)</span><br>\r\n<strong>17.</strong> Ultra Naté – Free <span style=\"font-style: italic;\">(03:51)</span><br>\r\n<strong>18.</strong> Aswad – Don&apos;t Turn Around <span style=\"font-style: italic;\">(03:19)</span><br>\r\n<strong>19.</strong> Soul II Soul – Keep On Movin&apos; (feat. Caron Wheeler) <span style=\"font-style: italic;\">(03:34)</span><br>\r\n<strong>20.</strong> Spice Girls – 2 Become 1 <span style=\"font-style: italic;\">(03:30)</span><br>\r\n<br>\r\n<span class=\"size3\"><strong>Disc 3</strong> (01:17:52)</span><br>\r\n<strong>1.</strong> Black Eyed Peas – Where Is The Love? <span style=\"font-style: italic;\">(03:52)</span><br>\r\n<strong>2.</strong> Nelly – Dilemma (feat. Kelly Rowland) <span style=\"font-style: italic;\">(03:55)</span><br>\r\n<strong>3.</strong> Gabrielle – Out Of Reach <span style=\"font-style: italic;\">(03:18)</span><br>\r\n<strong>4.</strong> Enrique Iglesias – Hero <span style=\"font-style: italic;\">(04:12)</span><br>\r\n<strong>5.</strong> Coldplay – In My Place <span style=\"font-style: italic;\">(03:46)</span><br>\r\n<strong>6.</strong> Blue – All Rise <span style=\"font-style: italic;\">(03:43)</span><br>\r\n<strong>7.</strong> Jamelia – Superstar <span style=\"font-style: italic;\">(03:35)</span><br>\r\n<strong>8.</strong> Kelis – Milkshake <span style=\"font-style: italic;\">(03:03)</span><br>\r\n<strong>9.</strong> 3 Of A Kind – Baby Cakes <span style=\"font-style: italic;\">(02:35)</span><br>\r\n<strong>10.</strong> Shapeshifters – Lola&apos;s Theme <span style=\"font-style: italic;\">(03:27)</span><br>\r\n<strong>11.</strong> Kylie Minogue – Spinning Around <span style=\"font-style: italic;\">(03:27)</span><br>\r\n<strong>12.</strong> S Club 7 – Reach <span style=\"font-style: italic;\">(04:02)</span><br>\r\n<strong>13.</strong> Sophie Ellis-Bextor – Murder On The Dancefloor <span style=\"font-style: italic;\">(03:50)</span><br>\r\n<strong>14.</strong> Tom Jones – Sex Bomb (feat. Mousse T.) <span style=\"font-style: italic;\">(03:54)</span><br>\r\n<strong>15.</strong> New Radicals – You Get What You Give <span style=\"font-style: italic;\">(04:40)</span><br>\r\n<strong>16.</strong> Busted – Year 3000 <span style=\"font-style: italic;\">(03:17)</span><br>\r\n<strong>17.</strong> Nickelback – How You Remind Me <span style=\"font-style: italic;\">(03:43)</span><br>\r\n<strong>18.</strong> Ronan Keating – When You Say Nothing At All <span style=\"font-style: italic;\">(04:12)</span><br>\r\n<strong>19.</strong> LeAnn Rimes – How Do I Live <span style=\"font-style: italic;\">(04:08)</span><br>\r\n<strong>20.</strong> Kelly Osbourne – Changes (feat. Ozzy Osbourne) <span style=\"font-style: italic;\">(04:09)</span><br>\r\n<strong>21.</strong> Michael Andrews – Mad World (feat. Gary Jules) <span style=\"font-style: italic;\">(03:04)</span><br>\r\n<br>\r\n<strong>Total length:</strong> 03:55:29<br>\r\n<br>\r\nMore information: <a rel=\"noreferrer\" target=\"_blank\" href=\"https://www.discogs.com/release/1734010-Various-Now-Thats-What-I-Call-Music-Years\">https://www.discogs.com/release/1734010-Various-Now-Thats-What-I-Call-Music-Years</a>",
+        "catalogueNumber": "VTDCD 672",
+        "recordLabel": "Virgin",
+        "releaseType": 7,
+        "releaseTypeName": "Compilation",
+        "bitrateList": [
+          "Lossless",
+          "24bit Lossless",
+          "V0 (VBR)",
+          "V1 (VBR)",
+          "V2 (VBR)",
+          "320",
+          "256",
+          "192",
+          "160",
+          "128",
+          "96",
+          "64",
+          "APS (VBR)",
+          "APX (VBR)",
+          "q8.x (VBR)",
+          "Other"
+        ],
+        "formatList": [
+          "MP3",
+          "FLAC",
+          "Ogg Vorbis",
+          "AAC",
+          "AC3",
+          "DTS"
+        ],
+        "mediaList": [
+          "CD",
+          "WEB",
+          "Vinyl",
+          "DVD",
+          "BD",
+          "Soundboard",
+          "SACD",
+          "DAT",
+          "Cassette"
+        ],
+        "needCue": false,
+        "needLog": false,
+        "needLogChecksum": false,
+        "minLogScore": 0,
+        "isFilled": true,
+        "torrentId": 2799755,
+        "timeFilled": "2024-08-19 04:02:54",
+        "tags": [
+          "ballad",
+          "britpop",
+          "pop",
+          "pop.rock",
+          "reggae",
+          "rock",
+          "synth.pop"
+        ],
+        "bounty": 61203283968,
+        "artists": [
+          [
+            {
+              "name": "3 Of A Kind"
+            },
+            {
+              "name": "Aswad"
+            },
+            {
+              "name": "Billy Idol"
+            },
+            {
+              "name": "Black Eyed Peas"
+            },
+            {
+              "name": "Blue"
+            },
+            {
+              "name": "Bonnie Tyler"
+            },
+            {
+              "name": "Busted"
+            },
+            {
+              "name": "Coldplay"
+            },
+            {
+              "name": "Crowded House"
+            },
+            {
+              "name": "Cyndi Lauper"
+            },
+            {
+              "name": "Dire Straits"
+            },
+            {
+              "name": "Duran Duran"
+            },
+            {
+              "name": "Elton John"
+            },
+            {
+              "name": "Enrique Iglesias"
+            },
+            {
+              "name": "Eurythmics"
+            },
+            {
+              "name": "Gabrielle"
+            },
+            {
+              "name": "Genesis"
+            },
+            {
+              "name": "Jamelia"
+            },
+            {
+              "name": "Kelis"
+            },
+            {
+              "name": "Kelly Osbourne"
+            },
+            {
+              "name": "Kylie Minogue"
+            },
+            {
+              "name": "LeAnn Rimes"
+            },
+            {
+              "name": "Lionel Richie"
+            },
+            {
+              "name": "Madness"
+            },
+            {
+              "name": "Michael Andrews"
+            },
+            {
+              "name": "Mike Oldfield"
+            },
+            {
+              "name": "Nelly"
+            },
+            {
+              "name": "New Radicals"
+            },
+            {
+              "name": "Nickelback"
+            },
+            {
+              "name": "Oasis"
+            },
+            {
+              "name": "Peter Gabriel"
+            },
+            {
+              "name": "Pet Shop Boys"
+            },
+            {
+              "name": "Pulp"
+            },
+            {
+              "name": "Queen"
+            },
+            {
+              "name": "Rockwell"
+            },
+            {
+              "name": "Ronan Keating"
+            },
+            {
+              "name": "Roy Orbison"
+            },
+            {
+              "name": "S Club 7"
+            },
+            {
+              "name": "Simple Minds"
+            },
+            {
+              "name": "Sophie Ellis-Bextor"
+            },
+            {
+              "name": "Soul II Soul"
+            },
+            {
+              "name": "Spice Girls"
+            },
+            {
+              "name": "Steve Miller Band"
+            },
+            {
+              "name": "Supergrass"
+            },
+            {
+              "name": "Texas"
+            },
+            {
+              "name": "The Beautiful South"
+            },
+            {
+              "name": "The Cardigans"
+            },
+            {
+              "name": "The Housemartins"
+            },
+            {
+              "name": "The KLF"
+            },
+            {
+              "name": "The Mavericks"
+            },
+            {
+              "name": "The Scorpions"
+            },
+            {
+              "name": "The Shapeshifters"
+            },
+            {
+              "name": "The Verve"
+            },
+            {
+              "name": "Tina Turner"
+            },
+            {
+              "name": "Tom Jones"
+            },
+            {
+              "name": "UB40"
+            },
+            {
+              "name": "Ultra Nate"
+            },
+            {
+              "name": "Wet Wet Wet"
+            },
+            {
+              "name": "Wham!"
+            },
+            {
+              "name": "Whitesnake"
+            }
+          ],
+          [
+            {
+              "name": "Caron Wheeler"
+            },
+            {
+              "name": "Chrissie Hynde"
+            },
+            {
+              "name": "Gary Jules"
+            },
+            {
+              "name": "Kelly Rowland"
+            },
+            {
+              "name": "Mousse T."
+            },
+            {
+              "name": "Ozzy Osbourne"
+            },
+            {
+              "name": "Tammy Wynette"
+            }
+          ]
+        ]
+      },
+      {
+        "requestId": 30084,
+        "timeAdded": "2021-08-16 15:14:27",
+        "voteCount": 1,
+        "lastVote": "2021-08-16 15:14:27",
+        "totalBounty": 2147483648,
+        "categoryId": 1,
+        "categoryName": "Music",
+        "title": "Fab Gear (The British Beat Explosion And Its Aftershocks 1963-1967)",
+        "year": 2008,
+        "image": "https://i.imgur.com/l1JWjM4.jpg",
+        "bbDescription": "v0 from existing upload is fine\r\nthx",
+        "description": "v0 from existing upload is fine<br>\r\nthx",
+        "catalogueNumber": null,
+        "recordLabel": null,
+        "releaseType": 7,
+        "releaseTypeName": "Compilation",
+        "bitrateList": [
+          "V0 (VBR)"
+        ],
+        "formatList": [
+          "MP3"
+        ],
+        "mediaList": [
+          "CD"
+        ],
+        "needCue": false,
+        "needLog": false,
+        "needLogChecksum": false,
+        "minLogScore": 0,
+        "isFilled": true,
+        "torrentId": 1659426,
+        "timeFilled": "2021-08-16 20:01:13",
+        "tags": [
+          "british.beat",
+          "freakbeat"
+        ],
+        "bounty": 2147483648,
+        "artists": [
+          [
+            {
+              "name": "A Band Of Angels"
+            },
+            {
+              "name": "Angelina"
+            },
+            {
+              "name": "Arthur Brown With The Diamonds"
+            },
+            {
+              "name": "Barney J Barnes And The Intro"
+            },
+            {
+              "name": "Billie Davis"
+            },
+            {
+              "name": "Bobby Johnson And The Atoms"
+            },
+            {
+              "name": "Bobby Rio And The Revelles"
+            },
+            {
+              "name": "Bo Street Runners"
+            },
+            {
+              "name": "Brian Diamond & The Cutters"
+            },
+            {
+              "name": "Buddy Britten And The Regents"
+            },
+            {
+              "name": "Carl Wayne & The Vikings"
+            },
+            {
+              "name": "Carter Lewis & The Southerners"
+            },
+            {
+              "name": "Chad & Jeremy"
+            },
+            {
+              "name": "Charles Dickens"
+            },
+            {
+              "name": "Chris Curtis"
+            },
+            {
+              "name": "Count Downe & The Zero's"
+            },
+            {
+              "name": "David Bowie"
+            },
+            {
+              "name": "David & Jonathan"
+            },
+            {
+              "name": "Dickie Rock, Miami & Strings"
+            },
+            {
+              "name": "Doc Thomas Group"
+            },
+            {
+              "name": "Earl Preston's Realms"
+            },
+            {
+              "name": "Earl Preston & The TT's"
+            },
+            {
+              "name": "Episode Six"
+            },
+            {
+              "name": "Felder's Orioles"
+            },
+            {
+              "name": "Five's A Company"
+            },
+            {
+              "name": "Five Steps Beyond"
+            },
+            {
+              "name": "Four Just Men"
+            },
+            {
+              "name": "Four + One"
+            },
+            {
+              "name": "Glenda Collins"
+            },
+            {
+              "name": "Grant Tracy"
+            },
+            {
+              "name": "Hat And Tie"
+            },
+            {
+              "name": "Hayes And Wadey"
+            },
+            {
+              "name": "Herbie's People"
+            },
+            {
+              "name": "Jeff Curtis And The Flames"
+            },
+            {
+              "name": "Jimmy Royal And The Hawks"
+            },
+            {
+              "name": "Katch 22 (1)"
+            },
+            {
+              "name": "Kenny Bernard And The Wranglers"
+            },
+            {
+              "name": "Le Group 5"
+            },
+            {
+              "name": "Luvin' Kind"
+            },
+            {
+              "name": "Major Rowely"
+            },
+            {
+              "name": "Mal And The Primitives"
+            },
+            {
+              "name": "Mal Ryder & The Spirits"
+            },
+            {
+              "name": "Marcus Tro"
+            },
+            {
+              "name": "Marilyn Powell"
+            },
+            {
+              "name": "Michael Allen"
+            },
+            {
+              "name": "Mick And Malcolm"
+            },
+            {
+              "name": "Mickey Finn And The Blue Men"
+            },
+            {
+              "name": "Migil 5"
+            },
+            {
+              "name": "Mike Forde & The Fortunes"
+            },
+            {
+              "name": "Mike Hurst"
+            },
+            {
+              "name": "Mike Sarne & The Leroys"
+            },
+            {
+              "name": "New Faces"
+            },
+            {
+              "name": "Paddy, Klaus & Gibson"
+            },
+            {
+              "name": "Paul's Troubles"
+            },
+            {
+              "name": "Peter Jay And The Jaywalkers"
+            },
+            {
+              "name": "Philip Goodhand-Tait And The Stormsville Shakers"
+            },
+            {
+              "name": "Ray Singer"
+            },
+            {
+              "name": "Robb Storme And The Whispers"
+            },
+            {
+              "name": "Ronnie Jones"
+            },
+            {
+              "name": "Rory Storm & The Hurricanes"
+            },
+            {
+              "name": "Russ Loader With The Ladybirds"
+            },
+            {
+              "name": "Shades Of Blue"
+            },
+            {
+              "name": "Sounds Around"
+            },
+            {
+              "name": "Steve Hammond"
+            },
+            {
+              "name": "The Action"
+            },
+            {
+              "name": "The Alan Bown Set"
+            },
+            {
+              "name": "The Alan Price Set"
+            },
+            {
+              "name": "The Appalachians"
+            },
+            {
+              "name": "The Artwoods"
+            },
+            {
+              "name": "The Athenians"
+            },
+            {
+              "name": "The Attraction"
+            },
+            {
+              "name": "The Baskervilles"
+            },
+            {
+              "name": "The Bats"
+            },
+            {
+              "name": "The Beatmen"
+            },
+            {
+              "name": "The Blue Aces"
+            },
+            {
+              "name": "The Bluechips"
+            },
+            {
+              "name": "The Boomerangs"
+            },
+            {
+              "name": "The Bo-Weevils"
+            },
+            {
+              "name": "The Brood"
+            },
+            {
+              "name": "The Buckinghams"
+            },
+            {
+              "name": "The Bystanders"
+            },
+            {
+              "name": "The Carnaby"
+            },
+            {
+              "name": "The Chantelles"
+            },
+            {
+              "name": "The Chapters"
+            },
+            {
+              "name": "The Cherokees"
+            },
+            {
+              "name": "The Chevlons"
+            },
+            {
+              "name": "The Chosen Few (11)"
+            },
+            {
+              "name": "The Clique"
+            },
+            {
+              "name": "The Clockwork Oranges"
+            },
+            {
+              "name": "The Conoisseurs"
+            },
+            {
+              "name": "The Cops 'n Robbers"
+            },
+            {
+              "name": "The Cordes"
+            },
+            {
+              "name": "The Couriers"
+            },
+            {
+              "name": "The Cymbaline"
+            },
+            {
+              "name": "The Debonaires"
+            },
+            {
+              "name": "The Deputies"
+            },
+            {
+              "name": "The Eccentric's"
+            },
+            {
+              "name": "The Epics"
+            },
+            {
+              "name": "The Exception"
+            },
+            {
+              "name": "The Factotums"
+            },
+            {
+              "name": "The Fadin' Colours"
+            },
+            {
+              "name": "The Fingers"
+            },
+            {
+              "name": "The First Impressions"
+            },
+            {
+              "name": "The Flies"
+            },
+            {
+              "name": "The Gates of Eden"
+            },
+            {
+              "name": "The Gnomes of Zurich"
+            },
+            {
+              "name": "The Gremlins"
+            },
+            {
+              "name": "The Hellions"
+            },
+            {
+              "name": "The Hi-Fi's"
+            },
+            {
+              "name": "The Imp-Acts"
+            },
+            {
+              "name": "The In Crowd"
+            },
+            {
+              "name": "The Ivy League"
+            },
+            {
+              "name": "The Jeeps"
+            },
+            {
+              "name": "The Kinks"
+            },
+            {
+              "name": "The Kirkbys"
+            },
+            {
+              "name": "The Knack (6)"
+            },
+            {
+              "name": "The Kytes"
+            },
+            {
+              "name": "The Lancastrians"
+            },
+            {
+              "name": "The Legends"
+            },
+            {
+              "name": "The Lemmings"
+            },
+            {
+              "name": "The Limeys"
+            },
+            {
+              "name": "The Majority"
+            },
+            {
+              "name": "The Marmalade"
+            },
+            {
+              "name": "The meddyEvils"
+            },
+            {
+              "name": "The Midnights"
+            },
+            {
+              "name": "The Mighty Atoms"
+            },
+            {
+              "name": "The Mike Cotton Sound"
+            },
+            {
+              "name": "The Ministry Of Sound"
+            },
+            {
+              "name": "The Monotones"
+            },
+            {
+              "name": "The Montanas"
+            },
+            {
+              "name": "The Moody Blues"
+            },
+            {
+              "name": "The Moonlighters"
+            },
+            {
+              "name": "The Newtons"
+            },
+            {
+              "name": "The Nightshift"
+            },
+            {
+              "name": "The Nomads"
+            },
+            {
+              "name": "The Others"
+            },
+            {
+              "name": "The Outer Limits (1)"
+            },
+            {
+              "name": "The Peenuts"
+            },
+            {
+              "name": "The Pros And Cons"
+            },
+            {
+              "name": "The Quiet Five"
+            },
+            {
+              "name": "The Regents"
+            },
+            {
+              "name": "The Renegades"
+            },
+            {
+              "name": "The Richmond Group"
+            },
+            {
+              "name": "The Riot Squad"
+            },
+            {
+              "name": "The Rockin' Berries"
+            },
+            {
+              "name": "The Rocking Vickers"
+            },
+            {
+              "name": "The Rogers"
+            },
+            {
+              "name": "The Searchers"
+            },
+            {
+              "name": "The Secrets"
+            },
+            {
+              "name": "The Sheffields"
+            },
+            {
+              "name": "The Silence"
+            },
+            {
+              "name": "The Slade Brothers"
+            },
+            {
+              "name": "The Sorrows"
+            },
+            {
+              "name": "The Spartans"
+            },
+            {
+              "name": "The Spectres"
+            },
+            {
+              "name": "The Spectrum"
+            },
+            {
+              "name": "The Symbols"
+            },
+            {
+              "name": "The Syndicats"
+            },
+            {
+              "name": "The Thoughts"
+            },
+            {
+              "name": "The Time"
+            },
+            {
+              "name": "The Tomcats"
+            },
+            {
+              "name": "The Tornados"
+            },
+            {
+              "name": "The Tremeloes"
+            },
+            {
+              "name": "The Trendbender Band"
+            },
+            {
+              "name": "The Truth"
+            },
+            {
+              "name": "The Ugley's"
+            },
+            {
+              "name": "The Undertakers"
+            },
+            {
+              "name": "The Untamed"
+            },
+            {
+              "name": "The Uprooted"
+            },
+            {
+              "name": "The Wackers"
+            },
+            {
+              "name": "The Washington DC's"
+            },
+            {
+              "name": "The Wild Oates"
+            },
+            {
+              "name": "The Xit"
+            },
+            {
+              "name": "Tommy Bruce & The Bruisers"
+            },
+            {
+              "name": "Tony Colton"
+            },
+            {
+              "name": "Tony Jackson & The Vibrations"
+            },
+            {
+              "name": "Tony Rivers & The Castaways"
+            },
+            {
+              "name": "Tuesday's Children"
+            },
+            {
+              "name": "Twinkle"
+            }
+          ]
+        ]
+      },
+      {
+        "requestId": 4919,
+        "timeAdded": "2019-04-21 11:22:48",
+        "voteCount": 1,
+        "lastVote": "2019-04-21 11:22:48",
+        "totalBounty": 104857600,
+        "categoryId": 1,
+        "categoryName": "Music",
+        "title": "Fabric 95",
+        "year": 2017,
+        "image": "",
+        "bbDescription": "only fabric I'm mis sing ;)",
+        "description": "only fabric I&apos;m mis sing ;)",
+        "catalogueNumber": null,
+        "recordLabel": null,
+        "releaseType": 17,
+        "releaseTypeName": "DJ Mix",
+        "bitrateList": [
+          "Lossless"
+        ],
+        "formatList": [
+          "FLAC"
+        ],
+        "mediaList": [
+          "CD"
+        ],
+        "needCue": false,
+        "needLog": false,
+        "needLogChecksum": false,
+        "minLogScore": 0,
+        "isFilled": true,
+        "torrentId": 1118953,
+        "timeFilled": "2019-04-21 13:03:02",
+        "tags": [
+          "breakbeat",
+          "deep.house",
+          "dubstep",
+          "electro",
+          "experimental",
+          "house",
+          "minimal",
+          "tech.house",
+          "techno"
+        ],
+        "bounty": 104857600,
+        "artists": [
+          [
+            {
+              "name": "Bartellow"
+            },
+            {
+              "name": "DHS"
+            },
+            {
+              "name": "DJ Normal 4"
+            },
+            {
+              "name": "Eamon Harkin"
+            },
+            {
+              "name": "El Kid"
+            },
+            {
+              "name": "Fetnat"
+            },
+            {
+              "name": "Genesis P-Orridge"
+            },
+            {
+              "name": "Ghost Culture"
+            },
+            {
+              "name": "ishi vu"
+            },
+            {
+              "name": "Karma"
+            },
+            {
+              "name": "Koehler"
+            },
+            {
+              "name": "Lanark Artefax"
+            },
+            {
+              "name": "Lawrence"
+            },
+            {
+              "name": "Pale Blue"
+            },
+            {
+              "name": "Psychic TV"
+            },
+            {
+              "name": "Randomer"
+            },
+            {
+              "name": "Rebolledo"
+            },
+            {
+              "name": "Red Rack'em"
+            },
+            {
+              "name": "RiRom"
+            },
+            {
+              "name": "Roman Flügel"
+            },
+            {
+              "name": "Solitary Dancer"
+            },
+            {
+              "name": "Tuff City Kids"
+            },
+            {
+              "name": "Two Of A Kind"
+            }
+          ],
+          [
+            {
+              "name": "F.B Wibe"
+            },
+            {
+              "name": "Joe Goddard"
+            }
+          ],
+          [
+            {
+              "name": "Benjamin Fröhlich"
+            },
+            {
+              "name": "Danny Daze"
+            },
+            {
+              "name": "Pional"
+            },
+            {
+              "name": "Shokh"
+            }
+          ]
+        ]
+      },
+      {
+        "requestId": 1182,
+        "timeAdded": "2018-12-04 21:03:59",
+        "voteCount": 4,
+        "lastVote": "2025-12-12 01:53:17",
+        "totalBounty": 125837508608,
+        "categoryId": 1,
+        "categoryName": "Music",
+        "title": "Forensics Lab: Songs From The Crime Scene",
+        "year": 1999,
+        "image": "https://img.discogs.com/VOh85xQPI2WvDn50rpbheu9v7Z8=/fit-in/600x510/filters:strip_icc():format(jpeg):mode_rgb():quality(90)/discogs-images/R-5723395-1476214863-7791.jpeg.jpg",
+        "bbDescription": "https://www.discogs.com/Various-Forensics-Lab-Songs-From-The-Crime-Scene/release/5723395\r\n\r\nTracklist\r\n1\t–Millenia\tCollapse\t\r\n2\t–Sixty*Below\tOvercome\t\r\n3\t–A Different Kind Of Cop\tMachine Humaine\t\r\n4\t–Audio Paradox\tCached Influx\t\r\n5\t–The Way Sect Bloom\tDead Stay\t\r\n6\t–Voxis:Machina\tInsanity Unleashed <squeaky><squeaky>\t\r\n7\t–Autovoice\tStandardization\t\r\n8\t–Sleepy Hollow\tVital Sign\t\r\n9\t–Deep Blue Black\tDelusions & Deliverance\t\r\n10\t–Phase (2)\tImplode\t\r\n11\t–Veer Chasm\tCorpse, A Memory & The Ghost\t\r\n12\t–Skindot\t100 Days\t\r\n13\t–Tempestuous All\tThou Shalt Not Lie\t\r\n14\t–Cradle->Grave\tFreedomslave (Demo Version)\t\r\n15\t–Program One\tUntitled",
+        "description": "<a rel=\"noreferrer\" target=\"_blank\" href=\"https://www.discogs.com/Various-Forensics-Lab-Songs-From-The-Crime-Scene/release/5723395\">https://www.discogs.com/Various-Forensics-Lab-Songs-From-The-Crime-Scene/release/5723395</a><br>\r\n<br>\r\nTracklist<br>\r\n1\t–Millenia\tCollapse\t<br>\r\n2\t–Sixty*Below\tOvercome\t<br>\r\n3\t–A Different Kind Of Cop\tMachine Humaine\t<br>\r\n4\t–Audio Paradox\tCached Influx\t<br>\r\n5\t–The Way Sect Bloom\tDead Stay\t<br>\r\n6\t–Voxis:Machina\tInsanity Unleashed &lt;squeaky&gt;&lt;squeaky&gt;\t<br>\r\n7\t–Autovoice\tStandardization\t<br>\r\n8\t–Sleepy Hollow\tVital Sign\t<br>\r\n9\t–Deep Blue Black\tDelusions &amp; Deliverance\t<br>\r\n10\t–Phase (2)\tImplode\t<br>\r\n11\t–Veer Chasm\tCorpse, A Memory &amp; The Ghost\t<br>\r\n12\t–Skindot\t100 Days\t<br>\r\n13\t–Tempestuous All\tThou Shalt Not Lie\t<br>\r\n14\t–Cradle-&gt;Grave\tFreedomslave (Demo Version)\t<br>\r\n15\t–Program One\tUntitled",
+        "catalogueNumber": "FFCDR004",
+        "recordLabel": "Flaming Fish Music",
+        "releaseType": 7,
+        "releaseTypeName": "Compilation",
+        "bitrateList": [
+          "Lossless",
+          "V0 (VBR)",
+          "320"
+        ],
+        "formatList": [
+          "MP3",
+          "FLAC"
+        ],
+        "mediaList": [
+          "CD",
+          "WEB"
+        ],
+        "needCue": false,
+        "needLog": false,
+        "needLogChecksum": false,
+        "minLogScore": 0,
+        "isFilled": false,
+        "torrentId": 0,
+        "timeFilled": null,
+        "tags": [
+          "1990s"
+        ],
+        "bounty": 125837508608,
+        "artists": [
+          [
+            {
+              "name": "A Different Kind Of Cop"
+            },
+            {
+              "name": "Audio Paradox"
+            },
+            {
+              "name": "Autovoice"
+            },
+            {
+              "name": "Cradle->Grave"
+            },
+            {
+              "name": "Deep Blue Black"
+            },
+            {
+              "name": "Millenia"
+            },
+            {
+              "name": "Phase"
+            },
+            {
+              "name": "Program One"
+            },
+            {
+              "name": "Sixty*Below"
+            },
+            {
+              "name": "Skindot"
+            },
+            {
+              "name": "Sleepy Hollow"
+            },
+            {
+              "name": "Tempestuous All"
+            },
+            {
+              "name": "The Way Sect Bloom"
+            },
+            {
+              "name": "Veer Chasm"
+            },
+            {
+              "name": "VOXiS:Machina"
+            }
+          ]
+        ]
+      }
+    ]
+  }
+}

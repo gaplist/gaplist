@@ -45,11 +45,15 @@ function compareLink(html) {
   return html.match(/<a\b[^>]*data-compare-link[^>]*>/)?.[0] || "";
 }
 
+function uploadsLink(html) {
+  return html.match(/<a\b[^>]*data-uploads-link[^>]*>/)?.[0] || "";
+}
+
 function logoutLink(html) {
   return html.match(/<a\b[^>]*data-logout[^>]*>/)?.[0] || "";
 }
 
-const pages = ["/", "/compare", "/lists", "/history", "/settings", "/missing-page"];
+const pages = ["/", "/compare", "/uploads", "/lists", "/history", "/settings", "/missing-page"];
 
 test("Compare is in the page from the start when Redacted and Orpheus access are saved", async () => {
   const base = await startServer({ redactedApiKey: "test-redacted", orpheusApiKey: "test-orpheus" });
@@ -58,6 +62,7 @@ test("Compare is in the page from the start when Redacted and Orpheus access are
     const link = compareLink(html);
     assert.ok(link, page);
     assert.doesNotMatch(link, /\shidden[\s>]/, page);
+    assert.doesNotMatch(uploadsLink(html), /\shidden[\s>]/, page);
     assert.match(logoutLink(html), /\shidden[\s>]/, page);
   }
 });
@@ -67,6 +72,15 @@ test("Compare stays hidden when tracker access is missing", async () => {
   for (const page of pages) {
     const html = await (await fetch(`${base}${page}`, { headers: { Accept: "text/html" } })).text();
     assert.match(compareLink(html), /\shidden[\s>]/, page);
+    assert.doesNotMatch(uploadsLink(html), /\shidden[\s>]/, page);
+  }
+});
+
+test("Uploads stays hidden when Redacted and Orpheus access are missing", async () => {
+  const base = await startServer({});
+  for (const page of pages) {
+    const html = await (await fetch(`${base}${page}`, { headers: { Accept: "text/html" } })).text();
+    assert.match(uploadsLink(html), /\shidden[\s>]/, page);
   }
 });
 

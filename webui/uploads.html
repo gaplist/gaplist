@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Check my uploads · Gaplist</title>
+  <link rel="stylesheet" href="/styles.css?v=uploads-1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" title="Back to Discover">
+      <span class="disc" aria-hidden="true"></span>
+      <span>
+        <h1>Gaplist</h1>
+        <span class="brand-subtitle">Check my uploads</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Discover</a>
+      <a href="/compare" data-compare-link hidden>Compare</a>
+      <a href="/uploads" class="active" aria-current="page" data-uploads-link hidden>Uploads</a>
+      <a href="/lists">Lists</a>
+      <a href="/history">History</a>
+      <a href="/settings">Settings</a>
+      <a href="/login" data-logout hidden>Log out</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel controls" id="uploads-controls" aria-labelledby="uploads-title">
+      <div class="controls-head">
+        <h2 id="uploads-title">Check my uploads</h2>
+      </div>
+      <p class="compare-intro">Look through your FLAC uploads for the same release in another group, or another FLAC in the same group with the same media, encoding, edition year, and label. This page only reads tracker data.</p>
+      <form id="uploads-form" autocomplete="off">
+        <div class="field inline-options">
+          <span>Trackers</span>
+          <div class="choices" id="uploads-trackers">
+            <label><input type="checkbox" name="tracker" value="redacted" checked /> Redacted</label>
+            <label><input type="checkbox" name="tracker" value="orpheus" checked /> Orpheus</label>
+          </div>
+        </div>
+        <div class="actions">
+          <div class="action-buttons">
+            <button id="uploads-start" class="primary" type="submit">Check uploads</button>
+            <button id="uploads-resume" class="secondary" type="button" hidden>Resume</button>
+            <button id="uploads-stop" class="secondary" type="button" hidden>Stop</button>
+          </div>
+        </div>
+        <p class="disclaimer search-disclaimer">Matching is approximate. Open the linked groups before you do anything with a flagged upload.</p>
+        <p class="error start-error" id="uploads-error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section class="panel progress-panel" id="uploads-progress" hidden aria-live="polite">
+      <div class="progress-head">
+        <strong id="uploads-message">Working…</strong>
+        <span id="uploads-count"></span>
+      </div>
+      <div class="bar"><div id="uploads-bar"></div></div>
+    </section>
+
+    <section class="panel results-panel" id="uploads-results" hidden aria-labelledby="uploads-results-title">
+      <div class="results-head">
+        <h2 id="uploads-results-title">Possible duplicates</h2>
+      </div>
+      <p class="note" id="uploads-summary"></p>
+      <div id="uploads-items" class="results list-view"></div>
+      <p id="uploads-empty" class="empty" hidden>No duplicate FLACs stood out in the groups checked this run.</p>
+    </section>
+  </main>
+
+  <script src="/dialog.js"></script>
+  <script src="/uploads.js?v=uploads-1"></script>
+</body>
+</html>

@@ -9,7 +9,7 @@ function timestamp() {
 
 export function redact(value) {
   return String(value ?? "")
-    .replace(/([?&](?:api_key|apikey|api_token|token|key|session|auth|password)=)[^&\s"']+/gi, "$1[hidden]")
+    .replace(/([?&](?:passkey|authkey|torrent_pass|api_key|apikey|api_token|token|key|session|auth|password)=)[^&\s"']+/gi, "$1[hidden]")
     .replace(/\b(Authorization|Cookie)\s*:\s*[^\r\n]+/gi, "$1: [hidden]")
     .replace(/[\r\n]+/g, " ")
     .slice(0, 500);
