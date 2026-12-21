@@ -11,7 +11,7 @@ body:
     attributes:
       label: Gaplist version
       description: The release you are running, or the image tag, such as stable or master.
-      placeholder: 1.0.7
+      placeholder: 1.0.8
     validations:
       required: true
   - type: input
