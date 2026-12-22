@@ -78,11 +78,27 @@ import {
   resetTranscodeChecks,
   transcodeAvailable,
 } from "./lib/transcode.js";
+import {
+  startFillableScan,
+  latestFillableScan,
+  getFillableScan,
+  cancelFillableScan,
+  resumeFillableScan,
+  fillableAvailable,
+} from "./lib/fillable.js";
+import {
+  startSnipeScan,
+  latestSnipeScan,
+  getSnipeScan,
+  cancelSnipeScan,
+  resumeSnipeScan,
+  snipeAvailable,
+} from "./lib/snipe.js";
 import { readConfig, saveApiKey, saveHiddenLinkServices, saveHistoryRetention, saveHideMarkedReleases, configIsWritable, formatStoredConfig, saveSetupCompleted, initializeSetupState } from "./lib/config.js";
 import { normalizeQbitUrl, testQbit } from "./lib/qbit.js";
 import { log, logError, shortId } from "./lib/log.js";
 
-const SETUP_PAGES = new Set(["/", "/index.html", "/settings", "/settings.html", "/history", "/history.html", "/lists", "/lists.html", "/compare", "/compare.html", "/uploads", "/uploads.html", "/transcode", "/transcode.html"]);
+const SETUP_PAGES = new Set(["/", "/index.html", "/settings", "/settings.html", "/history", "/history.html", "/lists", "/lists.html", "/compare", "/compare.html", "/uploads", "/uploads.html", "/transcode", "/transcode.html", "/fillable", "/fillable.html", "/snipe", "/snipe.html"]);
 
 function setupPostponed(req) {
   return String(req.headers.cookie || "")
@@ -163,6 +179,14 @@ async function uploadsAvailable() {
 
 async function transcodePageAvailable() {
   return transcodeAvailable(await readConfig());
+}
+
+async function fillablePageAvailable() {
+  return fillableAvailable(await readConfig());
+}
+
+async function snipePageAvailable() {
+  return snipeAvailable(await readConfig());
 }
 
 async function pruneComparisonHistory(limit) {
@@ -427,6 +451,8 @@ async function renderNavigation(html) {
     if (await compareAvailable()) page = showNavigationLink(page, "data-compare-link");
     if (await uploadsAvailable()) page = showNavigationLink(page, "data-uploads-link");
     if (await transcodePageAvailable()) page = showNavigationLink(page, "data-transcode-link");
+    if (await fillablePageAvailable()) page = showNavigationLink(page, "data-fillable-link");
+    if (await snipePageAvailable()) page = showNavigationLink(page, "data-snipe-link");
   } catch {
   }
   if (passwordEnabled()) page = showNavigationLink(page, "data-logout");
@@ -478,6 +504,10 @@ async function serveStatic(req, res, pathname) {
               ? "uploads.html"
             : pathname === "/transcode"
               ? "transcode.html"
+            : pathname === "/fillable"
+              ? "fillable.html"
+            : pathname === "/snipe"
+              ? "snipe.html"
           : pathname === "/setup"
             ? "setup.html"
           : pathname.replace(/^\/+/, "");
@@ -1177,6 +1207,68 @@ async function handleApi(req, res, url) {
     } catch (error) {
       return sendJson(res, 400, { error: error.message });
     }
+  }
+
+  if (pathname === "/api/fillable/latest" && req.method === "GET") {
+    return sendJson(res, 200, { scan: await latestFillableScan() });
+  }
+
+  if (pathname === "/api/fillable" && req.method === "POST") {
+    const body = await readBody(req);
+    try {
+      return sendJson(res, 202, await startFillableScan(body));
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
+  const fillableMatch = pathname.match(/^\/api\/fillable\/([a-f0-9-]+)(\/cancel|\/resume)?$/);
+  if (fillableMatch) {
+    const scan = await getFillableScan(fillableMatch[1]);
+    if (!scan) return sendJson(res, 404, { error: "That fillable search was not found." });
+    if (fillableMatch[2] === "/cancel" && req.method === "POST") {
+      cancelFillableScan(fillableMatch[1]);
+      return sendJson(res, 200, await getFillableScan(fillableMatch[1]));
+    }
+    if (fillableMatch[2] === "/resume" && req.method === "POST") {
+      try {
+        return sendJson(res, 202, await resumeFillableScan(fillableMatch[1]));
+      } catch (error) {
+        return sendJson(res, 400, { error: error.message });
+      }
+    }
+    if (!fillableMatch[2] && req.method === "GET") return sendJson(res, 200, scan);
+  }
+
+  if (pathname === "/api/snipe/latest" && req.method === "GET") {
+    return sendJson(res, 200, { scan: await latestSnipeScan() });
+  }
+
+  if (pathname === "/api/snipe" && req.method === "POST") {
+    const body = await readBody(req);
+    try {
+      return sendJson(res, 202, await startSnipeScan(body));
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
+  const snipeMatch = pathname.match(/^\/api\/snipe\/([a-f0-9-]+)(\/cancel|\/resume)?$/);
+  if (snipeMatch) {
+    const scan = await getSnipeScan(snipeMatch[1]);
+    if (!scan) return sendJson(res, 404, { error: "That request sniping search was not found." });
+    if (snipeMatch[2] === "/cancel" && req.method === "POST") {
+      cancelSnipeScan(snipeMatch[1]);
+      return sendJson(res, 200, await getSnipeScan(snipeMatch[1]));
+    }
+    if (snipeMatch[2] === "/resume" && req.method === "POST") {
+      try {
+        return sendJson(res, 202, await resumeSnipeScan(snipeMatch[1]));
+      } catch (error) {
+        return sendJson(res, 400, { error: error.message });
+      }
+    }
+    if (!snipeMatch[2] && req.method === "GET") return sendJson(res, 200, scan);
   }
 
   const transcodeMatch = pathname.match(/^\/api\/transcode\/([a-f0-9-]+)(\/cancel|\/resume)?$/);

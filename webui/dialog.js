@@ -360,7 +360,9 @@ async function updateCompareNavigation() {
   const compareLinks = document.querySelectorAll("[data-compare-link]");
   const uploadLinks = document.querySelectorAll("[data-uploads-link]");
   const transcodeLinks = document.querySelectorAll("[data-transcode-link]");
-  if ((!compareLinks.length && !uploadLinks.length && !transcodeLinks.length) || location.pathname === "/login") return;
+  const fillableLinks = document.querySelectorAll("[data-fillable-link]");
+  const snipeLinks = document.querySelectorAll("[data-snipe-link]");
+  if ((!compareLinks.length && !uploadLinks.length && !transcodeLinks.length && !fillableLinks.length && !snipeLinks.length) || location.pathname === "/login") return;
   try {
     const response = await fetch("/api/settings");
     if (!response.ok) return;
@@ -368,6 +370,8 @@ async function updateCompareNavigation() {
     const compareAvailable = Boolean(settings.redacted?.saved && settings.orpheus?.saved);
     const uploadsAvailable = Boolean(settings.redacted?.saved || settings.orpheus?.saved);
     const transcodeAvailable = Boolean(settings.redacted?.saved);
+    const fillableAvailable = Boolean(settings.redacted?.saved);
+    const snipeAvailable = Boolean(settings.redacted?.saved);
     compareLinks.forEach((link) => {
       link.hidden = !compareAvailable;
     });
@@ -376,6 +380,12 @@ async function updateCompareNavigation() {
     });
     transcodeLinks.forEach((link) => {
       link.hidden = !transcodeAvailable;
+    });
+    fillableLinks.forEach((link) => {
+      link.hidden = !fillableAvailable;
+    });
+    snipeLinks.forEach((link) => {
+      link.hidden = !snipeAvailable;
     });
   } catch {
   }

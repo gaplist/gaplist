@@ -1,5 +1,5 @@
 import { musicBrainz, sameRelease } from "./links.js";
-import { titleSimilarity, artistSimilarity, normalizeTitle, stripCreditedPrefix } from "./match.js";
+import { titleSimilarity, artistSimilarity, normalizeTitle, stripCreditedPrefix, labelsMatch, sameCatalogue } from "./match.js";
 import { readConfig } from "./config.js";
 import { discogsThrottle, DISCOGS_USER_AGENT, CLIENT_USER_AGENT } from "./throttle.js";
 
@@ -349,6 +349,195 @@ export async function findOpenRequests(client, item, signal) {
     ? await client.requestsSearch(title, signal)
     : await client.request({ action: "requests", search: title, show_filled: "false" }, signal);
   return matchingRequests(item, response?.results, client.tracker.baseUrl);
+}
+
+function flagOn(value) {
+  return value === true || value === 1 || value === "1" || String(value).toLowerCase() === "true";
+}
+
+function listItems(value) {
+  return (Array.isArray(value) ? value : [value])
+    .map((entry) => String(entry || "").trim())
+    .filter(Boolean);
+}
+
+function allowedValue(list, value) {
+  const items = listItems(list);
+  if (!items.length || items.some((item) => /^any$/i.test(item))) return true;
+  const needle = String(value || "").trim().toLowerCase();
+  return items.some((item) => item.toLowerCase() === needle);
+}
+
+function catalogueKey(value) {
+  return String(value ?? "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
+}
+
+function parseTime(value) {
+  const text = String(value || "").trim();
+  if (!text || text.startsWith("0000-00-00")) return null;
+  const iso = text.includes("T") ? text : text.replace(" ", "T");
+  const stamped = /Z$|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`;
+  const time = Date.parse(stamped);
+  return Number.isFinite(time) ? time : null;
+}
+
+function requestLogNeeds(request) {
+  const logCue = String(request?.logCue || "");
+  const needLog = Boolean(request?.needLog) || /log/i.test(logCue);
+  const needHundred = Number(request?.minLogScore) >= 100 || /100\s*%/.test(logCue);
+  const needCue = Boolean(request?.needCue) || /cue/i.test(logCue);
+  const needChecksum = Boolean(request?.needLogChecksum) || /checksum/i.test(logCue);
+  return { needLog: needLog || needHundred, needHundred, needCue, needChecksum };
+}
+
+function torrentHasLog(torrent) {
+  return flagOn(torrent?.hasLog) || Number(torrent?.logScore) > 0;
+}
+
+function torrentHasCue(torrent) {
+  return flagOn(torrent?.hasCue);
+}
+
+function torrentHasChecksum(torrent) {
+  return flagOn(torrent?.logChecksum);
+}
+
+function editionYear(torrent, group) {
+  const remaster = Number(torrent?.remasterYear);
+  if (Number.isFinite(remaster) && remaster > 0) return remaster;
+  const year = Number(group?.year);
+  return Number.isFinite(year) && year > 0 ? year : 0;
+}
+
+function editionLabel(torrent, group) {
+  return String(torrent?.remasterRecordLabel || group?.recordLabel || "").trim();
+}
+
+function editionCatalogue(torrent, group) {
+  return String(torrent?.remasterCatalogueNumber || group?.catalogueNumber || "").trim();
+}
+
+function releaseTypeOf(group) {
+  return String(group?.releaseTypeName || group?.releaseType || "").trim();
+}
+
+function requestAllows(request, names) {
+  return names.some((name) => flagOn(request?.[name]));
+}
+
+function torrentFlags(torrent) {
+  const entries = Object.entries(torrent || {});
+  const flagged = (pattern) => entries.some(([key, value]) => pattern.test(key) && flagOn(value));
+  return {
+    reported: flagged(/^reported$/i),
+    trumpable: flagged(/^(?:trumpable|canBeTrumped)$/i),
+    lossyMaster: flagged(/lossy.?master/i),
+    lossyWeb: flagged(/lossy.?web/i),
+  };
+}
+
+function named(value) {
+  const text = String(value || "").trim();
+  return text && !/^any$/i.test(text) ? text : "";
+}
+
+function namedLabel(value) {
+  const text = named(value);
+  if (!text || /^(?:not on label|unknown|none|n\/a)$/i.test(text)) return "";
+  return text;
+}
+
+function requestReleaseType(request) {
+  const name = named(request?.releaseTypeName);
+  if (name) return name;
+  const value = named(request?.releaseType);
+  if (!value || /^\d+$/.test(value)) return "";
+  return value;
+}
+
+function cdTorrent(torrent) {
+  return /^cd$/i.test(String(torrent?.media || "").trim());
+}
+
+export function requestFillCheck(request, torrent, group, options = {}) {
+  const reasons = [];
+  const requireAfterRequest = options.requireAfterRequest !== false;
+
+  if (!allowedValue(request?.formatList, torrent?.format)) {
+    reasons.push(`request needs ${listItems(request.formatList).join(", ")}; torrent is ${torrent?.format || "unknown"}`);
+  }
+  const encodings = request?.bitrateList || request?.encodingList;
+  if (!allowedValue(encodings, torrent?.encoding)) {
+    reasons.push(`request needs ${listItems(encodings).join(", ")}; torrent is ${torrent?.encoding || "unknown"}`);
+  }
+  if (!allowedValue(request?.mediaList, torrent?.media)) {
+    reasons.push(`request needs ${listItems(request.mediaList).join(", ")}; torrent is ${torrent?.media || "unknown"}`);
+  }
+
+  const logs = requestLogNeeds(request);
+  const score = Number(torrent?.logScore) || 0;
+  const minScore = Number(request?.minLogScore) || 0;
+  if (cdTorrent(torrent)) {
+    if (logs.needHundred) {
+      if (score !== 100) reasons.push(`request needs 100% log; torrent has ${score}%`);
+    } else if (logs.needLog && !torrentHasLog(torrent)) {
+      reasons.push("request needs a log; torrent has none");
+    } else if (minScore > 0 && score < minScore) {
+      reasons.push(`request needs log score ${minScore}+; torrent has ${score}%`);
+    }
+    if (logs.needCue && !torrentHasCue(torrent)) {
+      reasons.push("request needs a cue; torrent has none");
+    }
+    if (logs.needChecksum && !torrentHasChecksum(torrent)) {
+      reasons.push("request needs a checksum; torrent log has no valid checksum");
+    }
+  }
+
+  const wantedLabel = namedLabel(request?.recordLabel);
+  if (wantedLabel && !labelsMatch(wantedLabel, editionLabel(torrent, group))) {
+    reasons.push(`request needs label ${wantedLabel}; torrent is ${editionLabel(torrent, group) || "unlabeled"}`);
+  }
+  const wantedCatalogue = named(request?.catalogueNumber);
+  if (wantedCatalogue) {
+    const have = editionCatalogue(torrent, group);
+    const same = sameCatalogue(wantedCatalogue, have);
+    const matched = same === true || (same === null && catalogueKey(wantedCatalogue) && catalogueKey(wantedCatalogue) === catalogueKey(have));
+    if (!matched) reasons.push(`request needs catalogue ${wantedCatalogue}; torrent is ${have || "none"}`);
+  }
+  const wantedYear = Number(request?.year);
+  if (Number.isFinite(wantedYear) && wantedYear > 0) {
+    const year = editionYear(torrent, group);
+    if (year !== wantedYear) reasons.push(`request needs year ${wantedYear}; torrent is ${year || "unknown"}`);
+  }
+
+  const wantedType = requestReleaseType(request);
+  if (wantedType && wantedType.toLowerCase() !== releaseTypeOf(group).toLowerCase()) {
+    reasons.push(`request needs ${wantedType}; torrent is ${releaseTypeOf(group) || "unknown"}`);
+  }
+
+  const flags = torrentFlags(torrent);
+  if (flags.reported && !requestAllows(request, ["allowReported", "reportedAllowed"])) {
+    reasons.push("torrent is reported");
+  }
+  if (flags.trumpable && !requestAllows(request, ["allowTrumpable", "trumpableAllowed"])) {
+    reasons.push("torrent is trumpable");
+  }
+  if (flags.lossyMaster && !requestAllows(request, ["allowLossyMaster", "lossyMasterAllowed"])) {
+    reasons.push("torrent is marked lossy master");
+  }
+  if (flags.lossyWeb && !requestAllows(request, ["allowLossyWeb", "lossyWebAllowed"])) {
+    reasons.push("torrent is marked lossy web");
+  }
+
+  if (requireAfterRequest) {
+    const uploaded = parseTime(torrent?.time || torrent?.uploadedAt);
+    const created = parseTime(request?.timeAdded);
+    if (uploaded != null && created != null && uploaded <= created) {
+      reasons.push("torrent was uploaded before the request was created");
+    }
+  }
+
+  return { fills: reasons.length === 0, reasons };
 }
 
 export function formatBounty(bytes) {
