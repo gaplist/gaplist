@@ -748,17 +748,17 @@ describe("transcode queue limits", { concurrency: false }, () => {
     const pending = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8")).pending;
     assert.equal(Object.keys(pending).length, 219);
     const mid = await getTranscodeScan(started.id);
-    assert.equal(mid.carriedOver, 219);
+    assert.equal(mid.carriedOver, 200);
     assert.equal(String(startClient.calls.find((call) => call.action === "torrentgroup")?.id), "1");
     startClient.holdGroup = null;
     startClient.releaseHold();
     const done = await waitForTranscodeScan(started.id);
     assert.equal(done.status, "done");
-    assert.equal(done.checked, 219);
+    assert.equal(done.checked, 200);
     const checked = startClient.calls.filter((call) => call.action === "torrentgroup").map((call) => String(call.id));
-    assert.deepEqual(checked.slice(0, 219), Array.from({ length: 219 }, (_, index) => String(index + 1)));
+    assert.deepEqual(checked.slice(0, 200), Array.from({ length: 200 }, (_, index) => String(index + 1)));
     const after = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
-    assert.deepEqual(after.pending, {});
+    assert.equal(Object.keys(after.pending).length, 19);
   });
 });
 

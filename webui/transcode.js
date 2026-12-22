@@ -430,8 +430,24 @@ function progressDetail(job) {
   if (calls != null) parts.push(`${calls} API calls`);
   if (job.browseProgress) parts.push(job.browseProgress);
   if (Number(job.carriedOver) > 0) parts.push(`${job.carriedOver} groups carried over from an earlier run`);
+  if (Number(job.hiddenByMedia) > 0) parts.push(`${job.hiddenByMedia} results hidden by the media filter`);
+  const lastRun = lastRunMediaNote(job);
+  if (lastRun) parts.push(lastRun);
   if (job.message && (job.status === "running" || job.status === "queued") && job.currentGroup?.title) parts.push(job.message);
   return parts.join(" · ");
+}
+
+function runMediaLabel(media) {
+  const values = (Array.isArray(media) ? media : (media ? [media] : [])).map(canonicalMedia).filter(Boolean);
+  return mediaSummary(values);
+}
+
+function lastRunMediaNote(job) {
+  if (!job) return "";
+  const shown = runMediaLabel(job.media);
+  const selected = mediaSummary(selectedMedia());
+  if (!shown || shown === selected) return "";
+  return `Showing results from the last run (media: ${shown})`;
 }
 
 function emptyStateText(job) {
@@ -474,7 +490,9 @@ function render() {
   progress.hidden = resultsCleared || !scan || (!active && !["error", "cancelled", "interrupted", "done"].includes(scan.status));
   if (scan && !resultsCleared) {
     const notes = Array.isArray(scan.notes) ? scan.notes.filter(Boolean) : [];
-    document.querySelector("#transcode-message").textContent = [statusMessage(scan), ...notes].filter(Boolean).join(" ");
+    const waiting = scan.waitMessage || "";
+    const lastRun = lastRunMediaNote(scan);
+    document.querySelector("#transcode-message").textContent = [waiting || statusMessage(scan), lastRun, ...notes].filter(Boolean).join(" ");
     document.querySelector("#transcode-count").textContent = scan.total ? `${scan.checked} / ${scan.total}` : "";
     const detail = document.querySelector("#transcode-progress-detail");
     if (detail) detail.textContent = progressDetail(scan);
@@ -669,6 +687,10 @@ form.addEventListener("submit", async (event) => {
   resultsCleared = false;
   viewVersion += 1;
   const version = viewVersion;
+  if (scan && (scan.status === "cancelled" || scan.status === "interrupted" || scan.status === "running")) {
+    scan = { ...scan, waitMessage: "Waiting for the stopped search to finish" };
+    render();
+  }
   try {
     const body = {
       sources: selectedSources(),

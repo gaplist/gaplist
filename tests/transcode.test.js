@@ -21,6 +21,7 @@ const {
   torrentIdsToCopy,
   startTranscodeScan,
   waitForTranscodeScan,
+  getTranscodeScan,
   cancelTranscodeScan,
   resumeTranscodeScan,
   markTranscodeUploaded,
@@ -245,6 +246,7 @@ class RedactedFixture {
     if (this.holdGroup && String(params.id) === String(this.holdGroup)) {
       await new Promise((resolve, reject) => {
         this.releaseHold = resolve;
+        if (this.holdIgnoresAbort) return;
         signal?.addEventListener("abort", () => {
           reject(Object.assign(new Error("Transcode search stopped."), { name: "AbortError" }));
         }, { once: true });
@@ -535,4 +537,217 @@ describe("transcode search jobs", { concurrency: false }, () => {
     assert.match(second.excluded.find((item) => String(item.torrentId) === "301").reasons.join(" "), /16-bit FLAC/);
     assert.equal(client.calls.some((call) => call.action === "download" || call.action === "upload"), false);
   });
+
+  test("a media filter keeps only matching 24-bit editions, including cached rows", async () => {
+    await clearData();
+    const mixed = {
+      group: { id: 21, name: "Mixed Media", year: 2014, recordLabel: "Sample", catalogueNumber: "SP-21", musicInfo: { artists: [{ name: "Sample Artist" }] } },
+      torrents: [
+        {
+          id: 2101,
+          media: "CD",
+          format: "FLAC",
+          encoding: "24bit Lossless",
+          remasterYear: 2014,
+          remasterRecordLabel: "Sample",
+          remasterCatalogueNumber: "SP-21",
+          filePath: "Mixed CD",
+          fileList: "01 First.flac{{{1000}}}",
+        },
+        {
+          id: 2102,
+          media: "Blu-Ray",
+          format: "FLAC",
+          encoding: "24bit Lossless",
+          remasterYear: 2014,
+          remasterRecordLabel: "Sample",
+          remasterCatalogueNumber: "SP-21",
+          filePath: "Mixed Blu-ray",
+          fileList: "01 First.flac{{{1000}}}",
+        },
+      ],
+    };
+    const client = new RedactedFixture({
+      browse: [{ groupId: 21, groupName: "Mixed Media" }],
+      groups: { 21: mixed },
+    });
+    const filtered = await startTranscodeScan({ sources: ["browse"], media: ["CD"], maxGroups: 5 }, hooks(client));
+    const cdRun = await waitForTranscodeScan(filtered.id);
+    assert.equal(cdRun.status, "done");
+    assert.deepEqual(cdRun.opportunities.map((item) => item.torrentId), [2101]);
+    assert.equal(cdRun.hiddenByMedia, 1);
+    const cached = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    assert.deepEqual(cached.groups["21"].opportunities.map((item) => item.torrentId).sort(), [2101, 2102]);
+
+    const full = await waitForTranscodeScan((await startTranscodeScan({ sources: ["browse"], maxGroups: 5 }, hooks(client))).id);
+    assert.equal(full.status, "done");
+    assert.equal(full.opportunities.some((item) => String(item.torrentId) === "2102"), true);
+    assert.equal(cached.groups["21"].opportunities.some((item) => Number(item.torrentId) === 2102), true);
+  });
+
+  test("a WEB run browses WEB instead of spending its groups on carried-over CD groups", async () => {
+    await clearData();
+    const cdGroups = {};
+    const cdBrowse = [];
+    for (let id = 1; id <= 51; id += 1) {
+      cdBrowse.push({ groupId: id, groupName: `CD ${id}` });
+      cdGroups[id] = {
+        group: { id, name: `CD ${id}`, year: 2020, recordLabel: "Sample", catalogueNumber: `CD-${id}`, musicInfo: { artists: [{ name: "Sample Artist" }] } },
+        torrents: [{
+          id: id * 10,
+          media: "CD",
+          format: "FLAC",
+          encoding: "24bit Lossless",
+          remasterYear: 2020,
+          remasterRecordLabel: "Sample",
+          remasterCatalogueNumber: `CD-${id}`,
+          filePath: `CD ${id}`,
+          fileList: "01 First.flac{{{1000}}}",
+        }],
+      };
+    }
+    const client = new RedactedFixture({ browse: cdBrowse, groups: cdGroups });
+    client.holdGroup = 1;
+    const started = await startTranscodeScan({ sources: ["browse"], media: ["CD"], maxGroups: 60 }, hooks(client));
+    await waitForCheck(() => Boolean(client.releaseHold));
+    cancelTranscodeScan(started.id);
+    client.releaseHold();
+    const stopped = await waitForTranscodeScan(started.id);
+    assert.equal(stopped.status, "cancelled");
+    const pendingBefore = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    assert.equal(Object.keys(pendingBefore.pending).length >= 50, true);
+
+    const webGroups = {};
+    const webBrowse = [];
+    for (let id = 101; id <= 120; id += 1) {
+      webBrowse.push({ groupId: id, groupName: `WEB ${id}` });
+      webGroups[id] = {
+        group: { id, name: `WEB ${id}`, year: 2021, recordLabel: "Sample", catalogueNumber: `WEB-${id}`, musicInfo: { artists: [{ name: "Sample Artist" }] } },
+        torrents: [{
+          id: id * 10,
+          media: "WEB",
+          format: "FLAC",
+          encoding: "24bit Lossless",
+          remasterYear: 2021,
+          remasterRecordLabel: "Sample",
+          remasterCatalogueNumber: `WEB-${id}`,
+          filePath: `WEB ${id}`,
+          fileList: "01 First.flac{{{1000}}}",
+        }],
+      };
+    }
+    client.browse = webBrowse;
+    client.groups = { ...cdGroups, ...webGroups };
+    client.holdGroup = null;
+    client.calls.length = 0;
+    const web = await startTranscodeScan({ sources: ["browse"], media: ["WEB"], maxGroups: 20 }, hooks(client));
+    const done = await waitForTranscodeScan(web.id);
+    assert.equal(done.status, "done");
+    assert.equal(client.calls.some((call) => call.action === "browse" && call.media === "WEB"), true);
+    assert.equal(done.opportunities.length, 20);
+    assert.equal(done.opportunities.every((item) => item.media === "WEB"), true);
+    const pendingAfter = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    assert.equal(Object.keys(pendingAfter.pending).length >= 50, true);
+    assert.equal(Object.keys(pendingAfter.pending).every((id) => Number(id) <= 51), true);
+  });
+
+  test("starting again waits for the stopped search and keeps the new run", async () => {
+    await clearData();
+    const groups = {
+      1: groupOf(fixture.only24),
+      2: {
+        group: { id: 2, name: "Second Album", year: 2020, recordLabel: "Sample", catalogueNumber: "SP-02", musicInfo: { artists: [{ name: "Sample Artist" }] } },
+        torrents: [{
+          id: 201,
+          media: "CD",
+          format: "FLAC",
+          encoding: "24bit Lossless",
+          remasterYear: 2020,
+          remasterRecordLabel: "Sample",
+          remasterCatalogueNumber: "SP-02",
+          filePath: "Second Album",
+          fileList: "01 First.flac{{{1000}}}",
+        }],
+      },
+    };
+    const client = new RedactedFixture({
+      browse: [{ groupId: 1, groupName: "Only Twenty Four" }, { groupId: 2, groupName: "Second Album" }],
+      groups,
+    });
+    client.holdGroup = 1;
+    client.holdIgnoresAbort = true;
+    const started = await startTranscodeScan({ sources: ["browse"], maxGroups: 5 }, hooks(client));
+    await waitForCheck(() => Boolean(client.releaseHold), "The first search did not reach the held group.");
+    cancelTranscodeScan(started.id);
+    const nextPromise = startTranscodeScan({ sources: ["browse"], media: ["CD"], maxGroups: 5 }, hooks(client));
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    client.holdGroup = null;
+    client.holdIgnoresAbort = false;
+    client.releaseHold();
+    const next = await nextPromise;
+    const done = await waitForTranscodeScan(next.id);
+    assert.equal(done.status, "done");
+    assert.notEqual(done.id, started.id);
+    const saved = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-scan.json"), "utf8"));
+    assert.equal(saved.id, next.id);
+    assert.notEqual(saved.status, "cancelled");
+    const { latestTranscodeScan } = await import("../src/gaplist/lib/transcode.js");
+    const latest = await latestTranscodeScan();
+    assert.equal(latest.id, next.id);
+    assert.notEqual(latest.status, "cancelled");
+    const cache = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    assert.equal(Boolean(cache.groups["1"]), true);
+  });
+
+  test("a leftover abort does not stop the next transcode run", async () => {
+    await clearData();
+    const client = new RedactedFixture({
+      browse: [{ groupId: 1, groupName: "Only Twenty Four" }],
+      groups: { 1: groupOf(fixture.only24) },
+    });
+    let checks = 0;
+    const started = await startTranscodeScan({ sources: ["browse"], media: ["CD"], maxGroups: 5 }, hooks(client, {
+      generatedContent: async (_album, signal) => {
+        checks += 1;
+        if (checks === 1) {
+          await new Promise((resolve, reject) => {
+            const timer = setTimeout(resolve, 30_000);
+            signal?.addEventListener("abort", () => {
+              clearTimeout(timer);
+              reject(Object.assign(new Error("Transcode search stopped."), { name: "AbortError" }));
+            }, { once: true });
+          });
+        }
+        if (checks === 2) {
+          throw Object.assign(new Error("Transcode search stopped."), { name: "AbortError" });
+        }
+        return { matched: false };
+      },
+    }));
+    await waitForCheck(() => checks === 1);
+    cancelTranscodeScan(started.id);
+    const stopped = await waitForTranscodeScan(started.id);
+    assert.equal(stopped.status, "cancelled");
+
+    const next = await startTranscodeScan({ sources: ["browse"], media: ["CD"], maxGroups: 5 }, hooks(client, {
+      generatedContent: async () => {
+        checks += 1;
+        if (checks === 2) throw Object.assign(new Error("Transcode search stopped."), { name: "AbortError" });
+        return { matched: false };
+      },
+    }));
+    const done = await waitForTranscodeScan(next.id);
+    assert.equal(done.status, "done");
+    assert.equal(done.opportunities.some((item) => String(item.torrentId) === "101"), true);
+    assert.equal(checks >= 3, true);
+  });
 });
+
+async function waitForCheck(ready, message = "The generated-content check did not start.") {
+  const started = Date.now();
+  while (Date.now() - started < 5000) {
+    if (ready()) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error(message);
+}
