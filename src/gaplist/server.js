@@ -92,6 +92,7 @@ import {
   getSnipeScan,
   cancelSnipeScan,
   resumeSnipeScan,
+  resetSnipePosition,
   snipeAvailable,
 } from "./lib/snipe.js";
 import { readConfig, saveApiKey, saveHiddenLinkServices, saveHistoryRetention, saveHideMarkedReleases, configIsWritable, formatStoredConfig, saveSetupCompleted, initializeSetupState } from "./lib/config.js";
@@ -1248,6 +1249,14 @@ async function handleApi(req, res, url) {
     const body = await readBody(req);
     try {
       return sendJson(res, 202, await startSnipeScan(body));
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
+  if (pathname === "/api/snipe/reset" && req.method === "POST") {
+    try {
+      return sendJson(res, 200, await resetSnipePosition());
     } catch (error) {
       return sendJson(res, 400, { error: error.message });
     }

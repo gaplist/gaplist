@@ -77,6 +77,10 @@
             <input name="graceHours" id="snipe-grace" type="number" min="0" step="1" value="24" />
           </label>
           <label class="field">
+            <span>Requests to check this run</span>
+            <input name="requestsToCheck" id="snipe-requests" type="number" min="10" max="1000" value="100" />
+          </label>
+          <label class="field">
             <span>Redacted calls this run</span>
             <input name="maxApiCalls" id="snipe-calls" type="number" min="1" value="400" />
           </label>
@@ -92,10 +96,11 @@
           <div class="action-buttons">
             <button id="snipe-start" class="primary" type="submit">Find snipeable requests</button>
             <button id="snipe-resume" class="secondary" type="button" hidden>Resume</button>
+            <button id="snipe-top" class="secondary" type="button">Start from the top</button>
             <button id="snipe-stop" class="secondary" type="button" hidden>Stop</button>
           </div>
         </div>
-        <p class="disclaimer search-disclaimer">A run stops at the call cap so you can resume later. Request and group lookups are reused for 24 hours. Requests checked in the last 24 hours are skipped unless Recheck is on.</p>
+        <p class="disclaimer search-disclaimer">A run checks a handful of requests, then stops at that count or the call cap. The next run continues where it left off. Request and group lookups are reused for 24 hours. Requests checked in the last 24 hours are skipped unless Recheck is on.</p>
         <p class="error start-error" id="snipe-error" role="alert" hidden></p>
       </form>
     </section>
@@ -125,6 +130,6 @@
   </main>
 
   <script src="/dialog.js"></script>
-  <script src="/snipe.js?v=snipe-2"></script>
+  <script src="/snipe.js?v=snipe-3"></script>
 </body>
 </html>

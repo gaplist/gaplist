@@ -10,6 +10,10 @@ import { log, logError, shortId, duration, count } from "./log.js";
 
 export const DEFAULT_GRACE_HOURS = 24;
 export const DEFAULT_MAX_API_CALLS = 400;
+export const DEFAULT_REQUESTS_TO_CHECK = 100;
+const MIN_REQUESTS_TO_CHECK = 10;
+const MAX_REQUESTS_TO_CHECK = 1000;
+const BROWSE_PAGE_SIZE = 50;
 const SAVE_EVERY_MS = 5000;
 const CACHE_MS = 24 * 60 * 60 * 1000;
 const READ_ACTIONS = new Set(["index", "requests", "request", "browse", "torrentgroup"]);
@@ -37,6 +41,10 @@ function scanFile() {
 
 function cacheFile() {
   return path.join(dataDir(), "snipe-cache.json");
+}
+
+function positionFile() {
+  return path.join(dataDir(), "snipe-position.json");
 }
 
 function abortError() {
@@ -119,6 +127,13 @@ function clampCalls(value) {
   const number = Number(value);
   if (!Number.isFinite(number) || number <= 0) return DEFAULT_MAX_API_CALLS;
   return Math.round(number);
+}
+
+function clampRequestsToCheck(value) {
+  if (value == null || value === "") return DEFAULT_REQUESTS_TO_CHECK;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return DEFAULT_REQUESTS_TO_CHECK;
+  return Math.min(MAX_REQUESTS_TO_CHECK, Math.max(MIN_REQUESTS_TO_CHECK, Math.round(number)));
 }
 
 function clampGrace(value) {
@@ -308,6 +323,107 @@ function passesFilters(request, job) {
   return true;
 }
 
+function linkedGroupId(request) {
+  return Number(request?.groupId ?? request?.groupID) || 0;
+}
+
+function exactGroupMatch(request, group) {
+  const title = stripCreditedPrefix(decodeEntities(request?.title), requestArtists(request));
+  const groupTitle = group?.name || group?.title || "";
+  const titleExact = (normalizeTitle(title) && normalizeTitle(title) === normalizeTitle(groupTitle))
+    || (normalizeTitle(request?.title) && normalizeTitle(request?.title) === normalizeTitle(groupTitle));
+  if (!titleExact) return false;
+  const names = requestArtists(request);
+  if (!names.length) return true;
+  const groupNames = groupArtists(group);
+  return names.some((left) => groupNames.some((right) => normalizeArtist(left) && normalizeArtist(left) === normalizeArtist(right)));
+}
+
+function browseGroupOf(item) {
+  return {
+    id: item.groupId ?? item.groupid,
+    groupId: item.groupId ?? item.groupid,
+    name: decodeEntities(item.groupName ?? item.groupname ?? item.name),
+    title: decodeEntities(item.groupName ?? item.groupname ?? item.name),
+    artist: decodeEntities(item.artist),
+    artists: item.artists,
+    year: item.groupYear ?? item.year,
+    musicInfo: item.musicInfo,
+  };
+}
+
+function preparePage(results, job) {
+  const kept = [];
+  for (const request of Array.isArray(results) ? results : []) {
+    if (requestFilled(request)) continue;
+    if (request?.categoryId != null && Number(request.categoryId) !== 1) continue;
+    if (requestIdOf(request) == null || requestIdOf(request) === "") continue;
+    if (!passesFilters(request, job)) continue;
+    kept.push({ requestId: requestIdOf(request), request });
+  }
+  return kept
+    .map((item, index) => ({ item, index, linked: linkedGroupId(item.request) > 0 }))
+    .sort((left, right) => Number(right.linked) - Number(left.linked) || left.index - right.index)
+    .map((entry) => entry.item);
+}
+
+function filterKey(job) {
+  return {
+    order: job.order,
+    minBounty: job.minBounty,
+    media: job.media,
+    format: job.format,
+  };
+}
+
+function sameFilters(left, right) {
+  return left
+    && right
+    && left.order === right.order
+    && Number(left.minBounty) === Number(right.minBounty)
+    && String(left.media || "") === String(right.media || "")
+    && String(left.format || "") === String(right.format || "");
+}
+
+function progressMessage(job) {
+  const title = job.currentRequest?.title ? ` · ${decodeEntities(job.currentRequest.title)}` : "";
+  return `Checked ${job.checked || 0} of ${job.requestsToCheck} (${job.fromCache || 0} from cache) · page ${job.listing?.page || 1} · ${job.apiCalls || 0} calls${title}`;
+}
+
+async function readPosition() {
+  const saved = await readJson(positionFile(), null);
+  if (!saved || typeof saved !== "object") {
+    return { page: 1, index: 0, pages: 1, exhausted: false, order: "bounty", minBounty: 0, media: "", format: "" };
+  }
+  return {
+    page: Math.max(1, Number(saved.page) || 1),
+    index: Math.max(0, Number(saved.index) || 0),
+    pages: Math.max(1, Number(saved.pages) || 1),
+    exhausted: saved.exhausted === true,
+    order: clampOrder(saved.order),
+    minBounty: clampBounty(saved.minBounty),
+    media: text(saved.media),
+    format: text(saved.format),
+  };
+}
+
+async function writePosition(job) {
+  await writeJson(positionFile(), {
+    ...filterKey(job),
+    page: job.listing?.page || 1,
+    index: job.listing?.index || 0,
+    pages: job.listing?.pages || 1,
+    exhausted: job.listing?.exhausted === true,
+  });
+}
+
+function seedCachedResults(job, cache) {
+  for (const cached of Object.values(cache.checked || {})) {
+    if (!cacheFresh(cached) || cached.requireAfterRequest !== job.requireAfterRequest) continue;
+    applyCachedRows(job, cached);
+  }
+}
+
 function editionText(torrent, group) {
   const year = Number(torrent?.remasterYear) > 0 ? torrent.remasterYear : group?.year;
   return [
@@ -406,39 +522,39 @@ async function loadIndex(job, client, signal) {
   return true;
 }
 
-async function listRequests(job, client, signal) {
-  if (job.listing.done) return;
-  let page = job.listing.page || 1;
-  let pages = job.listing.pages || 1;
-  while (page <= pages) {
-    if (signal.aborted) throw abortError();
-    const response = await limitedRequest(client, {
-      action: "requests",
-      show_filled: "false",
-      page,
-      ...orderParams(job.order),
-    }, signal);
-    if (!response) return;
-    const results = Array.isArray(response.results) ? response.results : [];
-    for (const request of results) {
-      if (requestFilled(request)) continue;
-      if (request?.categoryId != null && Number(request.categoryId) !== 1) continue;
-      if (requestIdOf(request) == null || requestIdOf(request) === "") continue;
-      if (!passesFilters(request, job)) continue;
-      if (!job.queue.some((item) => String(item.requestId) === String(requestIdOf(request)))) {
-        job.queue.push({ requestId: requestIdOf(request), request });
-      }
-    }
-    pages = Math.max(1, Number(response.pages) || 1);
-    job.listing.pages = pages;
-    job.listing.page = page + 1;
-    job.message = `Listed ${job.queue.length} open requests.`;
-    scheduleSave(job);
-    if (!results.length) break;
-    page += 1;
+async function loadRequestPage(job, client, signal) {
+  if (signal.aborted) throw abortError();
+  const page = job.listing.page || 1;
+  const response = await limitedRequest(client, {
+    action: "requests",
+    page,
+    ...orderParams(job.order),
+  }, signal);
+  if (!response) return false;
+  const results = Array.isArray(response.results) ? response.results : [];
+  const pages = Math.max(1, Number(response.pages) || 1);
+  job.listing.pages = pages;
+  job.pageItems = preparePage(results, job);
+  job.listing.loadedPage = page;
+  if (!results.length || page >= pages) job.listing.lastPage = true;
+  else job.listing.lastPage = false;
+  job.message = progressMessage(job);
+  scheduleSave(job);
+  await writePosition(job);
+  return true;
+}
+
+function advancePastPage(job) {
+  if (job.listing.lastPage || (job.listing.page || 1) >= (job.listing.pages || 1)) {
+    job.listing.exhausted = true;
+    job.listing.index = 0;
+    job.pageItems = [];
+    return;
   }
-  job.listing.done = true;
-  job.total = job.queue.length;
+  job.listing.page = (job.listing.page || 1) + 1;
+  job.listing.index = 0;
+  job.listing.loadedPage = 0;
+  job.pageItems = [];
 }
 
 async function cachedGroup(job, client, cache, groupId, signal) {
@@ -465,7 +581,7 @@ async function cachedGroup(job, client, cache, groupId, signal) {
 }
 
 async function candidateGroups(job, client, cache, request, signal) {
-  const linked = Number(request?.groupId ?? request?.groupID);
+  const linked = linkedGroupId(request);
   if (linked > 0) {
     const group = await cachedGroup(job, client, cache, linked, signal);
     return group ? [group] : null;
@@ -476,30 +592,21 @@ async function candidateGroups(job, client, cache, request, signal) {
   const browseKey = `${artist.toLowerCase()}:${title.toLowerCase()}`;
   let groups = cache.browses[browseKey]?.groups;
   if (!cacheFresh(cache.browses[browseKey]) || !Array.isArray(groups)) {
-    const results = [];
-    let page = 1;
-    let pages = 1;
-    do {
-      const params = { action: "browse", groupname: title, page };
-      if (artist) params.artistname = artist;
-      const response = await limitedRequest(client, params, signal);
-      if (!response) return null;
-      const batch = Array.isArray(response.results) ? response.results : [];
-      results.push(...batch);
-      pages = Math.max(1, Number(response.pages) || 1);
-      if (!batch.length) break;
-      page += 1;
-    } while (page <= pages);
-    groups = results.map((item) => ({
-      id: item.groupId ?? item.groupid,
-      groupId: item.groupId ?? item.groupid,
-      name: decodeEntities(item.groupName ?? item.groupname ?? item.name),
-      title: decodeEntities(item.groupName ?? item.groupname ?? item.name),
-      artist: decodeEntities(item.artist),
-      artists: item.artists,
-      year: item.groupYear ?? item.year,
-      musicInfo: item.musicInfo,
-    })).filter((group) => groupMatchesRequest(request, group));
+    const params = { action: "browse", groupname: title, page: 1 };
+    if (artist) params.artistname = artist;
+    const first = await limitedRequest(client, params, signal);
+    if (!first) return null;
+    const firstBatch = Array.isArray(first.results) ? first.results : [];
+    const firstGroups = firstBatch.map(browseGroupOf);
+    const results = [...firstBatch];
+    const pageFull = firstBatch.length >= BROWSE_PAGE_SIZE;
+    const hasExact = firstGroups.some((group) => exactGroupMatch(request, group));
+    if (pageFull && hasExact && (Number(first.pages) || 1) > 1) {
+      const second = await limitedRequest(client, { ...params, page: 2 }, signal);
+      if (!second) return null;
+      results.push(...(Array.isArray(second.results) ? second.results : []));
+    }
+    groups = results.map(browseGroupOf).filter((group) => groupMatchesRequest(request, group));
     cache.browses[browseKey] = { checkedAt: Date.now(), groups };
     scheduleSave(job, cache);
   } else {
@@ -547,11 +654,12 @@ async function recheckOpen(client, request, signal) {
 async function checkRequest(job, client, cache, item, signal) {
   const requestId = String(item.requestId);
   job.currentRequest = { requestId, title: item.request?.title || `Request ${requestId}` };
+  job.message = progressMessage(job);
   if (!job.recheck) {
     const cached = cache.checked[requestId];
     if (cacheFresh(cached) && cached.requireAfterRequest === job.requireAfterRequest) {
       applyCachedRows(job, cached);
-      return true;
+      return "cache";
     }
   }
 
@@ -628,7 +736,8 @@ async function runScan(job, config, provided) {
   const cache = liveCache || await readCache();
   liveCache = cache;
   job.status = "running";
-  job.message = "Listing open requests.";
+  job.total = job.requestsToCheck;
+  job.message = progressMessage(job);
   scheduleSave(job, cache);
   if (!(await loadIndex(job, client, signal))) {
     job.message = "Paused at the API limit, Resume to continue";
@@ -636,23 +745,23 @@ async function runScan(job, config, provided) {
     job.status = "interrupted";
     scheduleSave(job, cache);
     await flushSaves(job, cache);
+    await writePosition(job);
     return;
   }
-  await listRequests(job, client, signal);
-  if (job.capped) {
-    job.message = "Paused at the API limit, Resume to continue";
-    job.finishedAt = Date.now();
-    job.status = "interrupted";
-    scheduleSave(job, cache);
-    await flushSaves(job, cache);
-    return;
-  }
-  job.message = `Checking ${job.total} requests.`;
-  scheduleSave(job, cache);
-  while (job.cursor < job.queue.length) {
+  seedCachedResults(job, cache);
+  while (job.checked < job.requestsToCheck && !job.listing.exhausted) {
     if (signal.aborted) throw abortError();
     if (job.capped) break;
-    const item = job.queue[job.cursor];
+    if (job.listing.loadedPage !== job.listing.page || !Array.isArray(job.pageItems)) {
+      const loaded = await loadRequestPage(job, client, signal);
+      if (!loaded || job.capped) break;
+    }
+    if (job.listing.index >= job.pageItems.length) {
+      advancePastPage(job);
+      await writePosition(job);
+      continue;
+    }
+    const item = job.pageItems[job.listing.index];
     let finished = false;
     try {
       finished = await checkRequest(job, client, cache, item, signal);
@@ -662,10 +771,16 @@ async function runScan(job, config, provided) {
       finished = false;
     }
     if (!finished || job.capped) break;
-    job.cursor += 1;
-    job.checked = job.cursor;
-    job.message = `Checked ${job.checked} of ${job.total} requests.`;
+    if (finished === "cache") job.fromCache = (job.fromCache || 0) + 1;
+    else job.checked += 1;
+    job.listing.index += 1;
+    job.cursor = job.checked;
+    job.message = progressMessage(job);
     scheduleSave(job, cache);
+    await writePosition(job);
+  }
+  if (!job.listing.exhausted && Array.isArray(job.pageItems) && job.listing.index >= job.pageItems.length) {
+    advancePastPage(job);
   }
   job.currentRequest = null;
   job.snipeable = sortByBounty(job.snipeable);
@@ -675,13 +790,14 @@ async function runScan(job, config, provided) {
     job.status = "interrupted";
   } else {
     job.message = job.snipeable.length
-      ? `Finished. Checked ${count(job.checked, "request")}. Found ${job.snipeable.length}.`
-      : `Finished. Checked ${count(job.checked, "request")}. No open request is already filled by a site torrent.`;
+      ? `Finished. Checked ${job.checked} of ${job.requestsToCheck} (${job.fromCache || 0} from cache) · page ${job.listing.page || 1} · ${job.apiCalls || 0} calls. Found ${job.snipeable.length}.`
+      : `Finished. Checked ${job.checked} of ${job.requestsToCheck} (${job.fromCache || 0} from cache) · page ${job.listing.page || 1} · ${job.apiCalls || 0} calls. No open request is already filled by a site torrent.`;
     job.status = "done";
   }
   job.finishedAt = Date.now();
   scheduleSave(job, cache);
   await flushSaves(job, cache);
+  await writePosition(job);
 }
 
 function finishJob(job, error) {
@@ -728,7 +844,8 @@ async function loadLatest() {
     queue: Array.isArray(saved.queue) ? saved.queue : [],
     snipeable: Array.isArray(saved.snipeable) ? saved.snipeable : [],
     wait: Array.isArray(saved.wait) ? saved.wait : [],
-    listing: saved.listing || { page: 1, pages: 1, done: false },
+    listing: saved.listing || { page: 1, index: 0, pages: 1, loadedPage: 0, lastPage: false, exhausted: false },
+    pageItems: Array.isArray(saved.pageItems) ? saved.pageItems : [],
     controller: new AbortController(),
   });
 }
@@ -820,24 +937,42 @@ export async function startSnipeScan(input = {}, hooks = {}) {
       format: text(input.format),
       graceHours: clampGrace(input.graceHours),
       maxApiCalls: clampCalls(input.maxApiCalls),
+      requestsToCheck: clampRequestsToCheck(input.requestsToCheck),
       requireAfterRequest: input.requireAfterRequest !== false && input.requireAfterRequest !== "false",
       recheck: input.recheck === true || input.recheck === "true",
       apiCalls: 0,
       capped: false,
       currentRequest: null,
       checked: 0,
+      fromCache: 0,
       total: 0,
       cursor: 0,
       userId: null,
       username: "",
       queue: [],
+      pageItems: [],
       snipeable: [],
       wait: [],
-      listing: { page: 1, pages: 1, done: false },
+      listing: { page: 1, index: 0, pages: 1, loadedPage: 0, lastPage: false, exhausted: false },
       startedAt: Date.now(),
       finishedAt: null,
       controller: new AbortController(),
     };
+    const startFromTop = input.startFromTop === true || input.startFromTop === "true";
+    const savedPosition = await readPosition();
+    if (startFromTop || savedPosition.exhausted || !sameFilters(savedPosition, filterKey(job))) {
+      job.listing = { page: 1, index: 0, pages: 1, loadedPage: 0, lastPage: false, exhausted: false };
+    } else {
+      job.listing = {
+        page: savedPosition.page,
+        index: savedPosition.index,
+        pages: savedPosition.pages,
+        loadedPage: 0,
+        lastPage: false,
+        exhausted: false,
+      };
+    }
+    await writePosition(job);
     jobs.set(job.id, job);
     hooksByJob.set(job.id, hooks);
     importedLatest = true;
@@ -871,7 +1006,10 @@ export async function resumeSnipeScan(id, hooks = {}) {
     job.message = "Resuming.";
     job.finishedAt = null;
     job.controller = new AbortController();
-    if (!job.listing) job.listing = { page: 1, pages: 1, done: false };
+    if (!job.listing) job.listing = { page: 1, index: 0, pages: 1, loadedPage: 0, lastPage: false, exhausted: false };
+    job.fromCache = job.fromCache || 0;
+    job.requestsToCheck = clampRequestsToCheck(job.requestsToCheck);
+    if (!Array.isArray(job.pageItems) || !job.pageItems.length) job.listing.loadedPage = 0;
     hooksByJob.set(job.id, hooks);
     activeId = job.id;
     log(`[snipe ${shortId(job.id)}] Resumed after checking ${job.checked} of ${count(job.total, "request")}.`);
@@ -881,6 +1019,20 @@ export async function resumeSnipeScan(id, hooks = {}) {
   } finally {
     starting = false;
   }
+}
+
+export async function resetSnipePosition() {
+  await writeJson(positionFile(), {
+    page: 1,
+    index: 0,
+    pages: 1,
+    exhausted: false,
+    order: "bounty",
+    minBounty: 0,
+    media: "",
+    format: "",
+  });
+  return { page: 1, index: 0 };
 }
 
 export function resetSnipeState() {
