@@ -356,7 +356,14 @@ export async function checkGeneratedContent(album, signal) {
     ...sourceStoreLinks(album.description),
   ])];
   const key = `${String(album.artist || "").toLowerCase()}\u0000${String(album.title || "").toLowerCase()}\u0000${links.join("|")}`;
-  if (cache.has(key)) return cache.get(key);
+  if (cache.has(key)) {
+    try {
+      return await cache.get(key);
+    } catch (error) {
+      cache.delete(key);
+      if (signal?.aborted) throw error;
+    }
+  }
   const pending = (async () => {
     const result = { checked: false, matched: false, quote: null, url: null, labels: [], store: null, discography: null };
     try {
@@ -432,7 +439,12 @@ export async function checkGeneratedContent(album, signal) {
     return result;
   })();
   cache.set(key, pending);
-  const result = await pending;
-  if (!result.checked && result.error) cache.delete(key);
-  return result;
+  try {
+    const result = await pending;
+    if (!result.checked && result.error) cache.delete(key);
+    return result;
+  } catch (error) {
+    if (cache.get(key) === pending) cache.delete(key);
+    throw error;
+  }
 }

@@ -426,7 +426,10 @@ button.secondary, .button-link {
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 12px;
+  flex-wrap: wrap;
 }
+
+#transcode-count { white-space: nowrap; }
 
 #progress-count { color: var(--muted); white-space: nowrap; }
 

@@ -23,6 +23,7 @@ export const DEFAULT_MAX_API_CALLS = 2000;
 export const MIN_MAX_API_CALLS = 50;
 export const RECHECK_LIMIT = 10;
 export const OPEN_LIMIT = 20;
+const CARRIED_LIMIT = 200;
 const RECHECK_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_GROUPS_CAP = 1000;
 const PAGE_SIZE = 500;
@@ -112,7 +113,7 @@ function isMissingTorrent(error) {
 }
 
 function queueKind(item) {
-  if (item?.kind === "open" || item?.kind === "recheck" || item?.kind === "new") return item.kind;
+  if (item?.kind === "open" || item?.kind === "recheck" || item?.kind === "new" || item?.kind === "carried") return item.kind;
   return item?.recheck ? "recheck" : "new";
 }
 
@@ -547,12 +548,20 @@ function groupUrl(groupId, torrentId) {
 
 async function reviewUpload(album, signal, hooks) {
   let generated = { matched: false, checked: false, quote: null, store: null, discography: null };
+  const lookup = () => (hooks?.generatedContent
+    ? hooks.generatedContent(album, signal)
+    : checkGeneratedContent(album, signal));
   try {
-    generated = hooks?.generatedContent
-      ? await hooks.generatedContent(album, signal)
-      : await checkGeneratedContent(album, signal);
+    generated = await lookup();
   } catch (error) {
-    if (signal?.aborted || error?.name === "AbortError") throw error;
+    if (signal?.aborted) throw error;
+    if (error?.name === "AbortError") {
+      try {
+        generated = await lookup();
+      } catch (retryError) {
+        if (signal?.aborted) throw retryError;
+      }
+    }
   }
   const reviewed = {
     ...album,
@@ -664,12 +673,20 @@ function callSummary(job) {
   return CALL_ACTIONS.map((action) => `${action} ${Number(counts[action]) || 0}`).join(", ");
 }
 
+function jobOwnsScanFile(job) {
+  return Boolean(job) && (!activeId || activeId === job.id);
+}
+
 function saveJob(job) {
+  if (!jobOwnsScanFile(job)) return writeQueue;
   const copy = { ...job };
   delete copy.controller;
   delete copy.filesByHash;
   delete copy.filesByRedId;
-  writeQueue = writeQueue.then(() => writeJson(scanFile(), copy)).catch((error) => {
+  writeQueue = writeQueue.then(() => {
+    if (!jobOwnsScanFile(job)) return undefined;
+    return writeJson(scanFile(), copy);
+  }).catch((error) => {
     logError(`Could not save the transcode search: ${error.message}`);
   });
   return writeQueue;
@@ -684,6 +701,7 @@ function queueCacheSave(cache) {
 }
 
 function scheduleSave(job, cache) {
+  if (job && activeId && activeId !== job.id) return cacheWrite;
   if (cache) {
     pendingCache = cache;
     queueCacheSave(cache);
@@ -699,17 +717,22 @@ function scheduleSave(job, cache) {
 }
 
 async function flushSaves(job = null, cache = null) {
+  if (job && activeId && activeId !== job.id) {
+    await cacheWrite;
+    await writeQueue;
+    return;
+  }
   if (saveTimer) {
     clearTimeout(saveTimer);
     saveTimer = null;
   }
   const nextCache = cache || pendingCache;
   const nextJob = job || pendingJob;
-  pendingCache = null;
-  pendingJob = null;
+  if (!job || !pendingJob || pendingJob.id === job.id) pendingJob = null;
+  if (!job || !pendingCache || pendingCache === cache || pendingCache === nextCache) pendingCache = null;
   if (nextCache) await saveCache(nextCache);
   else await cacheWrite;
-  if (nextJob) await saveJob(nextJob);
+  if (nextJob && jobOwnsScanFile(nextJob)) await saveJob(nextJob);
   await writeQueue;
 }
 
@@ -815,6 +838,7 @@ function rememberTorrent(job, torrentId) {
 function kindLimit(job, kind) {
   if (kind === "open") return OPEN_LIMIT;
   if (kind === "recheck") return RECHECK_LIMIT;
+  if (kind === "carried") return CARRIED_LIMIT;
   return job.maxGroups;
 }
 
@@ -829,7 +853,14 @@ function rememberGroup(job, groupId, seedingTorrentIds, scope, options = {}) {
     return "kept";
   }
   if (pendingCount(job, kind) >= kindLimit(job, kind)) return "full";
-  job.queue.push({ groupId: id, scope, seedingTorrentIds: ids, kind, recheck: kind === "recheck" });
+  job.queue.push({
+    groupId: id,
+    scope,
+    seedingTorrentIds: ids,
+    kind,
+    recheck: kind === "recheck",
+    media: normalizeMediaList(options.media),
+  });
   return "added";
 }
 
@@ -920,11 +951,13 @@ function absorbSeedingPage(job, cache, rows) {
     if (format && encoding && !is24BitFlac({ format, encoding })) continue;
     rememberTorrent(job, torrentId);
     const key = String(groupId);
-    if (!byGroup.has(key)) byGroup.set(key, []);
-    byGroup.get(key).push(String(torrentId));
+    if (!byGroup.has(key)) byGroup.set(key, { ids: [], media: [] });
+    byGroup.get(key).ids.push(String(torrentId));
+    if (row.media) byGroup.get(key).media.push(row.media);
   }
   let full = false;
-  for (const [groupId, torrentIds] of byGroup) {
+  for (const [groupId, grouped] of byGroup) {
+    const torrentIds = grouped.ids;
     const item = { groupId, scope: "seeding", seedingTorrentIds: torrentIds };
     const covered = cacheCovers(cache.groups[groupId], item, cache.uploads, cache.skips);
     const queued = job.queue.some((entry) => entry.groupId === groupId && torrentIds.every((id) => entry.seedingTorrentIds.includes(id)));
@@ -936,7 +969,7 @@ function absorbSeedingPage(job, cache, rows) {
       job.skippedCached += 1;
       continue;
     }
-    const result = rememberGroup(job, groupId, torrentIds, "seeding", { kind: "new" });
+    const result = rememberGroup(job, groupId, torrentIds, "seeding", { kind: "new", media: grouped.media });
     if (result === "full") full = true;
   }
   return full;
@@ -1020,6 +1053,35 @@ function browseMediaChoices(job) {
 
 function mediaHasFilter(job) {
   return browseMediaChoices(job)[0] !== "";
+}
+
+function mediaAllowed(job, media) {
+  if (!mediaHasFilter(job)) return true;
+  const wanted = normalizeMediaList(media)[0] || "";
+  return Boolean(wanted) && browseMediaChoices(job).includes(wanted);
+}
+
+function visibleOpportunities(job, opportunities = job?.opportunities) {
+  return (opportunities || []).filter((item) => mediaAllowed(job, item.media));
+}
+
+function torrentMediaList(torrents) {
+  return normalizeMediaList((torrents || []).filter((torrent) => is24BitFlac(torrent)).map((torrent) => torrent.media));
+}
+
+function pendingMedia(entry, cache, groupId) {
+  const stored = normalizeMediaList(entry?.media);
+  if (stored.length) return stored;
+  const group = cache?.groups?.[String(groupId)];
+  const fromGroup = normalizeMediaList(group?.media24);
+  if (fromGroup.length) return fromGroup;
+  return normalizeMediaList((group?.opportunities || []).map((item) => item.media));
+}
+
+function pendingMatchesRun(entry, cache, groupId, job) {
+  if (!mediaHasFilter(job)) return true;
+  const media = pendingMedia(entry, cache, groupId);
+  return media.some((item) => browseMediaChoices(job).includes(item));
 }
 
 function mediaStateKey(media) {
@@ -1175,11 +1237,12 @@ async function browseMediaPage(job, client, rawClient, cache, signal, hooks, ord
         sixteenBitIds: decided.sixteenBitIds,
         checkedAt: Date.now(),
         opportunities: [],
+        media24: torrentMediaList(row.torrents),
       };
       job.decidedFromBrowse = (Number(job.decidedFromBrowse) || 0) + 1;
       continue;
     }
-    const result = rememberGroup(job, groupId, [], "any", { kind: "new" });
+    const result = rememberGroup(job, groupId, [], "any", { kind: "new", media: torrentMediaList(row.torrents).length ? torrentMediaList(row.torrents) : media });
     if (result === "added") job.browseNewFound = (Number(job.browseNewFound) || 0) + 1;
     if (result === "full") {
       filled = true;
@@ -1408,6 +1471,7 @@ async function checkGroup(job, client, rawClient, cache, item, signal, hooks) {
         title: text(group.name || ""),
         url: groupUrl(group.id, torrentId),
         reasons: ["This torrent is no longer on Redacted."],
+        media: "",
       });
       seenTorrentIds.push(torrentId);
     }
@@ -1437,6 +1501,7 @@ async function checkGroup(job, client, rawClient, cache, item, signal, hooks) {
       artist: artistOf(group),
       title: text(group.name || ""),
       url: groupUrl(group.id, torrentIdOf(torrent)),
+      media: text(torrent.media),
     };
     if (!decision.show) {
       job.excluded.push({ ...base, reasons: decision.reasons });
@@ -1511,6 +1576,7 @@ async function checkGroup(job, client, rawClient, cache, item, signal, hooks) {
     sixteenBitIds,
     checkedAt: Date.now(),
     opportunities: job.opportunities.filter((entry) => String(entry.groupId) === String(group.id)),
+    media24: torrentMediaList(torrents),
   };
   scheduleSave(job, cache);
   return true;
@@ -1540,7 +1606,11 @@ function queuePendingGroups(job, cache) {
   let carried = Number(job.carriedOver) || 0;
   for (const [groupId, entry] of pendingEntries(cache)) {
     if (job.queue.some((item) => item.groupId === String(groupId))) continue;
-    const result = rememberGroup(job, groupId, entry.seedingTorrentIds || [], entry.scope || "any", { kind: "new" });
+    if (!pendingMatchesRun(entry, cache, groupId, job)) continue;
+    const result = rememberGroup(job, groupId, entry.seedingTorrentIds || [], entry.scope || "any", {
+      kind: "carried",
+      media: pendingMedia(entry, cache, groupId),
+    });
     if (result === "added") carried += 1;
     if (result === "full") break;
   }
@@ -1560,8 +1630,9 @@ async function stashUnchecked(job, cache = null) {
     target.pending[groupId] = {
       scope: item.scope || previous?.scope || "any",
       seedingTorrentIds: [...new Set((item.seedingTorrentIds || previous?.seedingTorrentIds || []).map(String).filter(Boolean))],
-      kind: queueKind(item),
+      kind: queueKind(item) === "carried" ? (previous?.kind || "new") : queueKind(item),
       queuedAt: Number(previous?.queuedAt) || (base + index),
+      media: pendingMedia({ media: item.media || previous?.media }, target, groupId),
     };
   });
   await saveCache(target);
@@ -1576,7 +1647,7 @@ function queueOpenGroups(job, cache) {
   for (const [groupId, entry] of Object.entries(cache.groups || {})) {
     if (!entry || typeof entry !== "object") continue;
     const open = (entry.opportunities || [])
-      .filter((item) => item?.torrentId && !uploads[String(item.torrentId)] && !cache.skips?.[String(item.torrentId)])
+      .filter((item) => item?.torrentId && !uploads[String(item.torrentId)] && !cache.skips?.[String(item.torrentId)] && mediaAllowed(job, item.media))
       .map((item) => String(item.torrentId));
     const again = (entry.sixteenBitIds || [])
       .map(String)
@@ -1663,7 +1734,10 @@ async function presentScan(job) {
   const cache = liveCache || await readCache();
   const skipped = skippedFrom(cache);
   const ids = new Set(skipped.map((item) => String(item.torrentId)));
-  scan.opportunities = (scan.opportunities || []).filter((item) => !ids.has(String(item.torrentId)));
+  const unskipped = (scan.opportunities || []).filter((item) => !ids.has(String(item.torrentId)));
+  scan.hiddenByMedia = unskipped.filter((item) => !mediaAllowed(job, item.media)).length;
+  scan.opportunities = unskipped.filter((item) => mediaAllowed(job, item.media));
+  scan.excluded = (scan.excluded || []).filter((item) => !item.media || mediaAllowed(job, item.media));
   scan.skipped = skipped;
   scan.copyTorrentIds = torrentIdsToCopy(scan.opportunities);
   return scan;
@@ -1940,7 +2014,7 @@ async function runScan(job, config, provided, hooks) {
     if (!job.capped) job.listing.browseDone = true;
   }
   if (!job.capped) await checkQueued(job, client, rawClient, cache, signal, hooks);
-  const found = job.opportunities.length;
+  const found = visibleOpportunities(job).length;
   job.currentGroup = null;
   if (job.capped) {
     job.message = "Paused at the API limit, Resume to continue";
@@ -1958,11 +2032,16 @@ async function runScan(job, config, provided, hooks) {
 
 function finishJob(job, error) {
   if (job.status === "cancelled") return;
-  if (error?.name === "AbortError") {
+  if (error?.name === "AbortError" && job.controller?.signal?.aborted) {
     job.status = "cancelled";
     job.error = null;
     job.currentGroup = null;
     job.message = "Stopped by you";
+  } else if (error?.name === "AbortError") {
+    job.status = "interrupted";
+    job.error = null;
+    job.currentGroup = null;
+    job.message = "The search was interrupted. Resume to continue.";
   } else if (isRetryableTranscodeError(error)) {
     job.status = "interrupted";
     job.error = null;
@@ -2175,7 +2254,7 @@ function launch(job, config, clients) {
       await stashUnchecked(job).catch((error) => logError(`Could not keep unchecked transcode groups: ${error.message}`));
     }
     await flushSaves(job);
-    if (liveCache && job.status !== "queued" && job.status !== "running") liveCache = null;
+    if ((!activeId || activeId === job.id) && liveCache && job.status !== "queued" && job.status !== "running") liveCache = null;
   }));
 }
 
@@ -2187,6 +2266,11 @@ export async function startTranscodeScan(input = {}, hooks = {}) {
   try {
     await loadLatest();
     const previous = latestJob();
+    const previousRun = previous ? runs.get(previous.id) : null;
+    if (previousRun) {
+      previous.message = "Waiting for the stopped search to finish";
+      await previousRun.catch(() => undefined);
+    }
     if (previous && previous.cursor < (previous.queue || []).length) await stashUnchecked(previous);
     const config = await readConfig();
     if (!config.keys.redacted) throw new Error("Add a Redacted API key on the Settings page before searching for transcode opportunities.");
