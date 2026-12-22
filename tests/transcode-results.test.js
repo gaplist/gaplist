@@ -369,6 +369,22 @@ describe("transcode results", { concurrency: false }, () => {
       message: "Checked 2 of 4 (new 2/4, open 0/0, rechecks 0/0)",
     }), /11 API calls/);
     assert.match(elements.get("transcode-progress-detail").textContent, /left/);
+    assert.match(ui.progressDetail({
+      status: "running",
+      checked: 2,
+      total: 4,
+      startedAt,
+      apiCalls: 11,
+      browseProgress: "browse page 3 · groups seen 150 · new 4 (hit rate 2.7%) · calls 11",
+    }), /browse page 3 · groups seen 150 · new 4 \(hit rate 2\.7%\) · calls 11/);
+    assert.match(ui.progressDetail({
+      status: "running",
+      checked: 2,
+      total: 4,
+      startedAt,
+      apiCalls: 11,
+      carriedOver: 219,
+    }), /219 groups carried over from an earlier run/);
     ui.setScan({ status: "cancelled", message: "Stopped by you", checked: 2, total: 4, opportunities: [], excluded: [], skipped: [] });
     assert.equal(elements.get("transcode-message").textContent, "Stopped by you");
     assert.equal(elements.get("transcode-resume").textContent, "Resume");

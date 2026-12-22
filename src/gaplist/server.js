@@ -76,6 +76,8 @@ import {
   unskipTranscodeOpportunity,
   clearTranscodeSkips,
   resetTranscodeChecks,
+  backupTranscodeCache,
+  flushTranscodeSaves,
   transcodeAvailable,
 } from "./lib/transcode.js";
 import {
@@ -1202,6 +1204,14 @@ async function handleApi(req, res, url) {
     }
   }
 
+  if (pathname === "/api/transcode/backup" && req.method === "POST") {
+    try {
+      return sendJson(res, 200, { backup: await backupTranscodeCache({ force: true }) });
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
   if (pathname === "/api/transcode/reset" && req.method === "POST") {
     try {
       return sendJson(res, 200, await resetTranscodeChecks());
@@ -1606,7 +1616,9 @@ const server = http.createServer(async (req, res) => {
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
     log(`Gaplist is stopping (${signal}).`);
-    server.close(() => process.exit(0));
+    flushTranscodeSaves().catch((error) => logError(`Could not save the transcode cache: ${error.message}`)).finally(() => {
+      server.close(() => process.exit(0));
+    });
     setTimeout(() => process.exit(0), 3000).unref();
   });
 }

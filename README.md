@@ -175,11 +175,11 @@ Open **Transcode** to find a 24-bit FLAC whose edition has no 16-bit FLAC. The w
 
 1. Save a Redacted API key on **Settings**. qBittorrent is optional. Enter the WebUI address, username, and password, and save them only after the login test succeeds. A blank field keeps the value already saved.
 2. Open **Transcode**. **My seeding torrents** is on by default, because those files are already on disk. Add **Browse** to mix recent and older 24-bit FLAC groups, and filter that browse by media or year if you want.
-3. Set **New groups to look at** (40 by default, 1000 at most) and press **Find opportunities**. That number limits new groups only. Earlier opportunities and due rechecks are counted separately. Check **Run in background** if you want to keep using Gaplist while a long search runs.
+3. Set **New groups to look at** (40 by default, 1000 at most) and **Redacted calls this run** (2000 by default, 50 at least), then press **Find opportunities**. The group number limits new groups only. Earlier opportunities and due rechecks are counted separately. Browse checks each page as it goes, so opportunities can appear while listing is still running. Check **Run in background** if you want to keep using Gaplist while a long search runs.
 4. Read the row. It shows the edition, the 16-bit rate caesura would use, the folder name, and the longest path. **Copy torrent ID** copies the 24-bit source.
 5. Do the checklist below in caesura, your tagger, and Redacted. Gaplist does not convert the files or upload them.
 6. Press **Mark as uploaded** and enter the new 16-bit torrent ID. Later runs leave that 24-bit out. They also leave it out when anyone has uploaded a 16-bit FLAC of that same edition.
-7. **Stop** pauses a run. **Resume** continues the same search without repeating rows. A Redacted or qBittorrent 429 or timeout pauses the run the same way.
+7. **Stop** pauses a run. **Resume** continues the same search without repeating rows. If you start a new search instead, unchecked groups from the stopped run are checked first. A Redacted or qBittorrent 429 or timeout pauses the run the same way. **Reset checked groups** saves a backup first and keeps marked uploads, skips, and groups waiting from an earlier run.
 
 The checklist on each kept row is:
 
