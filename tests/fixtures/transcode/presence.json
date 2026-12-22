@@ -1,0 +1,20 @@
+{
+  "states": [
+    { "torrentId": 601, "infoHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "progress": 1, "state": "uploading", "label": "Seeding, files present", "zeroDownload": true },
+    { "torrentId": 602, "infoHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "progress": 0.42, "state": "downloading", "label": "In client, incomplete", "zeroDownload": false },
+    { "torrentId": 603, "infoHash": "cccccccccccccccccccccccccccccccccccccccc", "progress": 1, "state": "error", "label": "In client, incomplete", "zeroDownload": false },
+    { "torrentId": 604, "infoHash": "dddddddddddddddddddddddddddddddddddddddd", "progress": 1, "state": "missingFiles", "label": "In client, incomplete", "zeroDownload": false },
+    { "torrentId": 605, "infoHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "label": "Not in client", "zeroDownload": false }
+  ],
+  "flags": [
+    { "where": "description", "text": "The store upsampled this from 16-bit.", "match": "upsampled" },
+    { "where": "description", "text": "It was up-sampled in the editor.", "match": "up-sampled" },
+    { "where": "wiki", "text": "Files were upconverted before upload.", "match": "upconverted" },
+    { "where": "wiki", "text": "Files were up-converted before upload.", "match": "up-converted" },
+    { "where": "comments", "text": "Pretty sure this is a fake 24.", "match": "fake 24" },
+    { "where": "comments", "text": "Pretty sure this is fake24.", "match": "fake24" },
+    { "where": "description", "text": "The quiet parts are padded with silence.", "match": "padded" },
+    { "where": "wiki", "text": "Made from a 16-bit source.", "match": "16-bit source" },
+    { "where": "comments", "text": "Made from a 16 bit source.", "match": "16 bit source" }
+  ]
+}

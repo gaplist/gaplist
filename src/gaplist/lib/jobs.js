@@ -445,9 +445,10 @@ function matchGroups(album, groups, threshold) {
 }
 
 function matchParts(match) {
-  if (!match) return { best: null, review: null };
-  if (match.review) return { best: match.closest || null, review: match };
-  return { best: match, review: null };
+  if (!match) return { best: null, review: null, differentMedia: null };
+  if (match.review) return { best: match.closest || null, review: match, differentMedia: null };
+  if (match.differentMedia && !match.matched) return { best: match.closest || null, review: null, differentMedia: match };
+  return { best: match, review: null, differentMedia: null };
 }
 
 function betterBest(best, candidate) {
@@ -469,27 +470,36 @@ function betterReview(review, candidate) {
   return review;
 }
 
-function finishMatch(best, review) {
+function betterMedia(current, candidate) {
+  if (!candidate) return current;
+  if (!current || candidate.combined > current.combined) return candidate;
+  return current;
+}
+
+function finishMatch(best, review, differentMedia) {
   if (review && !best?.matched) {
     const identifierReview = Array.isArray(review.evidence) && review.evidence.some((entry) => entry === "same catalogue number" || entry === "same UPC");
     if (!best || review.artistScore >= 82 || identifierReview) return { ...review, closest: best };
   }
+  if (differentMedia && !best?.matched) return { ...differentMedia, closest: best || differentMedia.closest };
   return best;
 }
 
 function createMatcher(album, threshold) {
   let best = null;
   let review = null;
+  let differentMedia = null;
   return {
     add(groups) {
-      if (!groups?.length) return finishMatch(best, review);
+      if (!groups?.length) return finishMatch(best, review, differentMedia);
       const parts = matchParts(matchGroups(album, groups, threshold));
       best = betterBest(best, parts.best);
       review = betterReview(review, parts.review);
-      return finishMatch(best, review);
+      differentMedia = betterMedia(differentMedia, parts.differentMedia);
+      return finishMatch(best, review, differentMedia);
     },
     get current() {
-      return finishMatch(best, review);
+      return finishMatch(best, review, differentMedia);
     },
   };
 }

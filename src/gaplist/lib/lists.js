@@ -21,7 +21,7 @@ const ALBUM_FIELDS = [
   "catalogue", "catalogueWarning", "artistHistory", "artistHistoryNote", "sourceAgeNote", "openRequests", "trustSignals",
   "storeLinks", "snatches", "labels", "remasterRecordLabel", "dupeUncertain", "targetTitle", "editionYear",
   "origin", "comparisonId", "compareSource", "compareTarget", "sourceName", "targetName",
-  "sourceUrl", "destination", "targetUrl", "targetFormats", "media", "encoding", "uploadedAt",
+  "sourceUrl", "destination", "targetUrl", "targetFormats", "targetGroupId", "targetEditions", "media", "encoding", "uploadedAt",
   "groupId", "torrentId", "sourceLabel", "targetLabel",
 ];
 
@@ -70,6 +70,8 @@ export function compareListItem(item, comparison) {
     destination: item.destination || "missing",
     targetUrl: item.targetUrl || null,
     targetFormats: Array.isArray(item.targetFormats) ? item.targetFormats : [],
+    ...(item.targetGroupId !== undefined && item.targetGroupId !== null ? { targetGroupId: item.targetGroupId } : {}),
+    ...(Array.isArray(item.targetEditions) ? { targetEditions: item.targetEditions } : {}),
     compareSource: comparison.source || comparison.options?.source,
     compareTarget: comparison.target || comparison.options?.target,
     sourceName: comparison.sourceName || "",

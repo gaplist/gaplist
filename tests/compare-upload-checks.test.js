@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { findBestMatch, stripCreditedPrefix, titleSimilarity } from "../src/gaplist/lib/match.js";
-import { sourceGroup, contributorNames } from "../src/gaplist/lib/compare.js";
+import { albumForLookup, contributorNames, loadSourceDetails, sourceGroup } from "../src/gaplist/lib/compare.js";
 import { bandcampDescription, bandcampPageInfo, generatedWording, pageMatches, sourceStoreLinks } from "../src/gaplist/lib/generated-content.js";
 import {
   annotateUploadChecks,
@@ -179,6 +179,53 @@ test("the Éliane Radigue vinyl source gets a vinyl note", () => {
   assert.equal(item.vinylNote, "Vinyl rip: check for skips and channel problems.");
   assert.equal(item.hidden, false);
   assert.ok(item.riskSummary.includes("Vinyl"));
+});
+
+test("an Orpheus EP reaches the matcher with its type, track count, and size", async () => {
+  const client = {
+    tracker: { id: "orpheus" },
+    async request() {
+      return {
+        group: { releaseType: 5 },
+        torrents: [{ id: 9, media: "WEB", format: "FLAC", fileCount: 4, size: 80_000_000 }],
+      };
+    },
+  };
+  const listed = sourceGroup(
+    { groupId: 3, groupName: "Thirst", artist: "Reid Willis", groupYear: 2018 },
+    { torrentId: 9, media: "WEB", format: "FLAC", fileCount: 4, size: 80_000_000 },
+    "orpheus",
+  );
+  const loaded = await loadSourceDetails(client, { ...listed, releaseType: null }, undefined);
+  const album = albumForLookup(loaded);
+  assert.equal(album.releaseType, 5);
+  assert.equal(album.fileCount, 4);
+  assert.equal(album.size, 80_000_000);
+  assert.equal(album.title, "Thirst");
+  const match = findBestMatch(album, [{
+    groupId: 44,
+    artist: "Reid Willis",
+    title: "Thirst - EP",
+    year: 2018,
+    releaseType: 5,
+    editions: [{ label: "", media: "WEB", year: 2018, catalogueNumber: "", fileCount: 4, size: 82_000_000 }],
+  }], 88);
+  assert.equal(match?.matched, true);
+  assert.equal(match.group.title, "Thirst - EP");
+
+  const shapeOnly = findBestMatch(
+    { ...album, title: "Another Record", releaseType: 1 },
+    [{
+      artist: "Reid Willis",
+      title: "Different Name",
+      year: 2018,
+      editions: [{ label: "", media: "WEB", year: 2018, fileCount: 4, size: 83_000_000 }],
+    }],
+    88,
+  );
+  assert.equal(shapeOnly?.review, true);
+  assert.notEqual(shapeOnly?.matched, true);
+  assert.ok(shapeOnly.evidence.includes("same track count and size"));
 });
 
 test("reported and trumpable source torrents are flagged", () => {

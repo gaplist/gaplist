@@ -64,11 +64,44 @@ function showSaved(settings) {
     tidal.textContent = "No TIDAL credentials saved";
     tidal.className = "key-status";
   }
+  savedCredentials.qbit = Boolean(settings.qbit?.saved);
+  const qbit = document.querySelector("#saved-qbit");
+  if (qbit) {
+    qbit.textContent = settings.qbit?.saved ? "qBittorrent WebUI saved" : "No qBittorrent WebUI saved";
+    qbit.className = settings.qbit?.saved ? "key-status ok" : "key-status";
+  }
   updateCredentialActions();
+  updateQbitActions();
+}
+
+function qbitPayload() {
+  const url = document.querySelector("#key-qbitUrl").value.trim();
+  const user = document.querySelector("#key-qbitUser").value.trim();
+  const password = document.querySelector("#key-qbitPassword").value.trim();
+  const payload = {};
+  if (url) payload.qbitUrl = url;
+  if (user) payload.qbitUser = user;
+  if (password) payload.qbitPassword = password;
+  return payload;
+}
+
+function updateQbitActions() {
+  const saved = Boolean(savedCredentials.qbit);
+  const test = document.querySelector("#qbit-test");
+  const remove = document.querySelector("#qbit-clear");
+  const typed = Boolean(qbitPayload().qbitUrl || qbitPayload().qbitUser || qbitPayload().qbitPassword);
+  if (test) test.disabled = settingsReadOnly || (!saved && !typed);
+  if (remove) {
+    remove.hidden = !saved;
+    remove.disabled = settingsReadOnly;
+  }
 }
 
 document.querySelectorAll("[data-key-form] input").forEach((input) => {
   input.addEventListener("input", updateCredentialActions);
+});
+document.querySelectorAll("#qbit-form input").forEach((input) => {
+  input.addEventListener("input", updateQbitActions);
 });
 
 function applyReadOnly(readOnly) {
@@ -84,7 +117,7 @@ async function load() {
   try {
     showSaved(await initialSettings);
   } catch (error) {
-    for (const id of ["redacted", "orpheus", "dic", "discogs", "tidal"]) {
+    for (const id of ["redacted", "orpheus", "dic", "discogs", "tidal", "qbit"]) {
       const saved = document.querySelector(`#saved-${id}`);
       saved.textContent = error.message;
       saved.className = "key-status bad";
@@ -307,6 +340,52 @@ hideMarked.addEventListener("change", async () => {
     hideMarked.checked = !hideMarked.checked;
     markedStatus.textContent = error.message;
     markedStatus.className = "key-status bad";
+  }
+});
+
+document.querySelector("#qbit-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const payload = qbitPayload();
+  if (!payload.qbitUrl && !payload.qbitUser && !payload.qbitPassword) {
+    setStatus("qbit", "Enter the qBittorrent address, username, and password.", "bad");
+    return;
+  }
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  setStatus("qbit", "Checking the qBittorrent login…");
+  try {
+    const settings = await api("/api/settings", { method: "POST", body: JSON.stringify(payload) });
+    for (const id of ["key-qbitUrl", "key-qbitUser", "key-qbitPassword"]) document.querySelector(`#${id}`).value = "";
+    showSaved(settings);
+    window.dispatchEvent(new Event("gaplist-settings-changed"));
+    setStatus("qbit", "qBittorrent checked and saved.", "ok");
+  } catch (error) {
+    setStatus("qbit", error.message, "bad");
+  } finally {
+    button.disabled = settingsReadOnly;
+  }
+});
+
+document.querySelector("#qbit-test").addEventListener("click", async () => {
+  setStatus("qbit", "Checking…");
+  try {
+    await api("/api/test-tracker", { method: "POST", body: JSON.stringify({ tracker: "qbit", ...qbitPayload() }) });
+    setStatus("qbit", "Connected.", "ok");
+  } catch (error) {
+    setStatus("qbit", error.message, "bad");
+  }
+});
+
+document.querySelector("#qbit-clear").addEventListener("click", async () => {
+  if (!(await askConfirm("Remove the saved qBittorrent WebUI?", { confirmLabel: "Remove qBittorrent", danger: true }))) return;
+  try {
+    const settings = await api("/api/settings", { method: "POST", body: JSON.stringify({ clear_qbit: true }) });
+    for (const id of ["key-qbitUrl", "key-qbitUser", "key-qbitPassword"]) document.querySelector(`#${id}`).value = "";
+    showSaved(settings);
+    window.dispatchEvent(new Event("gaplist-settings-changed"));
+    setStatus("qbit", "qBittorrent removed.");
+  } catch (error) {
+    setStatus("qbit", error.message, "bad");
   }
 });
 

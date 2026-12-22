@@ -15,6 +15,7 @@ Gaplist picks up releases from Deezer, checks them on Redacted, Orpheus, and DIC
 
 - **Discover** finds releases by artist, year, release type, and TIDAL quality. Pick the trackers you want checked.
 - **Compare** finds FLAC releases on one tracker that have no FLAC on another.
+- **Transcode** finds 24-bit FLAC editions on Redacted that still have no 16-bit FLAC, so you can make one with caesura.
 - **Check my uploads** looks through your Redacted and Orpheus FLAC uploads for the same release in another group, or another matching FLAC in the same group.
 - **Lists** holds the releases you want to upload, with notes and marks for uploaded or skipped.
 - **History** keeps your past searches and comparisons so you can open them again.
@@ -22,7 +23,7 @@ Gaplist picks up releases from Deezer, checks them on Redacted, Orpheus, and DIC
 
 Each result comes with links to Deezer, TIDAL, Qobuz, and other stores, plus a 16-bit or 24-bit badge when TIDAL has that information. You can export results and lists as CSV, either all releases or only the selected ones.
 
-Compare appears in the menu once access is saved for both Redacted and Orpheus. Uploads appears once Redacted or Orpheus access is saved.
+Compare appears in the menu once access is saved for both Redacted and Orpheus. Uploads appears once Redacted or Orpheus access is saved. Transcode appears once a Redacted API key is saved.
 
 Matching is approximate, so give the tracker a quick look before you upload.
 
@@ -109,7 +110,7 @@ See what Gaplist is doing with:
 docker compose logs -f gaplist
 ```
 
-The log shows startup, discovery searches, comparisons, and upload checks as they start and finish, releases found, errors, and history being saved.
+The log shows startup, discovery searches, comparisons, transcode searches, and upload checks as they start and finish, releases found, errors, and history being saved.
 
 ## 🔎 Using it
 
@@ -166,6 +167,35 @@ The blocklist is `config/upload-blocklist.json`. It has `artists`, `labels`, and
 
 Before uploading, check the destination tracker and see whether the source torrent asks you to keep the release exclusive.
 
+### Transcode
+
+Open **Transcode** to find a 24-bit FLAC whose edition has no 16-bit FLAC. The work after that happens outside Gaplist.
+
+1. Save a Redacted API key on **Settings**. qBittorrent is optional. Enter the WebUI address, username, and password, and save them only after the login test succeeds. A blank field keeps the value already saved.
+2. Open **Transcode**. **My seeding torrents** is on by default, because those files are already on disk. Add **Browse** to mix recent and older 24-bit FLAC groups, and filter that browse by media or year if you want.
+3. Set **New groups this run** (40 by default, 100 at most) and press **Find opportunities**.
+4. Read the row. It shows the edition, the 16-bit rate caesura would use, the folder name, and the longest path. **Copy torrent ID** copies the 24-bit source.
+5. Do the checklist below in caesura, your tagger, and Redacted. Gaplist does not convert the files or upload them.
+6. Press **Mark as uploaded** and enter the new 16-bit torrent ID. Later runs leave that 24-bit out. They also leave it out when anyone has uploaded a 16-bit FLAC of that same edition.
+7. **Stop** pauses a run. **Resume** continues the same search without repeating rows. A Redacted or qBittorrent 429 or timeout pauses the run the same way.
+
+The checklist on each kept row is:
+
+1. Convert it with caesura.
+2. Confirm the output is 16-bit at the rate shown on the row, with `sox --i` or `metaflac`. That rate is 44.1 kHz from 44.1, 88.2, or 176.4, and 48 kHz from 48, 96, or 192.
+3. Run a spectral check and caesura's verify step.
+4. Confirm the tags carried over and the paths are under 180 characters.
+5. Upload it to the same RED group and edition with Add Format, and note the conversion in the release description.
+6. Add the new torrent to the client, pointed at the converted files.
+
+A row is kept only when that edition has no 16-bit FLAC. The same group can still show a 24-bit remaster when the 16-bit belongs to a different media, year, label, catalogue number, or edition title. If that 16-bit is later deleted, the next run shows the 24-bit again. Reported, trumpable, lossy-master, and lossy-web torrents are left out, with the reason under **Excluded**. A vinyl 24-bit stays, with a reminder to check for clicks and pops before converting. Do Not Upload blocks, the upload blocklist, and generated-content matches are left out too. A seeding torrent Redacted no longer has is skipped. A path longer than 180 characters is left out. Copy torrent ID skips those.
+
+A torrent description, release description, or group comment that mentions upsampled, upconverted, fake 24, padded, or a 16-bit source is shown on the row, as is an unusual rate such as 32 kHz, or 24-bit at 44.1 kHz from a WEB store known for upsampling. A WEB release also warns when Qobuz, Deezer, Bandcamp, or a similar store link sells a 16-bit version, since that official file can trump a conversion. Open requests that a 16-bit of the edition would fill are linked.
+
+If the qBittorrent WebUI is saved, a seeding row is checked against that client. **Seeding, files present** means the info hash is complete and not in an error or missing-files state, so the music is already on disk. **In client, incomplete** and **Not in client** are still listed. The info hash comes from the group when Redacted includes it. If it does not, Gaplist reads that one torrent file in memory, hashes it, and drops the bytes. The file is not saved, and nothing is added to the client.
+
+Redacted's better list is not used: its API lists torrents missing an MP3 V0 or 320, not a 16-bit FLAC. The search stays inside Redacted's rate limit of 10 requests every 10.5 seconds, backs off on HTTP 429, and stops after a capped number of API calls. Candidates that are still open are checked again, before new groups, so a new 16-bit is noticed. Groups that are already decided for another reason are skipped. The latest search stays on this page.
+
 ### Check my uploads
 
 1. Open **Uploads**.
@@ -178,11 +208,11 @@ Later runs skip groups whose uploaded torrents have not changed. **Stop** pauses
 
 ### Matching
 
-A match needs a close title and artist, usually title 88 and artist 82. Titles of four characters or fewer need 96. Composer prefixes, punctuation, and classical number markers or ranges are ignored when the titles are compared. Titles in Hebrew, Arabic, Cyrillic, Greek, and Chinese, Japanese, or Korean are transliterated first. Hebrew and Arabic titles are also compared without vowels, so Samar matches סמר. A Latin name already written in brackets is used as written. A **Presents** prefix is ignored when it matches the label, artist, or a credited name. Live titles with the same artist and date can match. Compact dates such as `51923` count only when the title contains `live`.
+A match needs a close title and artist, usually title 88 and artist 82. Titles of four characters or fewer need 96. Before that comparison, a trailing EP or Single is set aside, in forms such as `- EP`, `EP`, `(EP)`, `[EP]`, `- Single`, and `(Single)`. The original title stays on the row. When both releases are an EP, or both are a Single, and those remaining titles match, the artist match is enough. An album and an EP with the same name stay apart. `(Deluxe)`, `(Deluxe Edition)`, `(Expanded Edition)`, `(Remastered)`, `(Remastered YYYY)`, and `(Bonus Track Version)` are also set aside for the title. A Deluxe or bonus-track suffix is still a different edition, so it goes to review instead of a match. Composer prefixes, punctuation, and classical number markers or ranges are ignored when the titles are compared. Titles in Hebrew, Arabic, Cyrillic, Greek, and Chinese, Japanese, or Korean are transliterated first. Hebrew and Arabic titles are also compared without vowels, so Samar matches סמר. A Latin name already written in brackets is used as written. A **Presents** prefix is ignored when it matches the label, artist, or a credited name. Live titles with the same artist and date can match. Compact dates such as `51923` count only when the title contains `live`.
 
 A distinctive catalogue number, or a UPC, with an overlapping year counts as a match even when the titles or artists differ. The catalogue number needs at least four characters and a digit, so values such as II, 1, CD, and LP do not count. When the title and artist scores are both under 50, that catalogue match also needs the same label or a matching UPC. The same identifier with a different year goes to review. The same artist, year, label, and media with a different title also goes to review. The same artist, year, and media, with the same number of audio files and a total size within 5%, goes to review even when the label is missing. On an artist with fewer than 50 releases, a title in another script with the same year and media goes to review. A contained multi-word title by the same artist goes to review. A different catalogue number keeps two releases apart, even when the label and year match. Labels ignore words such as Records and Ltd, a leading The, and text after a comma. A title score near the cutoff goes to **Unverified**.
 
-Review evidence can say same catalogue number, same UPC, same file name, same label and year, same track count and size, different script, title contained, or same live date.
+Review evidence can say same catalogue number, same UPC, same file name, same label and year, same track count and size, different edition, different script, title contained, or same live date.
 
 ### Lists and History
 

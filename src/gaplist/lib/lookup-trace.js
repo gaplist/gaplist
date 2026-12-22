@@ -68,7 +68,7 @@ export function scoreTraceGroups(album, groups) {
       year: group.year ?? null,
       titleScore: scored?.titleScore ?? 0,
       artistScore: scored?.artistScore ?? 0,
-      sameReleaseDetails: sameReleaseDetails(album, group),
+      sameReleaseDetails: sameReleaseDetails(album, group) === true,
       evidence: reviewEvidence(album, group),
       matched: Boolean(decided?.matched),
       review: Boolean(decided?.review),
@@ -149,6 +149,6 @@ export function startLookupTrace(client) {
 
 export function traceForResult(status, trace) {
   if (!trace) return undefined;
-  if (status === "missing" || status === "review" || status === "missing-flac") return trace;
+  if (status === "missing" || status === "review" || status === "missing-flac" || status === "add-format") return trace;
   return undefined;
 }
