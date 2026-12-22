@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Transcode opportunities · Gaplist</title>
-  <link rel="stylesheet" href="/styles.css?v=transcode-6" />
+  <link rel="stylesheet" href="/styles.css?v=transcode-7" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -64,7 +64,7 @@
         </div>
         <label class="field">
           <span>New groups to look at</span>
-          <input name="maxGroups" id="transcode-max" type="number" min="1" max="100" value="40" />
+          <input name="maxGroups" id="transcode-max" type="number" min="1" max="1000" value="40" />
         </label>
         <div class="actions">
           <div class="action-buttons">
@@ -74,9 +74,13 @@
             <button id="transcode-clear" class="secondary" type="button">Clear results</button>
             <button id="transcode-reset" class="secondary" type="button">Reset checked groups</button>
           </div>
+          <label class="check background-option" title="Start the search and keep using the rest of Gaplist while it runs.">
+            <input type="checkbox" id="transcode-background" /> Run in background
+          </label>
           <p class="error start-error" id="transcode-source-hint" role="status" hidden>Tick at least one source</p>
         </div>
         <p class="disclaimer search-disclaimer">44.1, 88.2, and 176.4 kHz convert to 44.1 kHz. 48, 96, and 192 kHz convert to 48 kHz. The folder name is the one caesura would use. Vinyl stays on the list, with a reminder to check for clicks and pops. Each run rechecks up to 20 open candidates from earlier runs, and up to 10 groups whose 16-bit was last seen more than 14 days ago. Other decided groups are skipped.</p>
+        <p class="background-note" id="transcode-background-note" hidden></p>
         <p class="error start-error" id="transcode-error" role="alert" hidden></p>
       </form>
     </section>
@@ -142,6 +146,6 @@
   </main>
 
   <script src="/dialog.js"></script>
-  <script src="/transcode.js?v=transcode-6"></script>
+  <script src="/transcode.js?v=transcode-7"></script>
 </body>
 </html>

@@ -172,6 +172,50 @@ describe("transcode queue limits", { concurrency: false }, () => {
     assert.match(js, /from an earlier run/);
     assert.equal(RECHECK_LIMIT, 10);
     assert.equal(OPEN_LIMIT, 20);
+    assert.match(html, /max="1000"/);
+    assert.match(html, /Run in background/);
+  });
+
+  test("New groups to look at can be 1000", async () => {
+    await clearData();
+    const client = new RedactedFixture({
+      seeding: [{ groupId: 1, torrentId: 101, format: "FLAC", encoding: "24bit Lossless" }],
+      groups: { 1: twentyFour(1, 101, "Only Twenty Four") },
+    });
+    const started = await startTranscodeScan({ sources: ["seeding"], maxGroups: 1000, background: true }, hooks(client));
+    assert.equal(started.maxGroups, 1000);
+    assert.equal(started.background, true);
+    const over = await waitForTranscodeScan(started.id);
+    assert.equal(over.status, "done");
+    const clamped = await startTranscodeScan({ sources: ["seeding"], maxGroups: 5000 }, hooks(client));
+    assert.equal(clamped.maxGroups, 1000);
+    await waitForTranscodeScan(clamped.id);
+  });
+
+  test("browse keeps paging until the new-group limit is reached", async () => {
+    await clearData();
+    const pageOne = Array.from({ length: 50 }, (_, index) => ({ groupId: index + 1, groupName: `Album ${index + 1}` }));
+    const pageTwo = Array.from({ length: 10 }, (_, index) => ({ groupId: index + 51, groupName: `Album ${index + 51}` }));
+    const groups = {};
+    for (let id = 1; id <= 60; id += 1) groups[String(id)] = twentyFour(id, 1000 + id, `Album ${id}`);
+    const client = new RedactedFixture({ groups });
+    client.request = async (params) => {
+      client.calls.push({ ...params });
+      if (params.action === "browse") {
+        const page = Number(params.page) || 1;
+        if (params.order_by === "time" && page === 1) return { results: pageOne, pages: 2, currentPage: 1 };
+        if (params.order_by === "time" && page === 2) return { results: pageTwo, pages: 2, currentPage: 2 };
+        return { results: [], pages: 1, currentPage: page };
+      }
+      if (params.action === "index") return { id: 7 };
+      if (params.action === "torrentgroup") return groups[String(params.id)];
+      if (params.action === "requests" || params.action === "comments") return { results: [], comments: [] };
+      throw new Error(`Unexpected action ${params.action}`);
+    };
+    const done = await waitForTranscodeScan((await startTranscodeScan({ sources: ["browse"], maxGroups: 55 }, hooks(client))).id);
+    assert.equal(done.status, "done");
+    assert.equal(done.counts.new, 55);
+    assert.equal(client.calls.some((call) => call.action === "browse" && call.order_by === "time" && Number(call.page) === 2), true);
   });
 
   test("maxGroups limits new groups, and rechecks stay at 10 oldest stale groups", async () => {
