@@ -361,6 +361,46 @@ describe("transcode search jobs", { concurrency: false }, () => {
     assert.equal(client.calls.some((call) => call.action === "user_torrents" || call.action === "better"), false);
   });
 
+  test("browse can filter more than one media, and Blu-ray is sent as Blu-Ray", async () => {
+    await clearData();
+    const client = new RedactedFixture({
+      browse: [{ groupId: 1, groupName: "Only Twenty Four" }],
+      groups: { 1: groupOf(fixture.only24) },
+    });
+    const started = await startTranscodeScan({
+      sources: ["browse"],
+      media: ["CD", "Vinyl", "blu-ray"],
+      maxGroups: 5,
+    }, hooks(client));
+    const done = await waitForTranscodeScan(started.id);
+    assert.equal(done.status, "done");
+    assert.deepEqual(done.media, ["CD", "Vinyl", "Blu-Ray"]);
+    const browseCalls = client.calls.filter((call) => call.action === "browse");
+    assert.deepEqual([...new Set(browseCalls.map((call) => call.media))], ["CD", "Vinyl", "Blu-Ray"]);
+    assert.equal(browseCalls.every((call) => call.media), true);
+    assert.equal(browseCalls.some((call) => call.order_by === "time" && call.media === "CD"), true);
+    assert.equal(browseCalls.some((call) => call.order_by === "time" && call.media === "Vinyl"), true);
+    assert.equal(browseCalls.some((call) => call.order_by === "random" && call.media === "Blu-Ray"), true);
+  });
+
+  test("selecting every media browses without a media filter", async () => {
+    await clearData();
+    const client = new RedactedFixture({
+      browse: [{ groupId: 1, groupName: "Only Twenty Four" }],
+      groups: { 1: groupOf(fixture.only24) },
+    });
+    const started = await startTranscodeScan({
+      sources: ["browse"],
+      media: ["CD", "WEB", "Vinyl", "SACD", "DVD", "Blu-Ray", "Cassette", "Soundboard", "DAT"],
+      maxGroups: 5,
+    }, hooks(client));
+    const done = await waitForTranscodeScan(started.id);
+    assert.equal(done.status, "done");
+    const browseCalls = client.calls.filter((call) => call.action === "browse");
+    assert.equal(browseCalls.length > 0, true);
+    assert.equal(browseCalls.every((call) => call.media == null), true);
+  });
+
   test("upload blocks and generated matches stay out of the copied ids", async () => {
     await clearData();
     const blocked = {

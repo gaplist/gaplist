@@ -2,7 +2,7 @@ const form = document.querySelector("#transcode-form");
 const startButton = document.querySelector("#transcode-start");
 const resumeButton = document.querySelector("#transcode-resume");
 const stopButton = document.querySelector("#transcode-stop");
-const browseFields = document.querySelector("#transcode-browse");
+const browseFields = [...document.querySelectorAll("[data-browse-field]")];
 const errorText = document.querySelector("#transcode-error");
 const sourceHint = document.querySelector("#transcode-source-hint");
 const STORAGE_KEY = "gaplist.transcode.controls";
@@ -12,6 +12,8 @@ let scan = null;
 let pollTimer = null;
 let viewVersion = 0;
 let resultsCleared = false;
+const selected = new Set();
+let lastSelectedId = "";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -45,6 +47,58 @@ function selectedSources() {
   return [...form.querySelectorAll('input[name="source"]:checked')].map((input) => input.value);
 }
 
+const MEDIA_OPTIONS = ["CD", "WEB", "Vinyl", "SACD", "DVD", "Blu-Ray", "Cassette", "Soundboard", "DAT"];
+const MEDIA_LABELS = { "Blu-Ray": "Blu-ray" };
+
+function mediaInputs() {
+  return [...form.querySelectorAll('input[name="media"]')];
+}
+
+function selectedMedia() {
+  return mediaInputs().filter((input) => input.checked).map((input) => input.value);
+}
+
+function mediaLabel(value) {
+  return MEDIA_LABELS[value] || value;
+}
+
+function mediaSummary(values) {
+  if (!values.length || values.length === MEDIA_OPTIONS.length) return "Any";
+  return values.map(mediaLabel).join(", ");
+}
+
+function updateMediaSummary() {
+  let values = selectedMedia();
+  if (values.length === MEDIA_OPTIONS.length) {
+    for (const input of mediaInputs()) input.checked = false;
+    values = [];
+  }
+  const summary = document.querySelector("#transcode-media-summary");
+  if (summary) {
+    summary.textContent = mediaSummary(values);
+    summary.title = summary.textContent;
+  }
+  const any = document.querySelector("#transcode-media-any");
+  if (any) any.checked = values.length === 0;
+}
+
+function canonicalMedia(value) {
+  const raw = String(value || "").trim();
+  const compact = raw.toLowerCase().replace(/[\s_-]+/g, "");
+  if (compact === "bluray") return "Blu-Ray";
+  return MEDIA_OPTIONS.find((item) => item.toLowerCase() === raw.toLowerCase()) || "";
+}
+
+function applyMediaSelection(value) {
+  const wanted = new Set(
+    (Array.isArray(value) ? value : (value == null || value === "" ? [] : [value]))
+      .map(canonicalMedia)
+      .filter(Boolean),
+  );
+  for (const input of mediaInputs()) input.checked = wanted.has(input.value);
+  updateMediaSummary();
+}
+
 function readStored(key) {
   try {
     const saved = JSON.parse(localStorage.getItem(key) || "null");
@@ -69,7 +123,7 @@ function readStoredControls() {
 function writeStoredControls() {
   writeStored(STORAGE_KEY, {
     sources: selectedSources(),
-    media: document.querySelector("#transcode-media").value,
+    media: selectedMedia(),
     year: document.querySelector("#transcode-year").value,
     maxGroups: document.querySelector("#transcode-max").value,
     maxApiCalls: document.querySelector("#transcode-calls").value,
@@ -86,7 +140,7 @@ function applyStoredControls() {
       input.checked = sources.includes(input.value);
     }
   }
-  if (saved.media != null) document.querySelector("#transcode-media").value = saved.media;
+  if (saved.media != null) applyMediaSelection(saved.media);
   if (saved.year != null) document.querySelector("#transcode-year").value = saved.year;
   if (saved.maxGroups != null && saved.maxGroups !== "") document.querySelector("#transcode-max").value = saved.maxGroups;
   if (saved.maxApiCalls != null && saved.maxApiCalls !== "") document.querySelector("#transcode-calls").value = saved.maxApiCalls;
@@ -223,27 +277,59 @@ function runBadge(item) {
 }
 
 function opportunityHtml(item) {
+  const id = String(item.torrentId);
   const seeding = seedingText(item);
   const meta = [editionText(item), rateLine(item), seeding].filter(Boolean).join(" · ");
   const warnings = Array.isArray(item.warnings) && item.warnings.length
     ? `<div class="transcode-chips">${item.warnings.map((warning) => `<span class="transcode-chip">${escapeHtml(warning)}</span>`).join("")}</div>`
     : "";
   const requests = Array.isArray(item.openRequests) ? item.openRequests.map(requestText).join("") : "";
-  return `<article class="result transcode-card">
-    <div class="result-body">
+  return `<article class="card list-item transcode-card${selected.has(id) ? " selected" : ""}">
+    <label class="select-release" title="Select opportunity">
+      <input type="checkbox" class="release-checkbox" data-select-id="${escapeHtml(id)}" aria-label="Select ${escapeHtml(item.artist)} – ${escapeHtml(item.title)}" ${selected.has(id) ? "checked" : ""} />
+    </label>
+    <div class="card-body result-body">
       <div class="result-title"><a href="${escapeHtml(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.artist)} – ${escapeHtml(item.title)}</a> <span class="transcode-badge">${escapeHtml(runBadge(item))}</span></div>
       <div class="meta">${escapeHtml(meta)}</div>
       ${item.lineage ? `<div class="meta">Lineage ${escapeHtml(item.lineage)}</div>` : ""}
-      ${warnings}
-      ${requests}
+      ${warnings || requests ? `<div class="transcode-extra">${warnings}${requests}</div>` : ""}
       <div class="action-buttons">
-        <button type="button" class="secondary" data-copy-id="${escapeHtml(item.torrentId)}">Copy torrent ID</button>
-        <button type="button" class="secondary" data-copy-command="${escapeHtml(item.torrentId)}">Copy command</button>
-        <button type="button" class="secondary" data-mark-uploaded="${escapeHtml(item.torrentId)}">Mark as uploaded</button>
-        <button type="button" class="secondary" data-skip-id="${escapeHtml(item.torrentId)}">Skip</button>
+        <button type="button" class="secondary" data-copy-id="${escapeHtml(id)}">Copy torrent ID</button>
+        <button type="button" class="secondary" data-copy-command="${escapeHtml(id)}">Copy command</button>
+        <button type="button" class="secondary" data-mark-uploaded="${escapeHtml(id)}">Mark as uploaded</button>
+        <button type="button" class="link-button" data-skip-id="${escapeHtml(id)}">Skip</button>
       </div>
     </div>
   </article>`;
+}
+
+function selectedVisibleIds() {
+  const visible = new Set(visibleOpportunities().map((item) => String(item.torrentId)));
+  return [...selected].filter((id) => visible.has(id));
+}
+
+function pruneSelection() {
+  const live = new Set(allOpportunities().map((item) => String(item.torrentId)));
+  for (const id of [...selected]) {
+    if (!live.has(id)) selected.delete(id);
+  }
+}
+
+function renderSelection(opportunities) {
+  const bar = document.querySelector("#transcode-selection-bar");
+  const selectAll = document.querySelector("#transcode-select-all");
+  const count = document.querySelector("#transcode-selection-count");
+  const actions = document.querySelector("#transcode-selection-actions");
+  if (!bar || !selectAll || !count || !actions) return;
+  pruneSelection();
+  const visibleIds = opportunities.map((item) => String(item.torrentId));
+  const chosen = visibleIds.filter((id) => selected.has(id));
+  bar.hidden = opportunities.length === 0;
+  selectAll.checked = visibleIds.length > 0 && chosen.length === visibleIds.length;
+  selectAll.indeterminate = chosen.length > 0 && chosen.length < visibleIds.length;
+  count.hidden = chosen.length === 0;
+  count.textContent = chosen.length === 1 ? "1 selected" : `${chosen.length} selected`;
+  actions.hidden = chosen.length === 0;
 }
 
 function reasonGroup(reason) {
@@ -307,15 +393,6 @@ function skippedHtml(item) {
   </article>`;
 }
 
-function foundUploadText(found) {
-  if (!Array.isArray(found) || !found.length) return "No 16-bit FLAC was found in this edition.";
-  return `Found: ${found.map((item) => {
-    const who = item.username ? ` by ${item.username}` : "";
-    const yours = item.yours ? " (you)" : "";
-    return `torrent ${item.torrentId}${who}${yours}`;
-  }).join(", ")}.`;
-}
-
 function statusMessage(job) {
   if (!job) return "";
   if (job.status === "cancelled") return "Stopped by you";
@@ -376,9 +453,16 @@ function render() {
   resumeButton.textContent = scan?.status === "interrupted" ? "Resume to continue" : "Resume";
   stopButton.hidden = !active;
   startButton.hidden = active;
-  browseFields.hidden = !sources.includes("browse");
+  for (const field of browseFields) field.hidden = !sources.includes("browse");
   sourceHint.hidden = sources.length > 0;
   for (const input of form.querySelectorAll("input, select")) input.disabled = active;
+  const mediaDropdown = document.querySelector("#transcode-media");
+  if (mediaDropdown) {
+    mediaDropdown.classList?.toggle("disabled", active);
+    if (active) mediaDropdown.open = false;
+  }
+  const mediaAny = document.querySelector("#transcode-media-any");
+  if (mediaAny) mediaAny.disabled = active;
   const backgroundNote = document.querySelector("#transcode-background-note");
   if (backgroundNote) {
     const showNote = Boolean(scan?.background && active);
@@ -414,6 +498,7 @@ function render() {
   if (skipped.length) details.push(`${skipped.length} skipped`);
   document.querySelector("#transcode-summary").textContent = details.join(" · ");
   document.querySelector("#transcode-items").innerHTML = opportunities.map(opportunityHtml).join("");
+  renderSelection(opportunities);
   const empty = document.querySelector("#transcode-empty");
   const finishedEmpty = !active && allOpportunities().length === 0;
   const filteredEmpty = allOpportunities().length > 0 && opportunities.length === 0;
@@ -485,34 +570,85 @@ function showError(error) {
   errorText.textContent = error.message || "The search could not be started.";
 }
 
-async function promptUploadId(sourceTorrentId, found) {
-  return window.askText("RED torrent ID of the new 16-bit", {
-    confirmLabel: "Mark as uploaded",
-    hint: foundUploadText(found),
-    validate(value) {
-      const id = value.trim();
-      if (!/^[1-9]\d*$/.test(id)) return "Enter the RED torrent ID of the new 16-bit.";
-      if (id === String(sourceTorrentId)) return "Enter the torrent ID of the new 16-bit, not the 24-bit source.";
-      return "";
-    },
-  });
+async function confirmAction(text, confirmLabel) {
+  return window.askConfirm?.(text, { confirmLabel }) ?? true;
 }
 
-async function markUploaded(sourceTorrentId, uploadedTorrentId) {
-  scan = await api("/api/transcode/uploaded", {
-    method: "POST",
-    body: JSON.stringify({ sourceTorrentId, uploadedTorrentId }),
-  });
+async function skipIds(ids) {
+  const usable = ids.map(String).filter(Boolean);
+  if (!usable.length) return;
+  scan = usable.length === 1
+    ? await api("/api/transcode/skip", { method: "POST", body: JSON.stringify({ sourceTorrentId: usable[0] }) })
+    : await api("/api/transcode/skip", { method: "POST", body: JSON.stringify({ sourceTorrentIds: usable }) });
+  for (const id of usable) selected.delete(id);
   resultsCleared = false;
   render();
+  window.showToast?.(usable.length === 1 ? "Skipped." : `${usable.length} skipped.`, null, 3000);
+}
+
+async function markUploadedIds(ids) {
+  const usable = ids.map(String).filter(Boolean);
+  if (!usable.length) return;
+  const confirmed = await confirmAction(
+    usable.length === 1 ? "Mark this opportunity as uploaded?" : `Mark ${usable.length} opportunities as uploaded?`,
+    "Mark as uploaded",
+  );
+  if (!confirmed) return;
+  scan = usable.length === 1
+    ? await api("/api/transcode/uploaded", { method: "POST", body: JSON.stringify({ sourceTorrentId: usable[0] }) })
+    : await api("/api/transcode/uploaded", { method: "POST", body: JSON.stringify({ sourceTorrentIds: usable }) });
+  for (const id of usable) selected.delete(id);
+  resultsCleared = false;
+  render();
+  window.showToast?.(usable.length === 1 ? "Marked as uploaded." : `${usable.length} marked as uploaded.`, null, 3000);
+}
+
+function toggleSelected(id, checked, shiftKey = false) {
+  const visible = visibleOpportunities().map((item) => String(item.torrentId));
+  if (shiftKey && lastSelectedId && visible.includes(lastSelectedId) && visible.includes(id)) {
+    const start = visible.indexOf(lastSelectedId);
+    const end = visible.indexOf(id);
+    const [from, to] = start < end ? [start, end] : [end, start];
+    for (const itemId of visible.slice(from, to + 1)) {
+      if (checked) selected.add(itemId);
+      else selected.delete(itemId);
+    }
+  } else if (checked) selected.add(id);
+  else selected.delete(id);
+  lastSelectedId = id;
 }
 
 applyStoredControls();
 applyStoredView();
+updateMediaSummary();
 
-form.addEventListener("change", () => {
+form.addEventListener("change", (event) => {
+  const any = document.querySelector("#transcode-media-any");
+  if (event.target === any) {
+    if (any.checked) {
+      for (const input of mediaInputs()) input.checked = false;
+    } else if (!selectedMedia().length) {
+      any.checked = true;
+    }
+  } else if (event.target?.name === "media" && any) {
+    any.checked = selectedMedia().length === 0;
+  }
+  updateMediaSummary();
   writeStoredControls();
   render();
+});
+
+document.addEventListener("click", (event) => {
+  const dropdown = document.querySelector("#transcode-media");
+  if (dropdown?.open && !dropdown.contains(event.target)) dropdown.open = false;
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const dropdown = document.querySelector("#transcode-media");
+  if (!dropdown?.open) return;
+  dropdown.open = false;
+  dropdown.querySelector("summary")?.focus();
 });
 
 for (const id of ["transcode-sort", "transcode-filter-have", "transcode-filter-requests", "transcode-filter-vinyl", "transcode-filter-warnings"]) {
@@ -536,7 +672,7 @@ form.addEventListener("submit", async (event) => {
   try {
     const body = {
       sources: selectedSources(),
-      media: document.querySelector("#transcode-media").value,
+      media: selectedMedia(),
       year: document.querySelector("#transcode-year").value.trim(),
       maxGroups: Number(document.querySelector("#transcode-max").value) || 40,
       maxApiCalls: Number(document.querySelector("#transcode-calls").value) || 2000,
@@ -608,11 +744,48 @@ document.querySelector("#transcode-reset").addEventListener("click", async () =>
 });
 
 document.querySelector("#transcode-copy-all").addEventListener("click", () => {
-  copyIds(visibleOpportunities().map((item) => String(item.torrentId)));
+  const chosen = selectedVisibleIds();
+  copyIds((chosen.length ? chosen : visibleOpportunities().map((item) => String(item.torrentId))));
 });
 
 document.querySelector("#transcode-copy-commands").addEventListener("click", () => {
-  copyCommands(visibleOpportunities().map((item) => String(item.torrentId)));
+  const chosen = selectedVisibleIds();
+  copyCommands((chosen.length ? chosen : visibleOpportunities().map((item) => String(item.torrentId))));
+});
+
+document.querySelector("#transcode-select-all")?.addEventListener("change", (event) => {
+  const ids = visibleOpportunities().map((item) => String(item.torrentId));
+  if (event.target.checked) ids.forEach((id) => selected.add(id));
+  else ids.forEach((id) => selected.delete(id));
+  lastSelectedId = "";
+  render();
+});
+
+document.querySelector("#transcode-bulk-copy")?.addEventListener("click", () => {
+  copyIds(selectedVisibleIds());
+});
+
+document.querySelector("#transcode-bulk-skip")?.addEventListener("click", async () => {
+  const ids = selectedVisibleIds();
+  if (!ids.length) return;
+  const confirmed = await confirmAction(
+    ids.length === 1 ? "Skip this opportunity?" : `Skip ${ids.length} opportunities?`,
+    "Skip",
+  );
+  if (!confirmed) return;
+  try {
+    await skipIds(ids);
+  } catch (error) {
+    window.showMessage?.(error.message || "The opportunities could not be skipped.");
+  }
+});
+
+document.querySelector("#transcode-bulk-uploaded")?.addEventListener("click", async () => {
+  try {
+    await markUploadedIds(selectedVisibleIds());
+  } catch (error) {
+    window.showMessage?.(error.message || "The uploads could not be recorded.");
+  }
 });
 
 document.querySelector("#transcode-clear-skips").addEventListener("click", async () => {
@@ -622,6 +795,13 @@ document.querySelector("#transcode-clear-skips").addEventListener("click", async
   } catch (error) {
     window.showMessage?.(error.message || "The skips could not be cleared.");
   }
+});
+
+document.querySelector("#transcode-items").addEventListener("change", (event) => {
+  const box = event.target.closest("[data-select-id]");
+  if (!box) return;
+  toggleSelected(String(box.dataset.selectId), box.checked, event.shiftKey);
+  render();
 });
 
 document.querySelector("#transcode-items").addEventListener("click", async (event) => {
@@ -637,22 +817,8 @@ document.querySelector("#transcode-items").addEventListener("click", async (even
   }
   const skip = event.target.closest("[data-skip-id]");
   if (skip) {
-    const answer = await window.askText?.("Skip this opportunity", {
-      confirmLabel: "Skip",
-      options: [
-        { value: "", label: "No reason" },
-        { value: "bad spectrogram", label: "Bad spectrogram" },
-        { value: "not interested", label: "Not interested" },
-        { value: "other", label: "Other" },
-      ],
-    });
-    if (!answer) return;
     try {
-      scan = await api("/api/transcode/skip", {
-        method: "POST",
-        body: JSON.stringify({ sourceTorrentId: skip.dataset.skipId, reason: answer.value || "" }),
-      });
-      render();
+      await skipIds([skip.dataset.skipId]);
     } catch (error) {
       window.showMessage?.(error.message || "The opportunity could not be skipped.");
     }
@@ -660,30 +826,13 @@ document.querySelector("#transcode-items").addEventListener("click", async (even
   }
   const mark = event.target.closest("[data-mark-uploaded]");
   if (!mark || !scan) return;
-  const sourceTorrentId = mark.dataset.markUploaded;
   mark.disabled = true;
   try {
-    const detected = await api("/api/transcode/detect-upload", {
-      method: "POST",
-      body: JSON.stringify({ sourceTorrentId }),
-    });
-    if (detected.marked && detected.uploadedTorrentId) {
-      scan = detected.scan || scan;
-      resultsCleared = false;
-      render();
-      window.showToast?.(`Found your 16-bit: torrent ${detected.uploadedTorrentId}`, null, 4000);
-      return;
-    }
-    const answer = await promptUploadId(sourceTorrentId, detected.found);
-    if (!answer?.value) {
-      mark.disabled = false;
-      return;
-    }
-    await markUploaded(sourceTorrentId, answer.value.trim());
-    window.showToast?.(`Marked torrent ${sourceTorrentId} as uploaded.`, null, 4000);
+    await markUploadedIds([mark.dataset.markUploaded]);
   } catch (error) {
-    mark.disabled = false;
     window.showMessage?.(error.message || "The upload could not be recorded.");
+  } finally {
+    mark.disabled = false;
   }
 });
 

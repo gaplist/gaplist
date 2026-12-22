@@ -71,8 +71,10 @@ import {
   cancelTranscodeScan,
   resumeTranscodeScan,
   markTranscodeUploaded,
+  markTranscodeUploads,
   detectTranscodeUpload,
   skipTranscodeOpportunity,
+  skipTranscodeOpportunities,
   unskipTranscodeOpportunity,
   clearTranscodeSkips,
   resetTranscodeChecks,
@@ -1162,7 +1164,10 @@ async function handleApi(req, res, url) {
   if (pathname === "/api/transcode/uploaded" && req.method === "POST") {
     const body = await readBody(req);
     try {
-      const scan = await markTranscodeUploaded(body.sourceTorrentId, body.uploadedTorrentId);
+      const ids = Array.isArray(body.sourceTorrentIds) ? body.sourceTorrentIds : body.sourceTorrentId;
+      const scan = Array.isArray(body.sourceTorrentIds)
+        ? await markTranscodeUploads(ids)
+        : await markTranscodeUploaded(body.sourceTorrentId, body.uploadedTorrentId);
       return sendJson(res, 200, scan || { opportunities: [], excluded: [] });
     } catch (error) {
       return sendJson(res, 400, { error: error.message });
@@ -1181,7 +1186,10 @@ async function handleApi(req, res, url) {
   if (pathname === "/api/transcode/skip" && req.method === "POST") {
     const body = await readBody(req);
     try {
-      return sendJson(res, 200, await skipTranscodeOpportunity(body.sourceTorrentId, body.reason));
+      const scan = Array.isArray(body.sourceTorrentIds)
+        ? await skipTranscodeOpportunities(body.sourceTorrentIds, body.reason)
+        : await skipTranscodeOpportunity(body.sourceTorrentId, body.reason);
+      return sendJson(res, 200, scan);
     } catch (error) {
       return sendJson(res, 400, { error: error.message });
     }

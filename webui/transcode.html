@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Transcode opportunities · Gaplist</title>
-  <link rel="stylesheet" href="/styles.css?v=transcode-10" />
+  <link rel="stylesheet" href="/styles.css?v=transcode-13" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -44,32 +44,38 @@
             <label><input type="checkbox" name="source" value="browse" checked /> Browse</label>
           </div>
         </div>
-        <div class="grid search-grid" id="transcode-browse" hidden>
-          <label class="field">
+        <div class="grid search-grid" id="transcode-fields">
+          <div class="field quality-field" data-browse-field>
             <span>Media</span>
-            <select name="media" id="transcode-media">
-              <option value="">Any</option>
-              <option>CD</option>
-              <option>WEB</option>
-              <option>Vinyl</option>
-              <option>SACD</option>
-              <option>DVD</option>
-              <option>Cassette</option>
-            </select>
-          </label>
-          <label class="field">
+            <details class="check-dropdown" id="transcode-media">
+              <summary id="transcode-media-summary">Any</summary>
+              <div class="check-dropdown-menu">
+                <label><input type="checkbox" id="transcode-media-any" checked /> Any</label>
+                <label><input type="checkbox" name="media" value="CD" /> CD</label>
+                <label><input type="checkbox" name="media" value="WEB" /> WEB</label>
+                <label><input type="checkbox" name="media" value="Vinyl" /> Vinyl</label>
+                <label><input type="checkbox" name="media" value="SACD" /> SACD</label>
+                <label><input type="checkbox" name="media" value="DVD" /> DVD</label>
+                <label><input type="checkbox" name="media" value="Blu-Ray" /> Blu-ray</label>
+                <label><input type="checkbox" name="media" value="Cassette" /> Cassette</label>
+                <label><input type="checkbox" name="media" value="Soundboard" /> Soundboard</label>
+                <label><input type="checkbox" name="media" value="DAT" /> DAT</label>
+              </div>
+            </details>
+          </div>
+          <label class="field" data-browse-field>
             <span>Year</span>
             <input name="year" id="transcode-year" inputmode="numeric" placeholder="Any" />
           </label>
+          <label class="field">
+            <span>New groups to look at</span>
+            <input name="maxGroups" id="transcode-max" type="number" min="1" max="1000" value="40" />
+          </label>
+          <label class="field">
+            <span>Redacted calls this run</span>
+            <input name="maxApiCalls" id="transcode-calls" type="number" min="50" value="2000" />
+          </label>
         </div>
-        <label class="field">
-          <span>New groups to look at</span>
-          <input name="maxGroups" id="transcode-max" type="number" min="1" max="1000" value="40" />
-        </label>
-        <label class="field">
-          <span>Redacted calls this run</span>
-          <input name="maxApiCalls" id="transcode-calls" type="number" min="50" value="2000" />
-        </label>
         <div class="actions">
           <div class="action-buttons">
             <button id="transcode-start" class="primary" type="submit">Find opportunities</button>
@@ -135,6 +141,15 @@
         </div>
       </div>
       <p class="note" id="transcode-summary"></p>
+      <div class="selection-bar" id="transcode-selection-bar" hidden>
+        <label class="check"><input type="checkbox" id="transcode-select-all" /> Select all</label>
+        <span class="selection-count" id="transcode-selection-count" hidden>0 selected</span>
+        <div class="selection-actions selection-actions-right" id="transcode-selection-actions" hidden>
+          <button type="button" class="secondary" id="transcode-bulk-copy">Copy torrent IDs</button>
+          <button type="button" class="secondary" id="transcode-bulk-skip">Skip</button>
+          <button type="button" class="primary" id="transcode-bulk-uploaded">Mark as uploaded</button>
+        </div>
+      </div>
       <div id="transcode-items" class="results list-view"></div>
       <p id="transcode-empty" class="empty" hidden>No 24-bit edition in this run still needs a 16-bit FLAC.</p>
       <details id="transcode-excluded" hidden>
@@ -150,6 +165,6 @@
   </main>
 
   <script src="/dialog.js"></script>
-  <script src="/transcode.js?v=transcode-10"></script>
+  <script src="/transcode.js?v=transcode-13"></script>
 </body>
 </html>

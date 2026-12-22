@@ -47,6 +47,7 @@ function loadUi() {
         return null;
       },
       querySelectorAll() { return []; },
+      addEventListener() {},
     },
     localStorage: { getItem() { return null; }, setItem() {} },
     fetch: async () => ({ ok: true, json: async () => ({ scan: null }) }),
