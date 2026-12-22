@@ -18,7 +18,9 @@ const {
   waitForSnipeScan,
   cancelSnipeScan,
   resumeSnipeScan,
+  resetSnipePosition,
   resetSnipeState,
+  getSnipeScan,
 } = await import("../src/gaplist/lib/snipe.js");
 
 function hoursAgo(hours) {
@@ -149,6 +151,27 @@ async function clearData() {
   await fs.rm(process.env.GAPLIST_DATA, { recursive: true, force: true });
 }
 
+function pagedCatalog(pageCount = 3, pageSize = 50) {
+  const pages = [];
+  const groups = {};
+  const views = {};
+  for (let page = 1; page <= pageCount; page += 1) {
+    const results = [];
+    for (let row = 0; row < pageSize; row += 1) {
+      const n = (page - 1) * pageSize + row + 1;
+      const request = requestOf({ requestId: n, groupId: 1000 + n, title: `Album ${n}` });
+      results.push(request);
+      views[n] = request;
+      groups[1000 + n] = {
+        group: groupOf({ id: 1000 + n, name: `Album ${n}` }),
+        torrents: [torrentOf({ id: 2000 + n })],
+      };
+    }
+    pages.push({ results, pages: pageCount, currentPage: page });
+  }
+  return { pages, groups, views };
+}
+
 function fixtureClient(extra = {}) {
   return new RedactedFixture({
     requests: [requestOf()],
@@ -179,7 +202,7 @@ describe("request sniping jobs", { concurrency: false }, () => {
     assert.equal(done.status, "done");
     const pages = client.calls.filter((call) => call.action === "requests");
     assert.equal(pages.length, 2);
-    assert.equal(pages[0].show_filled, "false");
+    assert.equal(Object.hasOwn(pages[0], "show_filled"), false);
     assert.equal(pages[0].order, "bounty");
     assert.equal(pages[0].sort, "desc");
     assert.equal(pages[1].page, 2);
@@ -299,7 +322,8 @@ describe("request sniping jobs", { concurrency: false }, () => {
       media: "CD",
       format: "FLAC",
     }, hooks(client))).id);
-    assert.deepEqual(done.queue.map((item) => item.requestId), [77]);
+    assert.equal(client.calls.some((call) => call.action === "torrentgroup" && String(call.id) === "20"), false);
+    assert.equal(client.calls.some((call) => call.action === "request" && String(call.id) === "88"), false);
     assert.equal(done.snipeable.length, 1);
   });
 
@@ -359,7 +383,7 @@ describe("request sniping jobs", { concurrency: false }, () => {
     assert.equal(done.snipeable[0].torrentId, 11);
   });
 
-  test("an unlinked request keeps looking through later browse pages", async () => {
+  test("an unlinked request does not page through a short first browse page", async () => {
     await clearData();
     const client = fixtureClient({
       requests: [requestOf({ groupId: 0 })],
@@ -374,8 +398,9 @@ describe("request sniping jobs", { concurrency: false }, () => {
       },
     });
     const done = await waitForSnipeScan((await startSnipeScan({}, hooks(client))).id);
-    assert.equal(client.calls.some((call) => call.action === "browse" && Number(call.page) === 2), true);
-    assert.equal(done.snipeable.length, 1);
+    assert.equal(client.calls.filter((call) => call.action === "browse").length, 1);
+    assert.equal(client.calls.some((call) => call.action === "browse" && Number(call.page) === 2), false);
+    assert.equal(done.snipeable.length, 0);
   });
 
   test("changing the after-request setting does not reuse the previous skip cache", async () => {
@@ -422,6 +447,186 @@ describe("request sniping jobs", { concurrency: false }, () => {
     assert.deepEqual(done.snipeable.map((item) => item.requestId), [78]);
   });
 
+  test("Requests to check = 30 fetches only page 1 and checks exactly 30", async () => {
+    await clearData();
+    const catalog = pagedCatalog();
+    const client = new RedactedFixture(catalog);
+    const done = await waitForSnipeScan((await startSnipeScan({ requestsToCheck: 30 }, hooks(client))).id);
+    assert.equal(done.status, "done");
+    assert.equal(done.checked, 30);
+    assert.deepEqual(client.calls.filter((call) => call.action === "requests").map((call) => Number(call.page) || 1), [1]);
+    assert.equal(done.listing.page, 1);
+    assert.equal(done.listing.index, 30);
+  });
+
+  test("the next run continues at request 31 on page 1, then moves to page 2 when needed", async () => {
+    await clearData();
+    const catalog = pagedCatalog();
+    const client = new RedactedFixture(catalog);
+    await waitForSnipeScan((await startSnipeScan({ requestsToCheck: 30, recheck: true }, hooks(client))).id);
+    resetSnipeState();
+    const second = await waitForSnipeScan((await startSnipeScan({ requestsToCheck: 30, recheck: true }, hooks(client))).id);
+    const secondPages = client.calls.filter((call) => call.action === "requests").slice(1).map((call) => Number(call.page) || 1);
+    assert.deepEqual(secondPages, [1, 2]);
+    assert.equal(second.checked, 30);
+    const secondGroups = client.calls.filter((call) => call.action === "torrentgroup").slice(30).map((call) => Number(call.id));
+    assert.equal(secondGroups[0], 1031);
+    assert.equal(secondGroups.includes(1001), false);
+    assert.equal(secondGroups.at(-1), 1060);
+  });
+
+  test("Start from the top goes back to page 1, request 1", async () => {
+    await clearData();
+    const catalog = pagedCatalog();
+    const client = new RedactedFixture(catalog);
+    await waitForSnipeScan((await startSnipeScan({ requestsToCheck: 30, recheck: true }, hooks(client))).id);
+    await resetSnipePosition();
+    resetSnipeState();
+    const top = await waitForSnipeScan((await startSnipeScan({ requestsToCheck: 30, recheck: true }, hooks(client))).id);
+    const topRequests = client.calls.filter((call) => call.action === "request").slice(30).map((call) => Number(call.id));
+    assert.equal(top.listing.page, 1);
+    assert.equal(topRequests[0], 1);
+    assert.equal(top.checked, 30);
+  });
+
+  test("a request without a linked group whose title search has 10 result pages costs at most 2 browse calls", async () => {
+    await clearData();
+    const pages = Array.from({ length: 10 }, (_, index) => ({
+      results: Array.from({ length: 50 }, (_, row) => ({
+        groupId: index === 0 && row === 0 ? 10 : 9000 + index * 50 + row,
+        groupName: index === 0 && row === 0 ? "Night Drive" : `Other ${index}-${row}`,
+        artist: "Artist A",
+      })),
+      pages: 10,
+      currentPage: index + 1,
+    }));
+    const client = fixtureClient({
+      requests: [requestOf({ groupId: 0 })],
+      views: { 77: requestOf({ groupId: 0 }) },
+      browse: { "Artist A|Night Drive": { pages } },
+    });
+    const done = await waitForSnipeScan((await startSnipeScan({}, hooks(client))).id);
+    const browseCalls = client.calls.filter((call) => call.action === "browse");
+    assert.ok(browseCalls.length <= 2);
+    assert.equal(browseCalls.some((call) => Number(call.page) > 2), false);
+    assert.equal(done.snipeable.length, 1);
+  });
+
+  test("requests below the minimum bounty cost no calls", async () => {
+    await clearData();
+    const client = fixtureClient({
+      requests: [
+        requestOf({ requestId: 88, bounty: 100, groupId: 20, title: "Cheap" }),
+        requestOf(),
+      ],
+      groups: {
+        10: { group: groupOf(), torrents: [torrentOf()] },
+        20: { group: groupOf({ id: 20, name: "Cheap" }), torrents: [torrentOf({ id: 21 })] },
+      },
+      views: { 77: requestOf(), 88: requestOf({ requestId: 88, bounty: 100, groupId: 20, title: "Cheap" }) },
+    });
+    const done = await waitForSnipeScan((await startSnipeScan({ minBounty: 1024 ** 3 }, hooks(client))).id);
+    assert.equal(client.calls.some((call) => ["torrentgroup", "browse", "request"].includes(call.action) && String(call.id) === "20"), false);
+    assert.equal(client.calls.some((call) => call.action === "request" && String(call.id) === "88"), false);
+    assert.equal(client.calls.some((call) => call.action === "torrentgroup" && String(call.id) === "10"), true);
+    assert.equal(done.checked, 1);
+  });
+
+  test("no listing call includes show_filled", async () => {
+    await clearData();
+    const client = fixtureClient({
+      pages: [
+        { results: [requestOf()], pages: 2, currentPage: 1 },
+        { results: [requestOf({ requestId: 78, groupId: 20 })], pages: 2, currentPage: 2 },
+      ],
+      groups: {
+        10: { group: groupOf(), torrents: [torrentOf()] },
+        20: { group: groupOf({ id: 20 }), torrents: [torrentOf({ id: 21 })] },
+      },
+      views: { 77: requestOf(), 78: requestOf({ requestId: 78, groupId: 20 }) },
+    });
+    await waitForSnipeScan((await startSnipeScan({}, hooks(client))).id);
+    const listings = client.calls.filter((call) => call.action === "requests");
+    assert.ok(listings.length >= 1);
+    assert.equal(listings.every((call) => !Object.hasOwn(call, "show_filled")), true);
+  });
+
+  test("linked requests on a page are checked before unlinked ones", async () => {
+    await clearData();
+    const client = fixtureClient({
+      requests: [requestOf({ requestId: 78, groupId: 0, title: "Night Drive" }), requestOf()],
+      views: { 77: requestOf(), 78: requestOf({ requestId: 78, groupId: 0 }) },
+      browse: { "Artist A|Night Drive": [{ groupId: 10, groupName: "Night Drive", artist: "Artist A" }] },
+    });
+    await waitForSnipeScan((await startSnipeScan({ requestsToCheck: 10 }, hooks(client))).id);
+    const work = client.calls.filter((call) => call.action === "torrentgroup" || call.action === "browse");
+    assert.equal(work[0].action, "torrentgroup");
+    assert.equal(String(work[0].id), "10");
+    assert.equal(work.some((call) => call.action === "browse"), true);
+  });
+
+  test("cached skips do not count toward Requests to check and cost no calls", async () => {
+    await clearData();
+    const catalog = pagedCatalog();
+    const client = new RedactedFixture(catalog);
+    await waitForSnipeScan((await startSnipeScan({ requestsToCheck: 30 }, hooks(client))).id);
+    await resetSnipePosition();
+    resetSnipeState();
+    const before = client.calls.length;
+    const second = await waitForSnipeScan((await startSnipeScan({ requestsToCheck: 10 }, hooks(client))).id);
+    const extra = client.calls.slice(before);
+    assert.equal(second.fromCache, 30);
+    assert.equal(second.checked, 10);
+    assert.equal(extra.some((call) => call.action === "torrentgroup" && Number(call.id) <= 1030), false);
+    assert.equal(extra.filter((call) => call.action === "torrentgroup")[0].id, 1031);
+  });
+
+  test("changing the order starts from the top", async () => {
+    await clearData();
+    const catalog = pagedCatalog();
+    const client = new RedactedFixture(catalog);
+    await waitForSnipeScan((await startSnipeScan({ requestsToCheck: 30, recheck: true }, hooks(client))).id);
+    resetSnipeState();
+    await waitForSnipeScan((await startSnipeScan({ requestsToCheck: 10, order: "newest", recheck: true }, hooks(client))).id);
+    const newestRequests = client.calls.filter((call) => call.action === "request").slice(30).map((call) => Number(call.id));
+    assert.equal(newestRequests[0], 1);
+  });
+
+  test("snipeable rows are present before the run finishes", async () => {
+    await clearData();
+    const client = fixtureClient({
+      requests: [requestOf(), requestOf({ requestId: 78, groupId: 20 })],
+      groups: {
+        10: { group: groupOf(), torrents: [torrentOf()] },
+        20: { group: groupOf({ id: 20 }), torrents: [torrentOf({ id: 21 })] },
+      },
+      views: { 77: requestOf(), 78: requestOf({ requestId: 78, groupId: 20 }) },
+    });
+    client.holdRequest = 20;
+    const started = await startSnipeScan({ requestsToCheck: 10 }, hooks(client));
+    await new Promise((resolve, reject) => {
+      const timer = setInterval(() => {
+        if (client.releaseHold) {
+          clearInterval(timer);
+          resolve(true);
+        }
+      }, 10);
+      setTimeout(() => {
+        clearInterval(timer);
+        reject(new Error("The search did not reach the held group."));
+      }, 4000);
+    });
+    const live = await getSnipeScan(started.id);
+    assert.equal(live.status, "running");
+    assert.equal(live.snipeable.length, 1);
+    assert.match(live.message, /^Checked \d+ of 10 \(\d+ from cache\) · page \d+ · \d+ calls/);
+    client.holdRequest = null;
+    client.releaseHold();
+    const done = await waitForSnipeScan(started.id);
+    assert.equal(done.status, "done");
+    assert.equal(done.snipeable.length, 2);
+  });
+
   test("the search stays read-only", async () => {
     await clearData();
     const client = fixtureClient();
@@ -444,7 +649,12 @@ test("the Snipe page shows the banner, Wait list, and permalink controls", async
   assert.match(js, /Copy permalink/);
   assert.match(js, /gaplist\.snipe\.controls/);
   assert.match(js, /decodeEntities/);
-  assert.match(html, /snipe\.js\?v=snipe-2/);
+  assert.match(html, /Requests to check this run/);
+  assert.match(html, /Start from the top/);
+  assert.match(html, /id="snipe-requests"[^>]*value="100"/);
+  assert.match(js, /requestsToCheck/);
+  assert.match(js, /\/api\/snipe\/reset/);
+  assert.match(html, /snipe\.js\?v=snipe-3/);
   assert.match(js, /about \$\{seconds\}s left|about \$\{minutes\} min left/);
   const server = await fs.readFile(new URL("../src/gaplist/server.js", import.meta.url), "utf8");
   assert.match(server, /\/api\/snipe/);
