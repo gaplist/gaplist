@@ -256,9 +256,33 @@ function mentionsMqa(item) {
     item?.description,
     tagText(item?.tags),
     tagText(item?.torrentTags),
-    item?.fileList,
-    item?.filePath,
   ].map((value) => String(value || "")).join("\n"));
+}
+
+export const MQA_REVIEW = "Rule 2.13: MQA is allowed only under strict conditions (MQA CD, or WEB MQA with exclusive content or no other version on the site; never a transcode). Check before uploading.";
+
+const BOOTLEG_TAGS = new Set(["aud", "audience", "iem", "matrix", "fm", "radio", "podcast", "broadcast"]);
+
+function tagNames(value) {
+  if (Array.isArray(value)) {
+    return value.map((item) => (typeof item === "string" ? item : item?.name || "")).map((item) => String(item).trim()).filter(Boolean);
+  }
+  return String(value || "").split(/[\s,]+/).map((item) => item.trim()).filter(Boolean);
+}
+
+function bootlegTags(item) {
+  return [...tagNames(item?.tags), ...tagNames(item?.torrentTags)].some((tag) => BOOTLEG_TAGS.has(tag.toLowerCase()));
+}
+
+function bootlegDescription(description) {
+  const text = String(description || "");
+  return /\bAUD\b/.test(text)
+    || /\bIEM\b/.test(text)
+    || /audience recording/i.test(text)
+    || /matrix recording/i.test(text)
+    || /\bFM\s+[Bb]roadcast\b/.test(text)
+    || /radio broadcast/i.test(text)
+    || /\bpodcast\b/i.test(text);
 }
 
 export function compareSourceRules(item) {
@@ -279,14 +303,13 @@ export function compareSourceRules(item) {
   const flac = paths.filter((name) => /\.flac$/i.test(name));
   const cues = paths.filter((name) => /\.cue$/i.test(name));
   if (flac.length === 1 && cues.length >= 1) {
-    block.push("Rule 2.1.6.1: one FLAC plus a .cue is an unsplit image rip.");
+    block.push("Rule 2.1.5.1: one FLAC plus a .cue is an unsplit image rip.");
   }
-  const bootlegText = `${tagText(item?.tags)} ${tagText(item?.torrentTags)} ${item?.description || ""}`;
-  if (/\bAUD\b|\baudience\b|\bIEM\b|\bmatrix\b|\bFM\b|\bradio broadcast\b|\bpodcast\b/i.test(bootlegText)) {
+  if (bootlegTags(item) || bootlegDescription(item?.description)) {
     block.push("Rule 2.1.12 / 2.1.11: audience recordings, radio rips, and podcasts need a closer look.");
   }
   if (mentionsMqa(item)) {
-    block.push("Rule 2.13.3: MQA releases are not allowed.");
+    block.push(MQA_REVIEW);
   }
 
   const info = releaseRateInfo(item);
@@ -366,7 +389,7 @@ export function destinationRuleBlock(candidate, group, placed) {
   if (mentionsMqa(candidate)) {
     return /^web$/i.test(media)
       ? "Rule 2.13.5.1: WEB MQA needs exclusive content, and the destination already has this release in another format."
-      : "Rule 2.13.3: MQA releases are not allowed.";
+      : MQA_REVIEW;
   }
   if (placed.bucket === "add-format") {
     const sourceSlot = torrentSlot(candidate);

@@ -189,6 +189,18 @@ test("rule 2.1.22 warns that an Unknown Release stays unknown", () => {
   assert.equal(decision.editionNotes.includes("Rule 2.1.22: the 16-bit will also be an Unknown Release."), true);
 });
 
+test("vinyl side numbering warns that caesura verify may refuse the files", () => {
+  const torrent = flac(4901, {
+    media: "Vinyl",
+    fileList: "A1 First.flac{{{1000}}}|||B2 Second.flac{{{1000}}}",
+  });
+  const decision = assessTranscode(group, torrent, [torrent]);
+  assert.equal(decision.show, true);
+  assert.equal(decision.editionNotes.includes("Vinyl side numbering (A1, B1...): caesura's verify refuses these unless the files have a DISCNUMBER tag, so this one may fail in caesura."), true);
+  const numbered = flac(4902, { fileList: "01 First.flac{{{1000}}}|||02 Second.flac{{{1000}}}" });
+  assert.equal(assessTranscode(group, numbered, [numbered]).editionNotes.some((note) => /Vinyl side numbering/.test(note)), false);
+});
+
 test("rule 2.11.2.6.3 notes that a 24/44.1 or 24/48 WEB transcode stays at the same rate", () => {
   const web = flac(4801, { media: "WEB", description: "24-bit 44.1 kHz" });
   const decision = assessTranscode(group, web, [web]);
