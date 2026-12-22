@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { GazelleClient, TRACKERS } from "./gazelle.js";
-import { readTorrentBytes } from "./torrent-download.js";
+import { parseTorrentFileList, readTorrentBytes } from "./torrent-download.js";
 import { caesuraPaths } from "./caesura-name.js";
 import { normalizeLabel } from "./match.js";
 import { PATH_LIMIT, longestPath } from "./path-limit.js";
@@ -357,6 +357,14 @@ function opticalMedia(torrent) {
   return /^(?:dvd|dvd-r|blu-?ray)$/i.test(String(torrent?.media || "").trim());
 }
 
+function vinylSideNumbering(torrent) {
+  return parseTorrentFileList(torrent?.fileList).some((name) => {
+    const base = String(name).split(/[/\\]/).pop() || "";
+    if (!/\.(?:flac|wav|ape|wv|mp3|m4a|aiff?)$/i.test(base)) return false;
+    return /^[A-D]\d{1,2}(?:$|[\s._\-)\]])/i.test(base);
+  });
+}
+
 export function assessTranscode(group, torrent, torrents) {
   const reasons = [];
   if (!is24BitFlac(torrent)) reasons.push("Not a 24-bit FLAC.");
@@ -396,6 +404,9 @@ export function assessTranscode(group, torrent, torrents) {
   }
   if (near16) {
     editionNotes.push(`A 16-bit FLAC exists in a near-identical edition (${editionWarningText(near16, group)}). Check it is a different edition before uploading.`);
+  }
+  if (vinylSideNumbering(torrent)) {
+    editionNotes.push("Vinyl side numbering (A1, B1...): caesura's verify refuses these unless the files have a DISCNUMBER tag, so this one may fail in caesura.");
   }
   return {
     show: reasons.length === 0,
