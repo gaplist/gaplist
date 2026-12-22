@@ -63,6 +63,88 @@ test("a 16-bit FLAC on another edition of the same group still leaves the 24-bit
   assert.equal(decision.sampleRate.targetKhz, 44.1);
 });
 
+test("a near-identical Eremite Records 16-bit edition is shown with a warning", () => {
+  const group = {
+    id: 8,
+    name: "Near Edition",
+    year: 2012,
+    recordLabel: "Eremite",
+    catalogueNumber: "MTE-55",
+    musicInfo: { artists: [{ name: "Sample Artist" }] },
+  };
+  const twentyFour = {
+    id: 801,
+    media: "WEB",
+    format: "FLAC",
+    encoding: "24bit Lossless",
+    remasterYear: 2012,
+    remasterTitle: "",
+    remasterRecordLabel: "Eremite",
+    remasterCatalogueNumber: "MTE-55",
+    description: "96 kHz",
+    filePath: "Near Edition",
+    fileList: "01 Track.flac{{{1000}}}",
+  };
+  const sixteen = {
+    id: 802,
+    media: "WEB",
+    format: "FLAC",
+    encoding: "Lossless",
+    remasterYear: 2012,
+    remasterTitle: "",
+    remasterRecordLabel: "Eremite Records",
+    remasterCatalogueNumber: "MTE-55",
+    filePath: "Near Edition 16",
+    fileList: "01 Track.flac{{{1000}}}",
+  };
+  const decision = assessTranscode(group, twentyFour, [twentyFour, sixteen]);
+  assert.equal(decision.show, true);
+  assert.deepEqual(decision.reasons, []);
+  assert.ok(decision.editionNotes.includes(
+    "A 16-bit FLAC exists in a near-identical edition (2012 / Eremite Records / WEB). Check it is a different edition before uploading.",
+  ));
+});
+
+test("a 16-bit FLAC in a CD edition does not block a 24-bit WEB edition", () => {
+  const group = {
+    id: 9,
+    name: "Split Media",
+    year: 2012,
+    recordLabel: "Eremite",
+    catalogueNumber: "MTE-55",
+    musicInfo: { artists: [{ name: "Sample Artist" }] },
+  };
+  const twentyFour = {
+    id: 901,
+    media: "WEB",
+    format: "FLAC",
+    encoding: "24bit Lossless",
+    remasterYear: 2012,
+    remasterTitle: "",
+    remasterRecordLabel: "Eremite",
+    remasterCatalogueNumber: "MTE-55",
+    description: "96 kHz",
+    filePath: "Split Media WEB",
+    fileList: "01 Track.flac{{{1000}}}",
+  };
+  const sixteen = {
+    id: 902,
+    media: "CD",
+    format: "FLAC",
+    encoding: "Lossless",
+    remasterYear: 2012,
+    remasterTitle: "",
+    remasterRecordLabel: "Eremite Records",
+    remasterCatalogueNumber: "MTE-55",
+    filePath: "Split Media CD",
+    fileList: "01 Track.flac{{{1000}}}",
+  };
+  const decision = assessTranscode(group, twentyFour, [twentyFour, sixteen]);
+  assert.equal(decision.show, true);
+  assert.deepEqual(decision.reasons, []);
+  assert.equal(decision.editionNotes.some((note) => /near-identical edition/.test(note)), false);
+});
+
 test("a lossy-master 24-bit is hidden with a reason", () => {
   const entry = fixture.lossyMaster;
   const decision = assessTranscode(entry.group, entry.torrents[0], entry.torrents);

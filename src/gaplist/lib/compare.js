@@ -4,8 +4,9 @@ import { randomUUID } from "node:crypto";
 import { GazelleClient, TRACKERS } from "./gazelle.js";
 import { lookupAlbumWithTrace, hasPendingJobs, splitArtistNames } from "./jobs.js";
 import { basicNormalize, decodeEntities, releaseStats } from "./match.js";
+import { PATH_LIMIT, longestPath } from "./path-limit.js";
 import { traceForResult } from "./lookup-trace.js";
-import { distinctiveTrackNames } from "./torrent-download.js";
+import { distinctiveTrackNames, parseTorrentFileList } from "./torrent-download.js";
 import { readConfig } from "./config.js";
 import { DATA_DIR } from "./paths.js";
 import { isUncertainCheck } from "./results.js";
@@ -950,10 +951,65 @@ export async function loadSourceDetails(client, candidate, signal) {
   if (!merged.releaseType && details.releaseType) merged.releaseType = details.releaseType;
   if (details.fileCount) merged.fileCount = details.fileCount;
   if (details.size) merged.size = details.size;
+  if (torrent.fileList) merged.fileList = torrent.fileList;
+  if (torrent.filePath) merged.filePath = torrent.filePath;
   const fileNames = distinctiveTrackNames(torrent.fileList);
   if (fileNames.length) merged.fileNames = fileNames;
   if (group.musicInfo) merged.musicInfo = group.musicInfo;
   return merged;
+}
+
+export function sourceTorrentPaths(filePath, fileList) {
+  const folder = String(filePath || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  return parseTorrentFileList(fileList).map((name) => {
+    const file = String(name).replace(/\\/g, "/").replace(/^\/+/, "");
+    return folder ? `${folder}/${file}` : file;
+  });
+}
+
+function releaseTypeLabel(group) {
+  const text = String(group?.releaseType ?? group?.recordType ?? "").trim().toLowerCase();
+  if (text === "5" || text === "ep" || text === "e.p" || text === "e.p.") return "EP";
+  if (text === "9" || text === "single") return "Single";
+  if (text === "1" || text === "album") return "Album";
+  if (text) return String(group.releaseType ?? group.recordType);
+  return "Album";
+}
+
+function formatStats(stats) {
+  if (!stats) return "";
+  return `${stats.count} tracks, ${stats.size} bytes`;
+}
+
+export function releaseTypeReviewReason(candidate, match, targetName) {
+  const group = match?.group || {};
+  const title = decodeEntities(String(group.title || ""));
+  const type = releaseTypeLabel(group);
+  let reason = `${targetName} has ${title} by the same artist typed as ${type}. Check whether it is the same release.`;
+  const sourceStats = releaseStats(candidate);
+  const destStats = releaseStats(group)
+    || (Array.isArray(group.editions) ? group.editions.map((edition) => releaseStats(edition)).find(Boolean) : null);
+  const sourceText = formatStats(sourceStats);
+  const destText = formatStats(destStats);
+  if (sourceText && destText) reason += ` Source: ${sourceText}. Destination: ${destText}.`;
+  else if (sourceText) reason += ` Source: ${sourceText}.`;
+  else if (destText) reason += ` Destination: ${destText}.`;
+  return reason;
+}
+
+export function comparePathReview(candidate, destinationName) {
+  const longest = longestPath(sourceTorrentPaths(candidate?.filePath, candidate?.fileList));
+  if (longest.length <= PATH_LIMIT) return null;
+  return {
+    reason: `The longest path is ${longest.length} characters; ${destinationName} allows 180. Rename the folder or files before uploading.`,
+    longestPath: longest.path,
+    longestLength: longest.length,
+  };
+}
+
+export function comparePathUnverifiedReason(problem) {
+  if (!problem) return "";
+  return `${problem.reason} ${problem.longestPath}`;
 }
 
 export async function addTrustChecks(item, { targetClient, target, config, signal }) {
@@ -1240,6 +1296,20 @@ async function runComparison(job, config) {
     }
     job.message = `Checking ${job.checked + 1} of ${candidates.length} on ${TRACKERS[options.target].name}: ${sourceCandidate.artist} – ${sourceCandidate.title}`;
     const candidate = await loadSourceDetails(sourceClient, sourceCandidate, signal);
+    const pathProblem = comparePathReview(candidate, TRACKERS[options.target].name);
+    if (pathProblem) {
+      job.unverified.push(await addTrustChecks(await withGeneratedContent({
+        ...candidate,
+        reason: comparePathUnverifiedReason(pathProblem),
+        longestPath: pathProblem.longestPath,
+        longestLength: pathProblem.longestLength,
+      }, options.target, signal), { targetClient, target: options.target, config, signal }));
+      job.checked += 1;
+      job.checkedGroups.push(groupKey(candidate));
+      await rememberCheckedGroups(job);
+      await saveLatest(job);
+      continue;
+    }
     const album = albumForLookup(candidate);
     let match;
     let trace;
@@ -1263,7 +1333,20 @@ async function runComparison(job, config) {
       titleScore: match?.titleScore ?? null,
       artistScore: match?.artistScore ?? null,
     };
-    if (!match?.matched && match?.review) {
+    if (!match?.matched && match?.releaseTypeReview) {
+      job.unverified.push(await addTrustChecks(await withGeneratedContent({
+        ...candidate,
+        review: true,
+        titleScore: match.titleScore ?? null,
+        artistScore: match.artistScore ?? null,
+        evidence: Array.isArray(match.evidence) ? match.evidence : [],
+        reason: releaseTypeReviewReason(candidate, match, TRACKERS[options.target].name),
+        targetUrl: match.group?.url || null,
+        targetTitle: decodeEntities(match.group?.title || ""),
+        targetGroupId: match.group?.groupId ?? null,
+        trace: traceForResult("review", trace),
+      }, options.target, signal), { targetClient, target: options.target, config, signal }));
+    } else if (!match?.matched && match?.review) {
       job.possibleDuplicates.push(await addTrustChecks(await withGeneratedContent({
         ...candidate,
         review: true,

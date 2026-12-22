@@ -842,3 +842,67 @@ test("Cyrillic and Greek titles match their Latin spellings", () => {
   );
   assert.equal(greek?.matched, true);
 });
+
+test("Joshua Abrams Trio Live does not match Joshua Abrams Live from another year", () => {
+  const match = findBestMatch(
+    { artist: "Joshua Abrams Trio", title: "Live (2019)", year: 2019, media: "WEB" },
+    [{ artist: "Joshua Abrams", title: "Live (2015)", year: 2015, media: "WEB", groupId: 11 }],
+    88,
+  );
+  assert.notEqual(match?.matched, true);
+  assert.equal(match?.review, true);
+});
+
+test("Joshua Abrams Natural Information Society matches Joshua Abrams when the year is 2012", () => {
+  const match = findBestMatch(
+    { artist: "Joshua Abrams Natural Information Society", title: "Represencing", year: 2012, media: "WEB" },
+    [{ artist: "Joshua Abrams", title: "Represencing", year: 2012, media: "WEB", groupId: 12 }],
+    88,
+  );
+  assert.equal(match?.matched, true);
+  assert.equal(match.group.groupId, 12);
+});
+
+test("Thirst - EP typed EP against Thirst typed Album is a review", () => {
+  const match = findBestMatch({
+    artist: "Reid Willis",
+    title: "Thirst - EP",
+    year: 2018,
+    media: "WEB",
+    releaseType: "EP",
+    fileCount: 4,
+    size: 80_000_000,
+  }, [{
+    artist: "Reid Willis",
+    title: "Thirst",
+    year: 2018,
+    media: "WEB",
+    releaseType: "Album",
+    groupId: 44,
+    editions: [{ label: "", media: "WEB", year: 2018, fileCount: 4, size: 82_000_000 }],
+  }], 88);
+  assert.equal(match?.review, true);
+  assert.equal(match?.releaseTypeReview, true);
+  assert.notEqual(match?.matched, true);
+  assert.equal(match.group.title, "Thirst");
+});
+
+test("Thirst - EP against Thirst by a different artist stays unmatched", () => {
+  const match = findBestMatch({
+    artist: "Reid Willis",
+    title: "Thirst - EP",
+    year: 2018,
+    media: "WEB",
+    releaseType: "EP",
+  }, [{
+    artist: "Someone Else",
+    title: "Thirst",
+    year: 2018,
+    media: "WEB",
+    releaseType: "Album",
+    groupId: 45,
+  }], 88);
+  assert.notEqual(match?.matched, true);
+  assert.notEqual(match?.review, true);
+  assert.notEqual(match?.releaseTypeReview, true);
+});

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { findBestMatch } from "../src/gaplist/lib/match.js";
-import { destinationRelease } from "../src/gaplist/lib/compare.js";
+import { comparePathReview, comparePathUnverifiedReason, destinationRelease, releaseTypeReviewReason } from "../src/gaplist/lib/compare.js";
 import { GazelleClient } from "../src/gaplist/lib/gazelle.js";
 
 test("a WEB FLAC whose destination copy is CD only is add-format", () => {
@@ -70,6 +70,7 @@ test("Joshua Abrams Natural Information Society matches Joshua Abrams and needs 
   const source = {
     artist: "Joshua Abrams Natural Information Society",
     title: "Represencing",
+    year: 2012,
     media: "WEB",
   };
   const group = {
@@ -77,6 +78,7 @@ test("Joshua Abrams Natural Information Society matches Joshua Abrams and needs 
     url: "https://redacted.sh/torrents.php?id=4321",
     artist: "Joshua Abrams",
     title: "Represencing",
+    year: 2012,
     formats: ["FLAC"],
     torrents: [{
       media: "CD",
@@ -291,4 +293,74 @@ test("John Smith does not match John Smithson through the credit prefix", () => 
     88,
   );
   assert.notEqual(match?.matched, true);
+});
+
+test("Thirst - EP typed EP against Thirst typed Album is unverified", () => {
+  const source = {
+    artist: "Reid Willis",
+    title: "Thirst - EP",
+    year: 2018,
+    media: "WEB",
+    releaseType: "EP",
+    fileCount: 4,
+    size: 80_000_000,
+  };
+  const match = findBestMatch(source, [{
+    artist: "Reid Willis",
+    title: "Thirst",
+    year: 2018,
+    media: "WEB",
+    releaseType: "Album",
+    groupId: 44,
+    editions: [{ label: "", media: "WEB", year: 2018, fileCount: 4, size: 82_000_000 }],
+  }], 88);
+  assert.equal(match?.releaseTypeReview, true);
+  assert.notEqual(match?.matched, true);
+  const reason = releaseTypeReviewReason(source, match, "Redacted");
+  assert.match(reason, /^Redacted has Thirst by the same artist typed as Album\. Check whether it is the same release\./);
+  assert.match(reason, /4 tracks/);
+  const placed = destinationRelease(source, match, "Redacted");
+  assert.equal(placed, null);
+});
+
+test("Thirst - EP against Thirst by a different artist stays missing", () => {
+  const source = {
+    artist: "Reid Willis",
+    title: "Thirst - EP",
+    year: 2018,
+    media: "WEB",
+    releaseType: "EP",
+  };
+  const match = findBestMatch(source, [{
+    artist: "Someone Else",
+    title: "Thirst",
+    year: 2018,
+    media: "WEB",
+    releaseType: "Album",
+    groupId: 45,
+  }], 88);
+  assert.notEqual(match?.matched, true);
+  assert.notEqual(match?.releaseTypeReview, true);
+  assert.equal(destinationRelease(source, match, "Redacted"), null);
+});
+
+test("a 214-character source path is unverified, and a 179-character path is kept", () => {
+  const folder = "Artist - Title";
+  const pathOf = (length) => {
+    const name = `${"a".repeat(length - folder.length - 1 - ".flac".length)}.flac`;
+    return { filePath: folder, fileList: `${name}{{{1000}}}` };
+  };
+  const over = comparePathReview(pathOf(214), "Redacted");
+  const allowed = comparePathReview(pathOf(179), "Redacted");
+  assert.equal(over.longestLength, 214);
+  assert.equal(
+    over.reason,
+    "The longest path is 214 characters; Redacted allows 180. Rename the folder or files before uploading.",
+  );
+  assert.equal([...over.longestPath].length, 214);
+  assert.equal(
+    comparePathUnverifiedReason(over),
+    `The longest path is 214 characters; Redacted allows 180. Rename the folder or files before uploading. ${over.longestPath}`,
+  );
+  assert.equal(allowed, null);
 });
