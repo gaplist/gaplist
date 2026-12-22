@@ -386,4 +386,22 @@ export function trustSignals(item) {
   return signals;
 }
 
+export function webStoreSoldAtRate(item, rate) {
+  const text = `${item?.description || ""}\n${(Array.isArray(item?.storeLinks) ? item.storeLinks : []).join("\n")}`;
+  if (/\b(?:upsamp|up[\s-]?convert|converted from|transcod)/i.test(text)) return false;
+  const ratePattern = rate === 48 ? "48" : "44(?:\\.1)?";
+  return new RegExp(`24\\s*(?:bit)?\\s*[/\\-]\\s*${ratePattern}|24\\s*-?\\s*bit[^\\n]{0,48}${ratePattern}\\s*k`, "i").test(text);
+}
+
+export function cdRipNeedsEdition(item) {
+  if (!/^cd$/i.test(String(item?.media || "").trim())) return false;
+  const year = Number(item?.year);
+  if (!Number.isFinite(year) || year <= 0 || year >= 1983) return false;
+  const edition = String(item?.edition || item?.remasterTitle || "");
+  if (/unknown release/i.test(edition)) return false;
+  const remasterYear = Number(item?.editionYear || item?.remasterYear);
+  const label = String(item?.label || item?.remasterRecordLabel || "").trim();
+  return !(remasterYear > 0) || !label;
+}
+
 export { plain };

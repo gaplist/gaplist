@@ -448,6 +448,8 @@ export class GazelleClient {
       remasterYear: torrent?.remasterYear ?? null,
       remasterRecordLabel: String(torrent?.remasterRecordLabel || "").trim(),
       remasterCatalogueNumber: String(torrent?.remasterCatalogueNumber || "").trim(),
+      ...(torrent?.description ? { description: String(torrent.description) } : {}),
+      ...(torrent?.fileList ? { fileList: String(torrent.fileList) } : {}),
       groupId,
     }));
   }

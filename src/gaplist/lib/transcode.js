@@ -14,14 +14,19 @@ import { comparisonRestriction } from "./upload-rules.js";
 import { blocklistMatches } from "./upload-blocklist.js";
 import { checkGeneratedContent, sourceStoreLinks } from "./generated-content.js";
 import { generatedTraitWarnings } from "./upload-checks.js";
-import { findOpenRequests, formatBounty } from "./trust-checks.js";
+import { formatBounty, matchingRequests } from "./trust-checks.js";
 import { log, logError, shortId, duration, count } from "./log.js";
 
 export { PATH_LIMIT };
 export const DEFAULT_MAX_GROUPS = 40;
+export const RECHECK_LIMIT = 10;
+export const OPEN_LIMIT = 20;
+const RECHECK_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_GROUPS_CAP = 100;
 const MAX_LIST_PAGES = 4;
 const PAGE_SIZE = 500;
+const SAVE_EVERY_MS = 5000;
+const CALL_ACTIONS = ["torrentgroup", "comments", "requests", "download", "browse", "user_torrents"];
 const READ_ACTIONS = new Set(["index", "user_torrents", "torrentgroup", "browse", "requests", "comments"]);
 const SAMPLE_RATES = new Set([22.05, 32, 44.1, 48, 64, 88.2, 96, 176.4, 192]);
 const TARGET_44 = new Set([44.1, 88.2, 176.4]);
@@ -46,6 +51,11 @@ let activeId = null;
 let starting = false;
 let importedLatest = false;
 let writeQueue = Promise.resolve();
+let saveTimer = null;
+let pendingJob = null;
+let pendingCache = null;
+let liveCache = null;
+const SKIP_REASONS = new Set(["", "bad spectrogram", "not interested", "other"]);
 
 function dataDir() {
   return process.env.GAPLIST_DATA ? path.resolve(process.env.GAPLIST_DATA) : DATA_DIR;
@@ -78,8 +88,47 @@ function isMissingTorrent(error) {
   return /bad id|not found|does not exist|unknown group|no such torrent/i.test(String(error?.message || ""));
 }
 
-function pendingCount(job, recheck) {
-  return job.queue.slice(job.cursor).filter((item) => Boolean(item.recheck) === Boolean(recheck)).length;
+function queueKind(item) {
+  if (item?.kind === "open" || item?.kind === "recheck" || item?.kind === "new") return item.kind;
+  return item?.recheck ? "recheck" : "new";
+}
+
+function pendingCount(job, kind) {
+  return job.queue.filter((item) => queueKind(item) === kind).length;
+}
+
+function queueCounts(job) {
+  return {
+    new: pendingCount(job, "new"),
+    open: pendingCount(job, "open"),
+    recheck: pendingCount(job, "recheck"),
+  };
+}
+
+function checkedCounts(job) {
+  const counts = { new: 0, open: 0, recheck: 0 };
+  for (const item of job.queue.slice(0, job.cursor)) counts[queueKind(item)] += 1;
+  return counts;
+}
+
+function breakdownText(counts) {
+  return `${counts.new} new, ${counts.open} open from earlier runs, ${counts.recheck} rechecks`;
+}
+
+function checkingMessage(job) {
+  const counts = job.counts || queueCounts(job);
+  return `Checking ${job.total} groups: ${breakdownText(counts)}.`;
+}
+
+function progressMessage(job) {
+  const total = job.counts || queueCounts(job);
+  const checked = checkedCounts(job);
+  return `Checked ${job.checked} of ${job.total} (new ${checked.new}/${total.new}, open ${checked.open}/${total.open}, rechecks ${checked.recheck}/${total.recheck})`;
+}
+
+function refreshQueueStats(job) {
+  job.counts = queueCounts(job);
+  job.total = job.queue.length;
 }
 
 function text(value) {
@@ -223,6 +272,91 @@ export function formatSampleRate(info) {
   return `${rate} kHz, converts to ${info.targetKhz} kHz`;
 }
 
+function tagText(value) {
+  if (Array.isArray(value)) return value.map((item) => text(item?.name || item)).filter(Boolean).join(" ");
+  return text(value);
+}
+
+function mentionsMqa(group, torrent) {
+  return /\bMQA\b/i.test([
+    torrent?.remasterTitle,
+    group?.name,
+    group?.title,
+    tagText(torrent?.tags),
+    tagText(group?.tags),
+    torrent?.description,
+  ].map((item) => String(item || "")).join("\n"));
+}
+
+function listedRates(body) {
+  const found = new Set();
+  const add = (value) => {
+    const rate = rateNumber(value);
+    if (rate) found.add(rate);
+  };
+  const source = String(body || "");
+  for (const match of source.matchAll(/(\d{2,3}(?:\.\d+)?)\s*k(?:hz)?\b/gi)) add(match[1]);
+  for (const match of source.matchAll(/\b(22050|32000|44100|48000|64000|88200|96000|176400|192000)\s*hz\b/gi)) {
+    const hz = {
+      22050: 22.05,
+      32000: 32,
+      44100: 44.1,
+      48000: 48,
+      64000: 64,
+      88200: 88.2,
+      96000: 96,
+      176400: 176.4,
+      192000: 192,
+    }[Number(match[1])];
+    add(hz);
+  }
+  for (const match of source.matchAll(/\b24\s*[-/]\s*(22\.05|32|44\.1|48|64|88\.2|96|176\.4|192)\b/gi)) add(match[1]);
+  for (const match of source.matchAll(/\b(22\.05|32|44\.1|48|64|88\.2|96|176\.4|192)\s*[-/]\s*24\b/gi)) add(match[1]);
+  return found;
+}
+
+function hybridSource(torrent) {
+  const description = String(torrent?.description || "");
+  const rateText = `${torrent?.fileList || ""}\n${description}`
+    .replace(/converts to\s+\d+(?:\.\d+)?\s*k(?:hz)?/gi, " ")
+    .replace(/downsample[sd]?\s+to\s+\d+(?:\.\d+)?\s*k(?:hz)?/gi, " ");
+  if (/\bhybrid\b/i.test(description)) return true;
+  if (/some tracks.{0,80}16[\s-]?bit|16[\s-]?bit tracks|tracks\s+\d+.{0,40}16[\s-]?bit/i.test(description)) return true;
+  return listedRates(rateText).size > 1;
+}
+
+function noSeeders(torrent) {
+  if (torrent?.seeders === undefined || torrent?.seeders === null || torrent?.seeders === "") return false;
+  return Number(torrent.seeders) === 0;
+}
+
+export function vinylLineage(description) {
+  const body = text(description);
+  if (!body) return "";
+  const match = body.match(/lineage[:\s-]+([\s\S]*)/i);
+  const source = (match?.[1] || body).trim();
+  return source.slice(0, 300);
+}
+
+function unknownRelease(group, torrent) {
+  const title = text(torrent?.remasterTitle || "");
+  const release = text(group?.releaseTypeName || group?.releaseType || "");
+  return /unknown release/i.test(title) || /^unknown$/i.test(title) || /unknown release/i.test(release);
+}
+
+function multichannel(group, torrent) {
+  return /\b(?:5\.1|7\.1|quad|surround)\b/i.test([
+    torrent?.remasterTitle,
+    torrent?.media,
+    torrent?.description,
+    group?.name,
+  ].map((item) => String(item || "")).join("\n"));
+}
+
+function opticalMedia(torrent) {
+  return /^(?:dvd|dvd-r|blu-?ray)$/i.test(String(torrent?.media || "").trim());
+}
+
 export function assessTranscode(group, torrent, torrents) {
   const reasons = [];
   if (!is24BitFlac(torrent)) reasons.push("Not a 24-bit FLAC.");
@@ -233,7 +367,10 @@ export function assessTranscode(group, torrent, torrents) {
     if (!is16BitFlac(other)) return false;
     return sameEdition(editionOf(other, group), edition);
   });
-  if (has16) reasons.push("This edition already has a 16-bit FLAC.");
+  if (has16) reasons.push("This edition already has a 16-bit FLAC. Rule 2.11.2.6.1: 44.1 and 48 kHz 16-bit FLACs are one tier.");
+  if (mentionsMqa(group, torrent)) reasons.push("MQA (rule 2.13.3): no transcodes of MQA, including 24-to-16-bit.");
+  if (hybridSource(torrent)) reasons.push("Hybrid source: the 16-bit tracks can't be changed, and a straight transcode would change them. Rules 2.11.1.3 and 2.11.2.3.");
+  if (noSeeders(torrent)) reasons.push("No seeders, can't be downloaded. Rule 2.2.8.");
   const near16 = has16 ? null : (torrents || []).find((other) => {
     if (String(torrentIdOf(other) ?? "") === torrentId) return false;
     if (!is16BitFlac(other)) return false;
@@ -246,8 +383,16 @@ export function assessTranscode(group, torrent, torrents) {
   if (pathReason) reasons.push(pathReason);
   const sampleRate = sampleRateOf({ ...torrent, description: [torrent?.description, group?.wikiBody, group?.wikiBBcode].filter(Boolean).join("\n") });
   const editionNotes = [];
-  if (/^vinyl$/i.test(String(torrent?.media || ""))) {
+  const vinyl = /^vinyl$/i.test(String(torrent?.media || ""));
+  if (vinyl) {
     editionNotes.push("vinyl: check for clicks and pops before converting");
+    editionNotes.push("Rule 2.5.6: copy the rip lineage into your description");
+  }
+  if (multichannel(group, torrent)) editionNotes.push("Rule 2.7.3 / 2.11.3.1: keep every channel; no downmix.");
+  if (opticalMedia(torrent)) editionNotes.push("Rule 2.11.2.5: a direct 16-bit rip from the disc can trump a downsampled 16-bit.");
+  if (unknownRelease(group, torrent)) editionNotes.push("Rule 2.1.22: the 16-bit will also be an Unknown Release.");
+  if (/^web$/i.test(String(torrent?.media || "")) && (sampleRate?.khz === 44.1 || sampleRate?.khz === 48)) {
+    editionNotes.push(`Rule 2.11.2.6.3: the 16-bit stays at ${sampleRate.khz} kHz.`);
   }
   if (near16) {
     editionNotes.push(`A 16-bit FLAC exists in a near-identical edition (${editionWarningText(near16, group)}). Check it is a different edition before uploading.`);
@@ -261,6 +406,7 @@ export function assessTranscode(group, torrent, torrents) {
     conversion,
     suspect: suspectNotes(group, torrent, sampleRate),
     editionNotes,
+    lineage: vinyl ? vinylLineage(torrent?.description) : "",
   };
 }
 
@@ -438,6 +584,7 @@ function readOnlyClient(client, job) {
         throw error;
       }
       job.apiCalls += 1;
+      noteCall(job, params?.action);
       return inner(params, signal);
     },
   };
@@ -459,21 +606,63 @@ async function writeJson(file, value) {
   await fs.rename(temporary, file);
 }
 
+function emptyCallCounts() {
+  return Object.fromEntries(CALL_ACTIONS.map((action) => [action, 0]));
+}
+
+function noteCall(job, action) {
+  if (!job.apiCallsByAction) job.apiCallsByAction = emptyCallCounts();
+  const key = String(action || "");
+  job.apiCallsByAction[key] = (Number(job.apiCallsByAction[key]) || 0) + 1;
+}
+
+function callSummary(job) {
+  const counts = job.apiCallsByAction || emptyCallCounts();
+  return CALL_ACTIONS.map((action) => `${action} ${Number(counts[action]) || 0}`).join(", ");
+}
+
 function saveJob(job) {
   const copy = { ...job };
   delete copy.controller;
   delete copy.filesByHash;
+  delete copy.filesByRedId;
   writeQueue = writeQueue.then(() => writeJson(scanFile(), copy)).catch((error) => {
     logError(`Could not save the transcode search: ${error.message}`);
   });
   return writeQueue;
 }
 
+function scheduleSave(job, cache) {
+  if (job) pendingJob = job;
+  if (cache) pendingCache = cache;
+  if (saveTimer) return writeQueue;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    flushSaves().catch((error) => logError(`Could not save the transcode search: ${error.message}`));
+  }, SAVE_EVERY_MS);
+  return writeQueue;
+}
+
+async function flushSaves(job = null, cache = null) {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  const nextCache = cache || pendingCache;
+  const nextJob = job || pendingJob;
+  pendingCache = null;
+  pendingJob = null;
+  if (nextCache) await saveCache(nextCache);
+  if (nextJob) await saveJob(nextJob);
+  await writeQueue;
+}
+
 async function readCache() {
   const saved = await readJson(cacheFile(), null);
-  if (!saved || typeof saved !== "object") return { groups: {}, uploads: {}, seedingOffset: 0 };
+  if (!saved || typeof saved !== "object") return { groups: {}, uploads: {}, skips: {}, seedingOffset: 0, browsePage: 1 };
   if (!saved.groups || typeof saved.groups !== "object") saved.groups = {};
   if (!saved.uploads || typeof saved.uploads !== "object") saved.uploads = {};
+  if (!saved.skips || typeof saved.skips !== "object") saved.skips = {};
   for (const [id, entry] of Object.entries(saved.groups)) {
     if (!entry || typeof entry !== "object") {
       delete saved.groups[id];
@@ -516,25 +705,47 @@ function rememberTorrent(job, torrentId) {
   if (id && !job.seedingIds.includes(id)) job.seedingIds.push(id);
 }
 
+function kindLimit(job, kind) {
+  if (kind === "open") return OPEN_LIMIT;
+  if (kind === "recheck") return RECHECK_LIMIT;
+  return job.maxGroups;
+}
+
 function rememberGroup(job, groupId, seedingTorrentIds, scope, options = {}) {
   const id = String(groupId);
   const ids = [...new Set((seedingTorrentIds || []).map(String).filter(Boolean))];
+  const kind = options.kind || (options.recheck ? "recheck" : "new");
   const existing = job.queue.find((item) => item.groupId === id);
   if (existing) {
     existing.seedingTorrentIds = [...new Set([...existing.seedingTorrentIds, ...ids])];
     if (scope === "any") existing.scope = "any";
-    if (!options.recheck) existing.recheck = false;
     return "kept";
   }
-  const recheck = Boolean(options.recheck);
-  if (pendingCount(job, recheck) >= job.maxGroups) return "full";
-  job.queue.push({ groupId: id, scope, seedingTorrentIds: ids, recheck });
+  if (pendingCount(job, kind) >= kindLimit(job, kind)) return "full";
+  job.queue.push({ groupId: id, scope, seedingTorrentIds: ids, kind, recheck: kind === "recheck" });
   return "added";
 }
 
-function cacheCovers(entry, item, uploads = {}) {
+function isSkipped(cache, torrentId) {
+  return Boolean(cache?.skips?.[String(torrentId)]);
+}
+
+function cachedGroupState(entry, uploads = {}, skips = {}) {
+  const open = (entry?.opportunities || []).some((opportunity) => opportunity?.torrentId && !uploads[String(opportunity.torrentId)] && !skips[String(opportunity.torrentId)]);
+  const waiting = (entry?.sixteenBitIds || []).some((id) => !uploads[String(id)]);
+  return { open, waiting };
+}
+
+function skipKnownGroup(cache, groupId) {
+  const entry = cache.groups[String(groupId)];
   if (!entry?.complete) return false;
-  const open = (entry.opportunities || []).some((opportunity) => opportunity?.torrentId && !uploads[String(opportunity.torrentId)]);
+  const state = cachedGroupState(entry, cache.uploads, cache.skips);
+  return state.open || state.waiting;
+}
+
+function cacheCovers(entry, item, uploads = {}, skips = {}) {
+  if (!entry?.complete) return false;
+  const open = (entry.opportunities || []).some((opportunity) => opportunity?.torrentId && !uploads[String(opportunity.torrentId)] && !skips[String(opportunity.torrentId)]);
   const waiting = (entry.sixteenBitIds || []).some((id) => !uploads[String(id)]);
   if (open || waiting) return false;
   const seen = new Set((entry.seenTorrentIds || []).map(String));
@@ -563,7 +774,7 @@ async function listSeeding(job, client, cache, signal) {
     if (!first) return;
     absorbSeedingPage(job, cache, seedingRows(first));
   }
-  while (pages < MAX_LIST_PAGES && pendingCount(job, false) < job.maxGroups) {
+  while (pages < MAX_LIST_PAGES && pendingCount(job, "new") < job.maxGroups) {
     if (signal.aborted) throw abortError();
     const response = await limitedRequest(client, {
       action: "user_torrents",
@@ -577,8 +788,8 @@ async function listSeeding(job, client, cache, signal) {
     const rows = seedingRows(response);
     pages += 1;
     const full = absorbSeedingPage(job, cache, rows);
-    job.message = `Looking through seeding torrents. ${job.queue.length} new groups to check.`;
-    await saveJob(job);
+    job.message = `Looking through seeding torrents. ${pendingCount(job, "new")} new groups to check.`;
+    scheduleSave(job, cache);
     if (!rows.length || rows.length < PAGE_SIZE) {
       job.listing.seedingOffset = 0;
       cache.seedingOffset = 0;
@@ -588,9 +799,9 @@ async function listSeeding(job, client, cache, signal) {
     offset += PAGE_SIZE;
     job.listing.seedingOffset = offset;
     cache.seedingOffset = offset;
-    if (pendingCount(job, false) >= job.maxGroups) break;
+    if (pendingCount(job, "new") >= job.maxGroups) break;
   }
-  await saveCache(cache);
+  scheduleSave(job, cache);
 }
 
 function absorbSeedingPage(job, cache, rows) {
@@ -610,26 +821,54 @@ function absorbSeedingPage(job, cache, rows) {
   let full = false;
   for (const [groupId, torrentIds] of byGroup) {
     const item = { groupId, scope: "seeding", seedingTorrentIds: torrentIds };
-    const covered = cacheCovers(cache.groups[groupId], item, cache.uploads);
+    const covered = cacheCovers(cache.groups[groupId], item, cache.uploads, cache.skips);
     const queued = job.queue.some((entry) => entry.groupId === groupId && torrentIds.every((id) => entry.seedingTorrentIds.includes(id)));
     if (covered || queued) {
       if (covered && !job.queue.some((entry) => entry.groupId === groupId)) job.skippedCached += 1;
       continue;
     }
-    const result = rememberGroup(job, groupId, torrentIds, "seeding");
+    if (skipKnownGroup(cache, groupId) && !job.queue.some((entry) => entry.groupId === groupId)) {
+      job.skippedCached += 1;
+      continue;
+    }
+    const result = rememberGroup(job, groupId, torrentIds, "seeding", { kind: "new" });
     if (result === "full") full = true;
   }
   return full;
 }
 
-function browseGroupIds(response) {
-  const results = Array.isArray(response?.results) ? response.results : [];
-  const ids = [];
-  for (const item of results) {
-    const groupId = item.groupId ?? item.groupid ?? item.id;
-    if (groupId) ids.push(String(groupId));
-  }
-  return ids;
+function browseResults(response) {
+  return Array.isArray(response?.results) ? response.results : [];
+}
+
+function browseSameEdition(left, right, group) {
+  return sameEdition(editionOf(left, group), editionOf(right, group));
+}
+
+function browseFieldsPresent(torrents) {
+  return torrents.every((torrent) => torrent && torrent.format && torrent.encoding && torrent.media);
+}
+
+function browseGroupDecided(item) {
+  const torrents = Array.isArray(item?.torrents) ? item.torrents : null;
+  if (!torrents || !browseFieldsPresent(torrents)) return null;
+  const group = {
+    year: item.groupYear ?? item.year,
+    recordLabel: item.recordLabel || item.groupRecordLabel || "",
+    catalogueNumber: item.catalogueNumber || item.groupCatalogueNumber || "",
+  };
+  const twentyFour = torrents.filter((torrent) => is24BitFlac(torrent));
+  if (!twentyFour.length) return null;
+  const decided = twentyFour.every((torrent) => torrents.some((other) => {
+    if (String(torrentIdOf(other) ?? "") === String(torrentIdOf(torrent) ?? "")) return false;
+    if (!is16BitFlac(other)) return false;
+    return browseSameEdition(torrent, other, group);
+  }));
+  if (!decided) return false;
+  return {
+    seenTorrentIds: torrents.map((torrent) => String(torrentIdOf(torrent) ?? "")).filter(Boolean),
+    sixteenBitIds: twentyFour.map((torrent) => String(torrentIdOf(torrent) ?? "")).filter(Boolean),
+  };
 }
 
 async function listBrowse(job, client, cache, signal) {
@@ -639,7 +878,7 @@ async function listBrowse(job, client, cache, signal) {
   ];
   for (const order of orders) {
     if (job.listing[order.name]) continue;
-    if (pendingCount(job, false) >= job.maxGroups || job.capped) break;
+    if (pendingCount(job, "new") >= job.maxGroups || job.capped) break;
     if (signal.aborted) throw abortError();
     const page = order.name === "newest" ? (cache.browsePage || 1) : 1;
     let response = null;
@@ -662,20 +901,34 @@ async function listBrowse(job, client, cache, signal) {
     }
     job.listing[order.name] = true;
     if (!response) return;
-    for (const groupId of browseGroupIds(response)) {
+    for (const row of browseResults(response)) {
+      const groupId = String(row.groupId ?? row.groupid ?? row.id ?? "");
+      if (!groupId) continue;
       const item = { groupId, scope: "any", seedingTorrentIds: [] };
-      if (cacheCovers(cache.groups[groupId], item, cache.uploads)) {
+      if (cacheCovers(cache.groups[groupId], item, cache.uploads, cache.skips) || (skipKnownGroup(cache, groupId) && !job.queue.some((queued) => queued.groupId === groupId))) {
         if (!job.queue.some((queued) => queued.groupId === groupId)) job.skippedCached += 1;
         continue;
       }
-      const result = rememberGroup(job, groupId, [], "any");
+      const decided = browseGroupDecided(row);
+      if (decided) {
+        cache.groups[groupId] = {
+          complete: true,
+          seenTorrentIds: decided.seenTorrentIds,
+          sixteenBitIds: decided.sixteenBitIds,
+          checkedAt: Date.now(),
+          opportunities: [],
+        };
+        job.skippedCached += 1;
+        continue;
+      }
+      const result = rememberGroup(job, groupId, [], "any", { kind: "new" });
       if (result === "full") break;
     }
     if (order.name === "newest") cache.browsePage = page + 1;
-    job.message = `Browsing 24-bit FLAC groups. ${job.queue.length} groups to check.`;
-    await saveJob(job);
+    job.message = `Browsing 24-bit FLAC groups. ${pendingCount(job, "new")} new groups to check.`;
+    scheduleSave(job, cache);
   }
-  await saveCache(cache);
+  scheduleSave(job, cache);
 }
 
 function opportunityFrom(group, torrent, row, seeding, decision, warnings, requests, files) {
@@ -692,6 +945,7 @@ function opportunityFrom(group, torrent, row, seeding, decision, warnings, reque
     sampleRate,
     sampleRateText: formatSampleRate(sampleRate),
     targetText: sampleRate?.targetKhz ? `16-bit at ${sampleRate.targetKhz} kHz` : "",
+    uploadedAt: text(torrent.time || torrent.addedTime || torrent.lastTime || ""),
     folder: decision.conversion?.folder || "",
     longestPath: decision.conversion?.longest || "",
     longestLength: decision.conversion?.longestLength || 0,
@@ -700,6 +954,7 @@ function opportunityFrom(group, torrent, row, seeding, decision, warnings, reque
     filesLabel: files?.label || "",
     zeroDownload: Boolean(files?.zeroDownload),
     warnings,
+    lineage: decision.lineage || "",
     openRequests: requests,
     url: groupUrl(group.id, torrentId),
     blocked: false,
@@ -721,14 +976,53 @@ async function resolveInfoHash(torrent, rawClient, signal, hooks, job) {
     throw error;
   }
   job.apiCalls += 1;
+  noteCall(job, "download");
   const bytes = hooks?.readTorrent
     ? await hooks.readTorrent(torrentIdOf(torrent), signal)
     : await readTorrentBytes(rawClient, torrentIdOf(torrent), signal);
   return infoHashFromTorrent(bytes);
 }
 
+function qbitMatch(job, torrent) {
+  const redId = String(torrentIdOf(torrent) ?? "");
+  const mapped = redId && job.filesByRedId instanceof Map ? job.filesByRedId.get(redId) : null;
+  if (mapped) {
+    job.downloadsAvoided = (Number(job.downloadsAvoided) || 0) + 1;
+    return mapped;
+  }
+  return null;
+}
+
+async function cachedOpenRequests(job, client, album, signal) {
+  const artist = text(album.artist);
+  const key = artist ? `artist:${norm(artist)}` : `title:${norm(album.title)}`;
+  if (!job.requestCache || typeof job.requestCache !== "object") job.requestCache = {};
+  if (!Object.prototype.hasOwnProperty.call(job.requestCache, key)) {
+    const search = artist || album.title;
+    const response = typeof client.requestsSearch === "function"
+      ? await client.requestsSearch(search, signal)
+      : await client.request({
+        action: "requests",
+        search,
+        show_filled: "false",
+      }, signal);
+    job.requestCache[key] = Array.isArray(response?.results) ? response.results : [];
+  }
+  return matchingRequests(album, job.requestCache[key], client.tracker?.baseUrl || "https://redacted.sh").map((request) => ({
+    ...request,
+    bountyText: formatBounty(request.bounty),
+  }));
+}
+
 async function checkGroup(job, client, rawClient, cache, item, signal, hooks) {
-  if (cacheCovers(cache.groups[item.groupId], item, cache.uploads)) {
+  const known = (cache.groups[String(item.groupId)]?.opportunities || [])[0]
+    || job.opportunities.find((entry) => String(entry.groupId) === String(item.groupId));
+  job.currentGroup = {
+    groupId: String(item.groupId),
+    artist: known?.artist || "",
+    title: known?.title || `Group ${item.groupId}`,
+  };
+  if (cacheCovers(cache.groups[item.groupId], item, cache.uploads, cache.skips)) {
     job.skippedCached += 1;
     return true;
   }
@@ -762,21 +1056,17 @@ async function checkGroup(job, client, rawClient, cache, item, signal, hooks) {
       checkedAt: Date.now(),
       opportunities: [],
     };
-    await saveCache(cache);
+    scheduleSave(job, cache);
     return true;
   }
   if (!response) return false;
   let group = response.group || {};
   if (!group.id) group.id = item.groupId;
-  if (!commentText(group)) {
-    try {
-      const comments = await limitedRequest(client, { action: "comments", type: "torrent", id: group.id }, signal);
-      const list = comments?.comments || comments?.posts || [];
-      if (Array.isArray(list) && list.length) group = { ...group, comments: list };
-    } catch (error) {
-      if (signal?.aborted || error?.name === "AbortError" || error?.cap || isRetryableTranscodeError(error)) throw error;
-    }
-  }
+  job.currentGroup = {
+    groupId: String(group.id),
+    artist: artistOf(group),
+    title: text(group.name || group.title || ""),
+  };
   const torrents = Array.isArray(response.torrents) ? response.torrents : (Array.isArray(group.torrents) ? group.torrents : []);
   const seenTorrentIds = torrents.map((torrent) => String(torrentIdOf(torrent) ?? "")).filter(Boolean);
   const seedingIds = new Set((item.seedingTorrentIds || []).map(String));
@@ -803,7 +1093,18 @@ async function checkGroup(job, client, rawClient, cache, item, signal, hooks) {
     if (item.scope === "seeding") return seedingIds.has(String(torrentIdOf(torrent)));
     return true;
   });
-  for (const torrent of candidates) {
+  const assessed = candidates.map((torrent) => ({ torrent, decision: assessTranscode(group, torrent, torrents) }));
+  const possible = assessed.some(({ torrent, decision }) => decision.show && !cache.uploads?.[String(torrentIdOf(torrent))]);
+  if (possible && !commentText(group)) {
+    try {
+      const comments = await limitedRequest(client, { action: "comments", type: "torrent", id: group.id }, signal);
+      const list = comments?.comments || comments?.posts || [];
+      if (Array.isArray(list) && list.length) group = { ...group, comments: list };
+    } catch (error) {
+      if (signal?.aborted || error?.name === "AbortError" || error?.cap || isRetryableTranscodeError(error)) throw error;
+    }
+  }
+  for (const { torrent } of assessed) {
     if (signal.aborted) throw abortError();
     const decision = assessTranscode(group, torrent, torrents);
     const base = {
@@ -822,6 +1123,7 @@ async function checkGroup(job, client, rawClient, cache, item, signal, hooks) {
       job.excluded.push({ ...base, reasons: [markReason(marked)] });
       continue;
     }
+    if (isSkipped(cache, base.torrentId)) continue;
     const album = {
       artist: base.artist,
       title: base.title,
@@ -853,11 +1155,7 @@ async function checkGroup(job, client, rawClient, cache, item, signal, hooks) {
     if (official) warnings.push(official);
     let requests = [];
     try {
-      const found = await findOpenRequests(client, album, signal);
-      requests = (found || []).map((request) => ({
-        ...request,
-        bountyText: formatBounty(request.bounty),
-      }));
+      requests = await cachedOpenRequests(job, client, album, signal);
     } catch (error) {
       if (signal?.aborted || error?.name === "AbortError" || error?.cap || isRetryableTranscodeError(error)) throw error;
       requests = [];
@@ -866,9 +1164,13 @@ async function checkGroup(job, client, rawClient, cache, item, signal, hooks) {
     let files = null;
     if (job.filesByHash && seeding) {
       try {
-        const hash = await resolveInfoHash(torrent, rawClient, signal, hooks, job);
-        if (hash) files = classifyQbitTorrent(job.filesByHash.get(hash));
-        else warnings.push("The info hash was not available, so qBittorrent was not checked.");
+        const mapped = qbitMatch(job, torrent);
+        if (mapped) files = classifyQbitTorrent(mapped);
+        else {
+          const hash = await resolveInfoHash(torrent, rawClient, signal, hooks, job);
+          if (hash) files = classifyQbitTorrent(job.filesByHash.get(hash));
+          else warnings.push("The info hash was not available, so qBittorrent was not checked.");
+        }
       } catch (error) {
         if (signal?.aborted || error?.name === "AbortError" || error?.cap || isRetryableTranscodeError(error)) throw error;
         warnings.push("qBittorrent was not checked for this torrent.");
@@ -886,7 +1188,7 @@ async function checkGroup(job, client, rawClient, cache, item, signal, hooks) {
     checkedAt: Date.now(),
     opportunities: job.opportunities.filter((entry) => String(entry.groupId) === String(group.id)),
   };
-  await saveCache(cache);
+  scheduleSave(job, cache);
   return true;
 }
 
@@ -896,7 +1198,7 @@ function cachedOpportunities(cache) {
   for (const entry of Object.values(cache.groups || {})) {
     if (!entry || typeof entry !== "object") continue;
     for (const item of entry.opportunities || []) {
-      if (uploads[String(item.torrentId)]) continue;
+      if (uploads[String(item.torrentId)] || cache.skips?.[String(item.torrentId)]) continue;
       items.push({ ...item, cached: true });
     }
   }
@@ -905,16 +1207,37 @@ function cachedOpportunities(cache) {
 
 function queueOpenGroups(job, cache) {
   const uploads = cache.uploads || {};
+  const openGroups = [];
+  const recheckGroups = [];
+  const now = Date.now();
   for (const [groupId, entry] of Object.entries(cache.groups || {})) {
     if (!entry || typeof entry !== "object") continue;
     const open = (entry.opportunities || [])
-      .filter((item) => item?.torrentId && !uploads[String(item.torrentId)])
+      .filter((item) => item?.torrentId && !uploads[String(item.torrentId)] && !cache.skips?.[String(item.torrentId)])
       .map((item) => String(item.torrentId));
     const again = (entry.sixteenBitIds || [])
       .map(String)
       .filter((id) => id && !uploads[id] && !open.includes(id));
-    if (open.length) rememberGroup(job, groupId, open, "seeding");
-    if (again.length) rememberGroup(job, groupId, again, "seeding", { recheck: true });
+    const checkedAt = Number(entry.checkedAt) || 0;
+    if (open.length) openGroups.push({ groupId, ids: open, checkedAt });
+    else if (again.length && now - checkedAt >= RECHECK_AGE_MS) recheckGroups.push({ groupId, ids: again, checkedAt });
+  }
+  openGroups.sort((left, right) => left.checkedAt - right.checkedAt || String(left.groupId).localeCompare(String(right.groupId)));
+  recheckGroups.sort((left, right) => left.checkedAt - right.checkedAt || String(left.groupId).localeCompare(String(right.groupId)));
+  const queuedOpen = new Set();
+  for (const item of openGroups.slice(0, OPEN_LIMIT)) {
+    rememberGroup(job, item.groupId, item.ids, "seeding", { kind: "open" });
+    queuedOpen.add(String(item.groupId));
+  }
+  for (const item of recheckGroups.slice(0, RECHECK_LIMIT)) {
+    rememberGroup(job, item.groupId, item.ids, "seeding", { kind: "recheck" });
+  }
+  for (const item of job.opportunities) {
+    if (queuedOpen.has(String(item.groupId))) {
+      delete item.fromEarlierRun;
+      continue;
+    }
+    if (item.cached) item.fromEarlierRun = true;
   }
 }
 
@@ -932,12 +1255,56 @@ function latestJob() {
   return [...jobs.values()].sort((left, right) => (right.startedAt || 0) - (left.startedAt || 0))[0] || null;
 }
 
+async function writableCache() {
+  return liveCache || await readCache();
+}
+
+function skippedFrom(cache) {
+  return Object.values(cache?.skips || {}).map((record) => ({
+    ...(record?.opportunity || {}),
+    torrentId: record?.opportunity?.torrentId ?? record?.torrentId,
+    skippedReason: record?.reason || "",
+    skippedAt: record?.skippedAt || null,
+  })).filter((item) => item.torrentId);
+}
+
+function restoredOpportunity(record) {
+  if (!record?.opportunity || typeof record.opportunity !== "object") return null;
+  const opportunity = { ...record.opportunity };
+  delete opportunity.skippedReason;
+  delete opportunity.skippedAt;
+  return opportunity;
+}
+
+function findOpportunity(job, cache, source) {
+  const live = (job?.opportunities || []).find((item) => String(item.torrentId) === source)
+    || (job?.skipped || []).find((item) => String(item.torrentId) === source);
+  if (live) return live;
+  for (const entry of Object.values(cache.groups || {})) {
+    const saved = (entry.opportunities || []).find((item) => String(item.torrentId) === source);
+    if (saved) return saved;
+  }
+  return cache.skips?.[source]?.opportunity || null;
+}
+
+async function presentScan(job) {
+  const scan = publicJob(job);
+  if (!scan) return null;
+  const cache = liveCache || await readCache();
+  const skipped = skippedFrom(cache);
+  const ids = new Set(skipped.map((item) => String(item.torrentId)));
+  scan.opportunities = (scan.opportunities || []).filter((item) => !ids.has(String(item.torrentId)));
+  scan.skipped = skipped;
+  scan.copyTorrentIds = torrentIdsToCopy(scan.opportunities);
+  return scan;
+}
+
 export async function markTranscodeUploaded(sourceTorrentId, uploadedTorrentId) {
   const source = torrentIdText(sourceTorrentId);
   const uploaded = torrentIdText(uploadedTorrentId);
   if (!source || !uploaded) throw new Error("Enter the RED torrent ID of the new 16-bit.");
   if (source === uploaded) throw new Error("Enter the torrent ID of the new 16-bit, not the 24-bit source.");
-  const cache = await readCache();
+  const cache = await writableCache();
   const job = latestJob();
   const live = (job?.opportunities || []).find((item) => String(item.torrentId) === source);
   let saved = null;
@@ -971,7 +1338,147 @@ export async function markTranscodeUploaded(sourceTorrentId, uploadedTorrentId) 
     });
     await saveJob(job);
   }
-  return job ? publicJob(job) : null;
+  return job ? presentScan(job) : null;
+}
+
+function editionFromOpportunity(item) {
+  return {
+    media: norm(item?.media),
+    year: Number(item?.editionYear) || 0,
+    label: norm(item?.label),
+    catalogue: norm(item?.catalogueNumber),
+    title: norm(item?.editionTitle),
+  };
+}
+
+export async function detectTranscodeUpload(sourceTorrentId, hooks = {}) {
+  const source = torrentIdText(sourceTorrentId);
+  if (!source) throw new Error("That opportunity is not in the current transcode list.");
+  const cache = await writableCache();
+  const job = latestJob();
+  const current = findOpportunity(job, cache, source);
+  if (!current?.groupId) throw new Error("That opportunity is not in the current transcode list.");
+  const config = await readConfig();
+  if (!hooks.clients?.redacted && !config.keys.redacted) {
+    throw new Error("Add a Redacted API key on the Settings page before searching for transcode opportunities.");
+  }
+  const client = hooks.clients?.redacted || new GazelleClient("redacted", config.keys.redacted);
+  const index = await client.request({ action: "index" });
+  const username = text(index?.username || index?.user || "");
+  const response = await client.request({ action: "torrentgroup", id: current.groupId });
+  const group = response?.group || {};
+  if (!group.id) group.id = current.groupId;
+  const torrents = Array.isArray(response?.torrents) ? response.torrents : (Array.isArray(group.torrents) ? group.torrents : []);
+  const sourceTorrent = torrents.find((torrent) => String(torrentIdOf(torrent) ?? "") === source);
+  const edition = sourceTorrent ? editionOf(sourceTorrent, group) : editionFromOpportunity(current);
+  const found = torrents.filter((torrent) => {
+    if (String(torrentIdOf(torrent) ?? "") === source) return false;
+    if (!is16BitFlac(torrent)) return false;
+    return sameEdition(editionOf(torrent, group), edition);
+  }).map((torrent) => {
+    const name = text(torrent.username || torrent.user || "");
+    return {
+      torrentId: String(torrentIdOf(torrent)),
+      username: name,
+      yours: Boolean(username) && norm(name) === norm(username),
+    };
+  });
+  const yours = found.filter((item) => item.yours);
+  const pool = yours.length ? yours : found;
+  if (pool.length === 1) {
+    const scan = await markTranscodeUploaded(source, pool[0].torrentId);
+    return { marked: true, uploadedTorrentId: pool[0].torrentId, found, scan };
+  }
+  return { marked: false, uploadedTorrentId: "", found, scan: job ? await presentScan(job) : null };
+}
+
+export async function skipTranscodeOpportunity(sourceTorrentId, reason = "") {
+  const source = torrentIdText(sourceTorrentId);
+  const chosen = String(reason ?? "").trim().toLowerCase();
+  if (!source) throw new Error("That opportunity is not in the current transcode list.");
+  if (!SKIP_REASONS.has(chosen)) throw new Error("Choose a skip reason or leave it blank.");
+  const cache = await writableCache();
+  const job = latestJob();
+  const current = findOpportunity(job, cache, source);
+  if (!current) throw new Error("That opportunity is not in the current transcode list.");
+  const skippedAt = Date.now();
+  cache.skips[source] = {
+    torrentId: source,
+    reason: chosen,
+    skippedAt,
+    opportunity: restoredOpportunity({ opportunity: current }) || { ...current },
+  };
+  for (const entry of Object.values(cache.groups || {})) {
+    entry.opportunities = (entry.opportunities || []).filter((item) => String(item.torrentId) !== source);
+  }
+  await saveCache(cache);
+  if (job) {
+    job.opportunities = (job.opportunities || []).filter((item) => String(item.torrentId) !== source);
+    job.skipped = skippedFrom(cache);
+    await saveJob(job);
+  }
+  return job ? presentScan(job) : { opportunities: [], skipped: skippedFrom(cache), copyTorrentIds: [] };
+}
+
+export async function unskipTranscodeOpportunity(sourceTorrentId) {
+  const source = torrentIdText(sourceTorrentId);
+  const cache = await writableCache();
+  const record = cache.skips?.[source];
+  if (!record) throw new Error("That skip was not found.");
+  delete cache.skips[source];
+  const opportunity = restoredOpportunity(record);
+  if (opportunity?.groupId) {
+    const entry = cache.groups[String(opportunity.groupId)];
+    if (entry) {
+      entry.opportunities = [...(entry.opportunities || []).filter((item) => String(item.torrentId) !== source), opportunity];
+    }
+  }
+  await saveCache(cache);
+  const job = latestJob();
+  if (job) {
+    if (opportunity && !(job.opportunities || []).some((item) => String(item.torrentId) === source)) {
+      job.opportunities = [...(job.opportunities || []), opportunity];
+    }
+    job.skipped = skippedFrom(cache);
+    await saveJob(job);
+  }
+  return job ? presentScan(job) : { opportunities: opportunity ? [opportunity] : [], skipped: skippedFrom(cache), copyTorrentIds: opportunity ? [source] : [] };
+}
+
+export async function clearTranscodeSkips() {
+  const cache = await writableCache();
+  const records = Object.values(cache.skips || {});
+  cache.skips = {};
+  const job = latestJob();
+  for (const record of records) {
+    const opportunity = restoredOpportunity(record);
+    const source = String(opportunity?.torrentId || record?.torrentId || "");
+    if (!opportunity?.groupId || !source) continue;
+    const entry = cache.groups[String(opportunity.groupId)];
+    if (entry) {
+      entry.opportunities = [...(entry.opportunities || []).filter((item) => String(item.torrentId) !== source), opportunity];
+    }
+    if (job && !(job.opportunities || []).some((item) => String(item.torrentId) === source)) {
+      job.opportunities = [...(job.opportunities || []), opportunity];
+    }
+  }
+  await saveCache(cache);
+  if (job) {
+    job.skipped = [];
+    await saveJob(job);
+  }
+  return job ? presentScan(job) : { opportunities: [], skipped: [], copyTorrentIds: [] };
+}
+
+export async function resetTranscodeChecks() {
+  const cache = await writableCache();
+  cache.groups = {};
+  cache.browsePage = 1;
+  cache.seedingOffset = 0;
+  if (!cache.uploads || typeof cache.uploads !== "object") cache.uploads = {};
+  if (!cache.skips || typeof cache.skips !== "object") cache.skips = {};
+  await saveCache(cache);
+  return { ok: true };
 }
 
 async function runScan(job, config, provided, hooks) {
@@ -979,16 +1486,26 @@ async function runScan(job, config, provided, hooks) {
   const rawClient = provided?.redacted || new GazelleClient("redacted", config.keys.redacted);
   const client = readOnlyClient(rawClient, job);
   job.filesByHash = null;
+  job.filesByRedId = null;
   if (job.sources.includes("seeding")) {
     try {
-      if (hooks?.qbitTorrents) job.filesByHash = await hooks.qbitTorrents(signal);
-      else if (qbitConfigured(config.keys)) job.filesByHash = await qbitTorrents(config.keys, fetch, signal);
+      const listed = hooks?.qbitTorrents
+        ? await hooks.qbitTorrents(signal)
+        : (qbitConfigured(config.keys) ? await qbitTorrents(config.keys, fetch, signal) : null);
+      if (listed instanceof Map) {
+        job.filesByHash = listed;
+        job.filesByRedId = listed.byRedId instanceof Map ? listed.byRedId : new Map();
+      } else if (listed?.byHash instanceof Map) {
+        job.filesByHash = listed.byHash;
+        job.filesByRedId = listed.byRedId instanceof Map ? listed.byRedId : new Map();
+      }
     } catch (error) {
       if (signal.aborted || error?.name === "AbortError" || isRetryableTranscodeError(error)) throw error;
       job.notes.push("qBittorrent could not be checked.");
     }
   }
   const cache = await readCache();
+  liveCache = cache;
   if (!job.preloaded) {
     const known = new Set(job.opportunities.map((item) => String(item.torrentId)));
     for (const item of cachedOpportunities(cache)) {
@@ -997,6 +1514,8 @@ async function runScan(job, config, provided, hooks) {
     }
     job.preloaded = true;
   }
+  job.opportunities = (job.opportunities || []).filter((item) => !cache.skips?.[String(item.torrentId)]);
+  job.skipped = skippedFrom(cache);
   queueOpenGroups(job, cache);
   job.status = "running";
   if (job.sources.includes("seeding") && !job.listing.seedingDone && !job.capped) {
@@ -1012,8 +1531,9 @@ async function runScan(job, config, provided, hooks) {
     await listBrowse(job, client, cache, signal);
     if (!job.capped) job.listing.browseDone = true;
   }
-  job.total = job.queue.length;
-  await saveJob(job);
+  refreshQueueStats(job);
+  job.message = checkingMessage(job);
+  scheduleSave(job, cache);
   while (job.cursor < job.queue.length) {
     if (signal.aborted) throw abortError();
     if (job.capped) break;
@@ -1029,21 +1549,22 @@ async function runScan(job, config, provided, hooks) {
     if (!finished || job.capped) break;
     job.cursor += 1;
     job.checked = job.cursor;
-    job.message = `Checked ${job.checked} of ${job.total} groups.`;
-    await saveJob(job);
+    job.message = progressMessage(job);
+    scheduleSave(job, cache);
   }
   const found = job.opportunities.length;
+  job.currentGroup = null;
   if (job.capped) {
-    job.message = `Stopped at the API call cap after ${count(job.apiCalls, "request")}. Resume to continue. ${found} so far.`;
+    job.message = "Paused at the API limit, Resume to continue";
   } else if (found) {
-    job.message = `Checked ${count(job.checked, "group")}. Found ${found}.`;
+    job.message = `Finished. Checked ${count(job.checked, "group")}. Found ${found}.`;
   } else {
-    job.message = `Checked ${count(job.checked, "group")}. No 24-bit edition still needs a 16-bit FLAC.`;
+    job.message = `Finished. Checked ${count(job.checked, "group")}. No 24-bit edition still needs a 16-bit FLAC.`;
   }
   job.finishedAt = Date.now();
-  await saveJob(job);
   job.status = job.capped ? "interrupted" : "done";
-  await saveJob(job);
+  scheduleSave(job, cache);
+  await flushSaves(job, cache);
 }
 
 function finishJob(job, error) {
@@ -1051,17 +1572,21 @@ function finishJob(job, error) {
   if (error?.name === "AbortError") {
     job.status = "cancelled";
     job.error = null;
-    job.message = `Stopped after checking ${job.checked} of ${job.total}.`;
+    job.currentGroup = null;
+    job.message = "Stopped by you";
   } else if (isRetryableTranscodeError(error)) {
     job.status = "interrupted";
     job.error = null;
+    job.currentGroup = null;
     job.message = "Redacted or qBittorrent asked Gaplist to wait. Resume to continue.";
   } else if (error) {
     job.status = "error";
     job.error = error.message;
+    job.currentGroup = null;
     job.message = error.message;
   }
   job.finishedAt = Date.now();
+  flushSaves(job).catch((error) => logError(`Could not save the transcode search: ${error.message}`));
 }
 
 function publicJob(job) {
@@ -1069,6 +1594,7 @@ function publicJob(job) {
   const copy = { ...job };
   delete copy.controller;
   delete copy.filesByHash;
+  delete copy.filesByRedId;
   copy.copyTorrentIds = torrentIdsToCopy(copy.opportunities);
   return copy;
 }
@@ -1108,8 +1634,9 @@ async function loadLatest() {
   }
   jobs.set(saved.id, {
     ...saved,
-    queue: Array.isArray(saved.queue) ? saved.queue : [],
+    queue: Array.isArray(saved.queue) ? saved.queue.map((item) => ({ ...item, kind: queueKind(item) })) : [],
     opportunities: Array.isArray(saved.opportunities) ? saved.opportunities : [],
+    skipped: Array.isArray(saved.skipped) ? saved.skipped : [],
     excluded: Array.isArray(saved.excluded) ? saved.excluded : [],
     notes: Array.isArray(saved.notes) ? saved.notes : [],
     seedingIds: Array.isArray(saved.seedingIds) ? saved.seedingIds : [],
@@ -1133,23 +1660,24 @@ export async function transcodeAvailable(config = null) {
 
 export async function latestTranscodeScan() {
   await loadLatest();
-  if (activeId && jobs.has(activeId)) return publicJob(jobs.get(activeId));
+  if (activeId && jobs.has(activeId)) return presentScan(jobs.get(activeId));
   const memory = [...jobs.values()].sort((left, right) => right.startedAt - left.startedAt)[0];
-  if (memory) return publicJob(memory);
+  if (memory) return presentScan(memory);
   const saved = await readJson(scanFile(), null);
-  return saved?.id ? publicJob(saved) : null;
+  return saved?.id ? presentScan(saved) : null;
 }
 
 export async function getTranscodeScan(id) {
   await loadLatest();
-  if (jobs.has(id)) return publicJob(jobs.get(id));
+  if (jobs.has(id)) return presentScan(jobs.get(id));
   const saved = await readJson(scanFile(), null);
-  return saved?.id === id ? publicJob(saved) : null;
+  return saved?.id === id ? presentScan(saved) : null;
 }
 
 export async function waitForTranscodeScan(id) {
   const run = runs.get(id);
   if (run) await run.catch(() => undefined);
+  await flushSaves().catch(() => undefined);
   await writeQueue.catch(() => undefined);
   return getTranscodeScan(id);
 }
@@ -1160,9 +1688,10 @@ export function cancelTranscodeScan(id) {
   if (job.status === "queued" || job.status === "running") {
     job.controller.abort();
     job.status = "cancelled";
-    job.message = `Stopped after checking ${job.checked} of ${job.total}.`;
+    job.currentGroup = null;
+    job.message = "Stopped by you";
     job.finishedAt = Date.now();
-    saveJob(job).catch((error) => logError(`Could not save the transcode search: ${error.message}`));
+    flushSaves(job).catch((error) => logError(`Could not save the transcode search: ${error.message}`));
   }
   return true;
 }
@@ -1179,8 +1708,13 @@ function launch(job, config, clients) {
     if (job.status === "cancelled") log(`[transcode ${id}] Stopped after checking ${job.checked} of ${count(job.total, "group")} (${elapsed}).`);
     else if (job.status === "interrupted") log(`[transcode ${id}] Paused after checking ${job.checked} of ${count(job.total, "group")}. Resume to continue.`);
     else if (job.status === "error") logError(`[transcode ${id}] Failed after ${elapsed}: ${job.error || job.message}`);
-    else log(`[transcode ${id}] Finished in ${elapsed}. Checked ${count(job.checked, "group")}, found ${job.opportunities.length}.`);
-    await saveJob(job);
+    else {
+      const avoided = Number(job.downloadsAvoided) || 0;
+      const avoidedText = avoided ? `, ${count(avoided, "torrent download")} avoided` : "";
+      log(`[transcode ${id}] Checked ${count(job.checked, "group")} with ${job.apiCalls} Redacted calls (${callSummary(job)})${avoidedText}, ${elapsed}.`);
+    }
+    await flushSaves(job);
+    if (liveCache && job.status !== "queued" && job.status !== "running") liveCache = null;
   }));
 }
 
@@ -1204,13 +1738,19 @@ export async function startTranscodeScan(input = {}, hooks = {}) {
       maxGroups,
       maxApiCalls: Number(input.maxApiCalls) > 0 ? Math.round(Number(input.maxApiCalls)) : Math.max(80, maxGroups * 4),
       apiCalls: 0,
+      apiCallsByAction: emptyCallCounts(),
+      downloadsAvoided: 0,
+      requestCache: {},
       capped: false,
+      currentGroup: null,
       checked: 0,
       total: 0,
+      counts: { new: 0, open: 0, recheck: 0 },
       skippedCached: 0,
       cursor: 0,
       queue: [],
       opportunities: [],
+      skipped: [],
       excluded: [],
       notes: [],
       seedingIds: [],
@@ -1231,7 +1771,7 @@ export async function startTranscodeScan(input = {}, hooks = {}) {
     activeId = job.id;
     await saveJob(job);
     launch(job, config, hooks.clients);
-    return publicJob(job);
+    return presentScan(job);
   } finally {
     starting = false;
   }
@@ -1263,7 +1803,7 @@ export async function resumeTranscodeScan(id, hooks = {}) {
     log(`[transcode ${shortId(job.id)}] Resumed after checking ${job.checked} of ${count(job.total, "group")}.`);
     await saveJob(job);
     launch(job, config, hooks.clients);
-    return publicJob(job);
+    return presentScan(job);
   } finally {
     starting = false;
   }
@@ -1277,4 +1817,8 @@ export function resetTranscodeState() {
   starting = false;
   importedLatest = false;
   writeQueue = Promise.resolve();
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  pendingJob = null;
+  pendingCache = null;
 }
