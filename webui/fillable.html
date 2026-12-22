@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fillable by me · Gaplist</title>
+  <link rel="stylesheet" href="/styles.css?v=fillable-1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" title="Back to Discover">
+      <span class="disc" aria-hidden="true"></span>
+      <span>
+        <h1>Gaplist</h1>
+        <span class="brand-subtitle">Fillable by me</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Discover</a>
+      <a href="/compare" data-compare-link hidden>Compare</a>
+      <a href="/uploads" data-uploads-link hidden>Uploads</a>
+      <a href="/transcode" data-transcode-link hidden>Transcode</a>
+      <a href="/fillable" class="active" aria-current="page" data-fillable-link hidden>Fillable</a>
+      <a href="/snipe" data-snipe-link hidden>Snipe</a>
+      <a href="/lists">Lists</a>
+      <a href="/history">History</a>
+      <a href="/settings">Settings</a>
+      <a href="/login" data-logout hidden>Log out</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel controls" id="fillable-controls" aria-labelledby="fillable-title">
+      <div class="controls-head">
+        <h2 id="fillable-title">Fillable by me</h2>
+      </div>
+      <p class="compare-intro">Open Redacted requests that one of your uploads can fill. Gaplist only reads Redacted. Open the request and paste the torrent permalink yourself.</p>
+      <form id="fillable-form" autocomplete="off">
+        <div class="grid search-grid">
+          <label class="field">
+            <span>Uploads from the last N days</span>
+            <input name="days" id="fillable-days" type="number" min="0" value="90" />
+          </label>
+          <label class="field">
+            <span>Redacted calls this run</span>
+            <input name="maxApiCalls" id="fillable-calls" type="number" min="1" value="300" />
+          </label>
+        </div>
+        <div class="field inline-options">
+          <span>When the torrent counts</span>
+          <div class="choices">
+            <label><input type="checkbox" name="requireAfterRequest" id="fillable-after" checked /> Only torrents uploaded after the request was created</label>
+          </div>
+        </div>
+        <div class="actions">
+          <div class="action-buttons">
+            <button id="fillable-start" class="primary" type="submit">Find fillable requests</button>
+            <button id="fillable-resume" class="secondary" type="button" hidden>Resume</button>
+            <button id="fillable-stop" class="secondary" type="button" hidden>Stop</button>
+          </div>
+        </div>
+        <p class="disclaimer search-disclaimer">0 days looks at every upload. A run stops at the call cap so you can resume later. Request lookups for a group are reused for 24 hours.</p>
+        <p class="error start-error" id="fillable-error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section class="panel progress-panel" id="fillable-progress" hidden aria-live="polite">
+      <div class="progress-head">
+        <strong id="fillable-message">Working…</strong>
+        <span id="fillable-count"></span>
+      </div>
+      <p class="note" id="fillable-progress-detail"></p>
+      <div class="bar"><div id="fillable-bar"></div></div>
+    </section>
+
+    <section class="panel results-panel" id="fillable-results" hidden aria-labelledby="fillable-results-title">
+      <div class="results-head">
+        <h2 id="fillable-results-title">Fillable by me</h2>
+      </div>
+      <p class="note" id="fillable-summary"></p>
+      <div id="fillable-items" class="results list-view"></div>
+      <p id="fillable-empty" class="empty" hidden>None of your uploads fill an open request.</p>
+      <details id="fillable-almost" hidden>
+        <summary id="fillable-almost-summary">Almost</summary>
+        <div id="fillable-almost-items" class="results list-view"></div>
+      </details>
+    </section>
+  </main>
+
+  <script src="/dialog.js"></script>
+  <script src="/fillable.js?v=fillable-2"></script>
+</body>
+</html>

@@ -16,6 +16,8 @@ Gaplist picks up releases from Deezer, checks them on Redacted, Orpheus, and DIC
 - **Discover** finds releases by artist, year, release type, and TIDAL quality. Pick the trackers you want checked.
 - **Compare** finds FLAC releases on one tracker that have no FLAC on another.
 - **Transcode** finds 24-bit FLAC editions on Redacted that still have no 16-bit FLAC, so you can make one with caesura.
+- **Fillable** finds open Redacted requests that one of your uploads can fill. You open the request and paste the torrent permalink yourself.
+- **Snipe** finds open Redacted requests that someone else's upload already fills. You open the request and paste the torrent permalink yourself.
 - **Check my uploads** looks through your Redacted and Orpheus FLAC uploads for the same release in another group, or another matching FLAC in the same group.
 - **Lists** holds the releases you want to upload, with notes and marks for uploaded or skipped.
 - **History** keeps your past searches and comparisons so you can open them again.
@@ -23,7 +25,7 @@ Gaplist picks up releases from Deezer, checks them on Redacted, Orpheus, and DIC
 
 Each result comes with links to Deezer, TIDAL, Qobuz, and other stores, plus a 16-bit or 24-bit badge when TIDAL has that information. You can export results and lists as CSV, either all releases or only the selected ones.
 
-Compare appears in the menu once access is saved for both Redacted and Orpheus. Uploads appears once Redacted or Orpheus access is saved. Transcode appears once a Redacted API key is saved.
+Compare appears in the menu once access is saved for both Redacted and Orpheus. Uploads appears once Redacted or Orpheus access is saved. Transcode, Fillable, and Snipe appear once a Redacted API key is saved.
 
 Matching is approximate, so give the tracker a quick look before you upload.
 
@@ -195,6 +197,26 @@ A torrent description, release description, or group comment that mentions upsam
 If the qBittorrent WebUI is saved, a seeding row is checked against that client. **Seeding, files present** means the info hash is complete and not in an error or missing-files state, so the music is already on disk. **In client, incomplete** and **Not in client** are still listed. The info hash comes from the group when Redacted includes it. If it does not, Gaplist reads that one torrent file in memory, hashes it, and drops the bytes. The file is not saved, and nothing is added to the client.
 
 Redacted's better list is not used: its API lists torrents missing an MP3 V0 or 320, not a 16-bit FLAC. The search stays inside Redacted's rate limit of 10 requests every 10.5 seconds, backs off on HTTP 429, and stops after a capped number of API calls. Candidates that are still open are checked again, before new groups, so a new 16-bit is noticed. Groups that are already decided for another reason are skipped. The latest search stays on this page.
+
+### Fillable
+
+Open **Fillable** to see open Redacted requests that one of your uploads can fill. Gaplist does not fill the request. Open it on Redacted and paste the torrent permalink yourself.
+
+1. Save a Redacted API key on **Settings**.
+2. Leave **Uploads from the last N days** at 90, or set 0 to look at every upload.
+3. Press **Find fillable requests**. **Stop** pauses a run. **Resume** continues it.
+4. Each row shows the request, the bounty, the requirements, and your torrent's edition. **Open request** opens Redacted. **Copy permalink** copies `https://redacted.sh/torrents.php?torrentid=` and the torrent ID.
+5. **Almost** lists torrents that miss one requirement, with that missing requirement.
+
+### Snipe
+
+Open **Snipe** to see open Redacted requests that an existing torrent on the site already fills. Gaplist does not fill the request. Check Redacted's request rules, then open the request and paste the torrent permalink yourself.
+
+1. Save a Redacted API key on **Settings**.
+2. Leave the order at highest bounty first, or pick newest, oldest, or random. Optional filters are minimum bounty, media, and format.
+3. Press **Find snipeable requests**. **Stop** pauses a run. **Resume** continues it.
+4. Each row shows the bounty, the request, the requirements, the torrent's edition, the uploader, and the upload age. **Open request** opens Redacted. **Copy permalink** copies `https://redacted.sh/torrents.php?torrentid=` and the torrent ID.
+5. **Wait** lists matching torrents that are still inside the grace period, with **fillable in Xh**. Your own uploads stay on Fillable.
 
 ### Check my uploads
 

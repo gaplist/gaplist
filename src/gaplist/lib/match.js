@@ -885,7 +885,7 @@ export function normalizeLabel(value) {
   return words.join(" ");
 }
 
-function labelsMatch(left, right) {
+export function labelsMatch(left, right) {
   const a = normalizeLabel(left);
   const b = normalizeLabel(right);
   if (!a || !b) return false;
@@ -952,7 +952,7 @@ export function distinctiveCatalogue(value) {
   return true;
 }
 
-function sameCatalogue(left, right) {
+export function sameCatalogue(left, right) {
   if (!distinctiveCatalogue(left) || !distinctiveCatalogue(right)) return null;
   return catalogueKey(left) === catalogueKey(right);
 }

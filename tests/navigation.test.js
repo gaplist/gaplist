@@ -53,7 +53,7 @@ function logoutLink(html) {
   return html.match(/<a\b[^>]*data-logout[^>]*>/)?.[0] || "";
 }
 
-const pages = ["/", "/compare", "/uploads", "/lists", "/history", "/settings", "/missing-page"];
+const pages = ["/", "/compare", "/uploads", "/transcode", "/fillable", "/snipe", "/lists", "/history", "/settings", "/missing-page"];
 
 test("Compare is in the page from the start when Redacted and Orpheus access are saved", async () => {
   const base = await startServer({ redactedApiKey: "test-redacted", orpheusApiKey: "test-orpheus" });
