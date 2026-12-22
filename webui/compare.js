@@ -118,6 +118,7 @@ function compareWarningsHtml(item) {
     ...(item.traitWarnings || []),
     ...(item.sourceFlagWarnings || []),
     ...(item.transcodeWarning ? [item.transcodeWarning] : []),
+    ...(item.ruleWarnings || []),
   ];
   if (item.catalogueWarning) warnings.push(item.catalogueWarning);
   if (item.artistHistoryNote?.level === "high" && item.artistHistoryNote.text) {
@@ -189,7 +190,8 @@ function itemHtml(item, { selectable = true } = {}) {
     ? lookupTraceHtml(item.trace, key, openTraces)
     : "";
   const checks = `${scores}${evidence}${hidden}${compareWarningsHtml(item)}${vinyl}${compareTrustHtml(item)}${review}${missingTrace}`;
-  const sameAlbumCommand = item.destination !== "add-format" && item.targetGroupId ? addFormatButton(item, "If same album: Add Format command") : "";
+  const ruleBlocksFormat = typeof item.reason === "string" && /^Rule 2\./.test(item.reason);
+  const sameAlbumCommand = item.destination !== "add-format" && item.targetGroupId && !ruleBlocksFormat ? addFormatButton(item, "If same album: Add Format command") : "";
   if (item.destination === "add-format") {
     destination = `${addFormatHtml(item)}${rules ? `<div class="match-info">${rules}${checks}</div>` : checks ? `<div class="match-info">${checks}</div>` : ""}`;
   } else if (item.reason) {

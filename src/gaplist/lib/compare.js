@@ -13,7 +13,7 @@ import { isUncertainCheck } from "./results.js";
 import { yearInRange } from "./deezer.js";
 import { comparisonRestriction } from "./upload-rules.js";
 import { checkGeneratedContent, sourceStoreLinks } from "./generated-content.js";
-import { annotateUploadChecks } from "./upload-checks.js";
+import { annotateUploadChecks, compareSourceRules, destinationRuleBlock, slotsConflict, torrentSlot } from "./upload-checks.js";
 import { blocklistMatches, ensureBlocklistFile } from "./upload-blocklist.js";
 import {
   checkCatalogue,
@@ -887,6 +887,8 @@ export function sourceGroup(item, torrent, source) {
     catalogueNumber: torrent.remasterCatalogueNumber || "",
     ...(torrent.upc || torrent.remasterUpc ? { upc: String(torrent.upc || torrent.remasterUpc).trim() } : {}),
     editionYear: torrent.remasterYear || null,
+    ...(item.tags ? { tags: item.tags } : {}),
+    ...(torrent.tags ? { torrentTags: torrent.tags } : {}),
     format: "FLAC",
     uploadedAt: parseUploadTime(torrent.time),
     sourceUrl: torrent.torrentId || torrent.id
@@ -953,6 +955,12 @@ export async function loadSourceDetails(client, candidate, signal) {
   if (details.size) merged.size = details.size;
   if (torrent.fileList) merged.fileList = torrent.fileList;
   if (torrent.filePath) merged.filePath = torrent.filePath;
+  if (group.tags) merged.tags = group.tags;
+  if (torrent.tags) merged.torrentTags = torrent.tags;
+  if (!merged.edition && torrent.remasterTitle) merged.edition = torrent.remasterTitle;
+  if (!merged.encoding && torrent.encoding) merged.encoding = torrent.encoding;
+  if (!merged.media && torrent.media) merged.media = torrent.media;
+  if (!merged.editionYear && torrent.remasterYear) merged.editionYear = torrent.remasterYear;
   const fileNames = distinctiveTrackNames(torrent.fileList);
   if (fileNames.length) merged.fileNames = fileNames;
   if (group.musicInfo) merged.musicInfo = group.musicInfo;
@@ -1085,8 +1093,11 @@ function placedFromGroup(candidate, group, targetName) {
     const flacInSource = Boolean(sourceMedia) && flac.some(sameMedia);
     const hasSourceMedia = Boolean(sourceMedia) && (torrents.some(sameMedia) || groupHasSourceMedia(group, candidate?.media));
     const flacMediaKnown = flac.every((torrent) => basicNormalize(torrent.media));
-    if (flac.length && (flacInSource || !sourceMedia || !flacMediaKnown)) return { bucket: "present" };
-    if (hasSourceMedia || !flac.length) {
+    const sameMediaFlac = flac.filter(sameMedia);
+    const sourceSlot = torrentSlot(candidate);
+    const openSlot = Boolean(sourceSlot) && sameMediaFlac.length > 0 && sameMediaFlac.every((torrent) => torrentSlot(torrent) && !slotsConflict(candidate, torrent));
+    if (flac.length && (flacInSource || !sourceMedia || !flacMediaKnown) && !openSlot) return { bucket: "present" };
+    if ((hasSourceMedia && !openSlot) || !flac.length) {
       return {
         bucket: "missing-flac",
         fields: {
@@ -1139,10 +1150,23 @@ function placedFromGroup(candidate, group, targetName) {
   };
 }
 
+function withDestinationRules(candidate, group, placed, targetName) {
+  if (!placed) return placed;
+  const reason = destinationRuleBlock(candidate, group, placed);
+  if (!reason) return placed;
+  return {
+    bucket: "unverified",
+    fields: {
+      reason,
+      targetUrl: group?.url || placed.fields?.targetUrl || null,
+    },
+  };
+}
+
 export function destinationRelease(candidate, match, targetName) {
   const group = match?.group || {};
   if (match?.differentMedia && !match?.matched) {
-    if (groupHasSourceMedia(group, candidate?.media)) return placedFromGroup(candidate, group, targetName);
+    if (groupHasSourceMedia(group, candidate?.media)) return withDestinationRules(candidate, group, placedFromGroup(candidate, group, targetName), targetName);
     const targetGroupId = validGroupId(group.groupId);
     if (!targetGroupId) {
       return {
@@ -1153,17 +1177,17 @@ export function destinationRelease(candidate, match, targetName) {
         },
       };
     }
-    return {
+    return withDestinationRules(candidate, group, {
       bucket: "unverified",
       fields: {
         reason: `${targetName} has this release by the same artist and label in ${match.differentMedia}. If it is the same album, upload it with Add Format into group ${targetGroupId}, not as a new group.`,
         targetUrl: group.url || null,
         targetGroupId,
       },
-    };
+    }, targetName);
   }
   if (!match?.matched) return null;
-  return placedFromGroup(candidate, group, targetName);
+  return withDestinationRules(candidate, group, placedFromGroup(candidate, group, targetName), targetName);
 }
 
 async function runComparison(job, config) {
@@ -1296,6 +1320,19 @@ async function runComparison(job, config) {
     }
     job.message = `Checking ${job.checked + 1} of ${candidates.length} on ${TRACKERS[options.target].name}: ${sourceCandidate.artist} – ${sourceCandidate.title}`;
     const candidate = await loadSourceDetails(sourceClient, sourceCandidate, signal);
+    const sourceRules = compareSourceRules(candidate);
+    if (sourceRules.warn.length) candidate.ruleWarnings = sourceRules.warn;
+    if (sourceRules.block.length) {
+      job.unverified.push(await addTrustChecks(await withGeneratedContent({
+        ...candidate,
+        reason: sourceRules.block.join(" "),
+      }, options.target, signal), { targetClient, target: options.target, config, signal }));
+      job.checked += 1;
+      job.checkedGroups.push(groupKey(candidate));
+      await rememberCheckedGroups(job);
+      await saveLatest(job);
+      continue;
+    }
     const pathProblem = comparePathReview(candidate, TRACKERS[options.target].name);
     if (pathProblem) {
       job.unverified.push(await addTrustChecks(await withGeneratedContent({

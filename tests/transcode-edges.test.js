@@ -163,7 +163,8 @@ test("reported, trumpable, lossy master, and lossy web are hidden, and vinyl is 
   }
   const vinyl = assessTranscode(group, flac(2106, { media: "Vinyl" }), []);
   assert.equal(vinyl.show, true);
-  assert.deepEqual(vinyl.editionNotes, ["vinyl: check for clicks and pops before converting"]);
+  assert.equal(vinyl.editionNotes.includes("vinyl: check for clicks and pops before converting"), true);
+  assert.equal(vinyl.editionNotes.includes("Rule 2.5.6: copy the rip lineage into your description"), true);
   const cd = assessTranscode(group, flac(2107, { media: "CD" }), []);
   assert.deepEqual(cd.editionNotes, []);
 });
@@ -204,7 +205,8 @@ describe("transcode edge searches", { concurrency: false }, () => {
     assert.equal(done.status, "done");
     assert.deepEqual(idsOf(done.opportunities).sort(), ["2001", "2004", "3102"]);
     const vinylRow = done.opportunities.find((item) => String(item.torrentId) === "2004");
-    assert.deepEqual(vinylRow.warnings, ["vinyl: check for clicks and pops before converting"]);
+    assert.equal(vinylRow.warnings.includes("vinyl: check for clicks and pops before converting"), true);
+    assert.equal(vinylRow.warnings.includes("Rule 2.5.6: copy the rip lineage into your description"), true);
     const cdRow = done.opportunities.find((item) => String(item.torrentId) === "2001");
     assert.equal(cdRow.warnings.some((warning) => /vinyl/i.test(warning)), false);
     const reasons = Object.fromEntries(done.excluded.map((item) => [String(item.torrentId), item.reasons.join(" ")]));
@@ -235,6 +237,9 @@ describe("transcode edge searches", { concurrency: false }, () => {
     assert.deepEqual(cache.groups["8"].sixteenBitIds, ["801"]);
 
     entry.torrents = [source];
+    const aged = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    aged.groups["8"].checkedAt = Date.now() - 15 * 24 * 60 * 60 * 1000;
+    await fs.writeFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), JSON.stringify(aged));
     const second = await waitForTranscodeScan((await startTranscodeScan({ sources: ["seeding"] }, hooks(client))).id);
     assert.deepEqual(idsOf(second.opportunities), ["801"]);
     assert.equal(second.excluded.some((item) => String(item.torrentId) === "801"), false);

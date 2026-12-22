@@ -104,6 +104,34 @@ export async function testQbit(settings, fetchImpl = fetch, signal) {
   return { ok: true };
 }
 
+export function redTorrentIdFromComment(comment) {
+  const match = String(comment || "").match(/torrents\.php\?[^#\s"'<>]*torrentid=(\d+)/i);
+  return match ? match[1] : "";
+}
+
+function redTaggedTorrent(torrent) {
+  const category = String(torrent?.category || "");
+  const tags = String(torrent?.tags || "");
+  return /\bredacted\b|\bred\b/i.test(category) || /\bredacted\b|\bred\b/i.test(tags);
+}
+
+function qbitTorrentState(torrent) {
+  return { progress: Number(torrent.progress), state: String(torrent.state || "") };
+}
+
+async function qbitProperties(session, hash, fetchImpl, signal) {
+  const url = new URL("/api/v2/torrents/properties", session.origin);
+  url.searchParams.set("hash", hash);
+  const response = await fetchImpl(url, {
+    headers: { Cookie: `SID=${session.sid}` },
+    redirect: "manual",
+    signal,
+  });
+  if (response.status === 429) throw retryableQbitError(null, 429);
+  if (!response.ok) return null;
+  return response.json();
+}
+
 export async function qbitTorrents(settings, fetchImpl = fetch, signal) {
   const session = await qbitLogin(settings, fetchImpl, signal);
   try {
@@ -115,13 +143,23 @@ export async function qbitTorrents(settings, fetchImpl = fetch, signal) {
     if (response.status === 429) throw retryableQbitError(null, 429);
     if (!response.ok) throw new Error("qBittorrent did not return its torrent list.");
     const list = await response.json();
-    const torrents = new Map();
+    const byHash = new Map();
+    const byRedId = new Map();
     for (const torrent of Array.isArray(list) ? list : []) {
       const hash = String(torrent?.hash || torrent?.infohash_v1 || "").trim().toLowerCase();
       if (!/^[0-9a-f]{40}$/.test(hash)) continue;
-      torrents.set(hash, { progress: Number(torrent.progress), state: String(torrent.state || "") });
+      const state = qbitTorrentState(torrent);
+      byHash.set(hash, state);
+      let comment = torrent?.comment;
+      if (!redTorrentIdFromComment(comment) && redTaggedTorrent(torrent)) {
+        const properties = await qbitProperties(session, hash, fetchImpl, signal);
+        if (properties?.comment) comment = properties.comment;
+      }
+      const redId = redTorrentIdFromComment(comment);
+      if (redId) byRedId.set(redId, { ...state, hash });
     }
-    return torrents;
+    byHash.byRedId = byRedId;
+    return byHash;
   } catch (error) {
     if (error?.name === "AbortError" || error?.name === "TimeoutError" || error?.status === 429) throw error;
     if (error?.message === "qBittorrent did not return its torrent list.") throw error;

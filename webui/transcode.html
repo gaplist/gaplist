@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Transcode opportunities · Gaplist</title>
-  <link rel="stylesheet" href="/styles.css?v=transcode-2" />
+  <link rel="stylesheet" href="/styles.css?v=transcode-6" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -39,7 +39,7 @@
           <span>Source</span>
           <div class="choices">
             <label><input type="checkbox" name="source" value="seeding" checked /> My seeding torrents</label>
-            <label><input type="checkbox" name="source" value="browse" /> Browse</label>
+            <label><input type="checkbox" name="source" value="browse" checked /> Browse</label>
           </div>
         </div>
         <div class="grid search-grid" id="transcode-browse" hidden>
@@ -61,7 +61,7 @@
           </label>
         </div>
         <label class="field">
-          <span>New groups this run</span>
+          <span>New groups to look at</span>
           <input name="maxGroups" id="transcode-max" type="number" min="1" max="100" value="40" />
         </label>
         <div class="actions">
@@ -69,9 +69,12 @@
             <button id="transcode-start" class="primary" type="submit">Find opportunities</button>
             <button id="transcode-resume" class="secondary" type="button" hidden>Resume</button>
             <button id="transcode-stop" class="secondary" type="button" hidden>Stop</button>
+            <button id="transcode-clear" class="secondary" type="button">Clear results</button>
+            <button id="transcode-reset" class="secondary" type="button">Reset checked groups</button>
           </div>
+          <p class="error start-error" id="transcode-source-hint" role="status" hidden>Tick at least one source</p>
         </div>
-        <p class="disclaimer search-disclaimer">44.1, 88.2, and 176.4 kHz convert to 44.1 kHz. 48, 96, and 192 kHz convert to 48 kHz. The folder name is the one caesura would use. Vinyl stays on the list, with a reminder to check for clicks and pops. Open candidates are checked again next time, including an edition whose 16-bit was removed. Other decided groups are skipped.</p>
+        <p class="disclaimer search-disclaimer">44.1, 88.2, and 176.4 kHz convert to 44.1 kHz. 48, 96, and 192 kHz convert to 48 kHz. The folder name is the one caesura would use. Vinyl stays on the list, with a reminder to check for clicks and pops. Each run rechecks up to 20 open candidates from earlier runs, and up to 10 groups whose 16-bit was last seen more than 14 days ago. Other decided groups are skipped.</p>
         <p class="error start-error" id="transcode-error" role="alert" hidden></p>
       </form>
     </section>
@@ -81,13 +84,45 @@
         <strong id="transcode-message">Working…</strong>
         <span id="transcode-count"></span>
       </div>
+      <p class="note" id="transcode-progress-detail"></p>
       <div class="bar"><div id="transcode-bar"></div></div>
     </section>
 
     <section class="panel results-panel" id="transcode-results" hidden aria-labelledby="transcode-results-title">
       <div class="results-head">
         <h2 id="transcode-results-title">Opportunities</h2>
-        <button type="button" class="secondary" id="transcode-copy-all">Copy torrent IDs</button>
+        <div class="action-buttons">
+          <button type="button" class="secondary" id="transcode-copy-all">Copy torrent IDs</button>
+          <button type="button" class="secondary" id="transcode-copy-commands">Copy commands</button>
+        </div>
+      </div>
+      <details id="transcode-howto">
+        <summary>How to transcode</summary>
+        <ol class="transcode-steps">
+          <li>Convert it with caesura.</li>
+          <li>Confirm the output is 16-bit at the expected sample rate (sox --i or metaflac).</li>
+          <li>Run a spectral check and caesura's verify step.</li>
+          <li>Confirm the tags carried over and the paths are under 180 characters.</li>
+          <li>Upload it to the same RED group and edition with Add Format, and note the conversion in the release description.</li>
+          <li>Add the new torrent to the client, pointed at the converted files.</li>
+        </ol>
+      </details>
+      <div class="transcode-view-tools">
+        <label class="field">
+          <span>Sort</span>
+          <select id="transcode-sort">
+            <option value="recommended">Recommended</option>
+            <option value="bounty">Bounty</option>
+            <option value="newest">Newest</option>
+            <option value="artist">Artist</option>
+          </select>
+        </label>
+        <div class="choices">
+          <label><input type="checkbox" id="transcode-filter-have" /> Only ones I already have</label>
+          <label><input type="checkbox" id="transcode-filter-requests" /> Only with requests</label>
+          <label><input type="checkbox" id="transcode-filter-vinyl" /> Hide vinyl</label>
+          <label><input type="checkbox" id="transcode-filter-warnings" /> Hide items with warnings</label>
+        </div>
       </div>
       <p class="note" id="transcode-summary"></p>
       <div id="transcode-items" class="results list-view"></div>
@@ -96,10 +131,15 @@
         <summary id="transcode-excluded-summary">Excluded</summary>
         <div id="transcode-excluded-items" class="results list-view"></div>
       </details>
+      <details id="transcode-skipped" hidden>
+        <summary id="transcode-skipped-summary">Skipped (0)</summary>
+        <p class="note"><button type="button" class="link-button" id="transcode-clear-skips">Clear skips</button></p>
+        <div id="transcode-skipped-items" class="results list-view"></div>
+      </details>
     </section>
   </main>
 
   <script src="/dialog.js"></script>
-  <script src="/transcode.js?v=transcode-2"></script>
+  <script src="/transcode.js?v=transcode-6"></script>
 </body>
 </html>

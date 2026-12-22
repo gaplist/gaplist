@@ -4168,3 +4168,72 @@ body:has(#compare-selection-bar .selection-actions-right:not([hidden])) .toast-a
 #uploads-trackers label[hidden] {
   display: none;
 }
+
+.transcode-view-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 20px;
+  margin: 14px 0 8px;
+}
+
+.transcode-view-tools .field {
+  margin: 0;
+  min-width: 160px;
+}
+
+.transcode-card .result-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.transcode-badge,
+.transcode-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  background: var(--panel-2);
+}
+
+.transcode-chip {
+  color: var(--warn);
+  border-color: rgba(210, 179, 107, 0.45);
+  font-weight: 600;
+  white-space: normal;
+}
+
+.transcode-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.transcode-excluded-group {
+  margin-top: 10px;
+}
+
+.transcode-excluded-group summary {
+  cursor: pointer;
+  color: var(--text);
+}
+
+#transcode-howto {
+  margin: 12px 0 4px;
+}
+
+#transcode-howto summary {
+  cursor: pointer;
+}
+
+#transcode-progress-detail {
+  margin: 8px 0 0;
+}
