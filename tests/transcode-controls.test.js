@@ -19,6 +19,8 @@ const {
   waitForTranscodeScan,
   resetTranscodeState,
   resetTranscodeChecks,
+  saveTranscodeCache,
+  backupTranscodeCache,
   skipTranscodeOpportunity,
   unskipTranscodeOpportunity,
   clearTranscodeSkips,
@@ -98,7 +100,7 @@ function loadUi(storage = {}) {
       innerHTML: "",
       get textContent() { return this._text; },
       set textContent(value) { this._text = String(value ?? ""); },
-      value: id === "transcode-max" ? "40" : "",
+      value: id === "transcode-max" ? "40" : (id === "transcode-calls" ? "2000" : ""),
       checked: false,
       disabled: false,
       style: {},
@@ -209,6 +211,7 @@ describe("transcode page controls", { concurrency: false }, () => {
       groups: { 1: { complete: true, opportunities: [], seenTorrentIds: ["101"], sixteenBitIds: [] } },
       uploads: { 101: { sourceTorrentId: "101", uploadedTorrentId: "9001" } },
       skips: { 202: { torrentId: "202", reason: "other", skippedAt: 1 } },
+      pending: { 9: { scope: "any", seedingTorrentIds: [], kind: "new", queuedAt: 1 } },
       browsePage: 4,
       seedingOffset: 500,
     }));
@@ -218,12 +221,50 @@ describe("transcode page controls", { concurrency: false }, () => {
     assert.equal(result.ok, true);
     const cache = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
     assert.deepEqual(cache.groups, {});
-    assert.equal(cache.browsePage, 1);
+    assert.equal(cache.browsePage, 4);
     assert.equal(cache.seedingOffset, 0);
     assert.equal(cache.uploads["101"].uploadedTorrentId, "9001");
     assert.equal(cache.skips["202"].reason, "other");
+    assert.equal(cache.pending["9"].kind, "new");
+    assert.equal(result.backup.endsWith("transcode-cache.json.bak"), true);
+    const backup = JSON.parse(await fs.readFile(result.backup, "utf8"));
+    assert.equal(backup.groups["1"].complete, true);
     const js = await fs.readFile(new URL("../webui/transcode.js", import.meta.url), "utf8");
     assert.match(js, /Forget every group Gaplist has checked\? The next run checks them again\. Marked uploads and skips are kept\./);
+    assert.match(js, /A backup is at/);
+    assert.match(js, /\/api\/transcode\/backup/);
+  });
+
+  test("20,000 cached groups save in under a second", async () => {
+    await clearData();
+    const groups = {};
+    for (let id = 1; id <= 20000; id += 1) {
+      groups[String(id)] = { complete: true, opportunities: [], seenTorrentIds: [String(id)], sixteenBitIds: [], checkedAt: 1 };
+    }
+    const started = Date.now();
+    await saveTranscodeCache({ groups, uploads: {}, skips: {}, seedingOffset: 0 });
+    assert.equal(Date.now() - started < 1000, true);
+    const saved = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    assert.equal(Object.keys(saved.groups).length, 20000);
+  });
+
+  test("cache saves keep the last 3 daily backups", async () => {
+    await clearData();
+    await saveTranscodeCache({ groups: { 1: { complete: true, opportunities: [], seenTorrentIds: [], sixteenBitIds: [] } }, uploads: {}, skips: {}, seedingOffset: 0 });
+    const first = await backupTranscodeCache({ force: true });
+    await saveTranscodeCache({ groups: { 2: { complete: true, opportunities: [], seenTorrentIds: [], sixteenBitIds: [] } }, uploads: {}, skips: {}, seedingOffset: 0 });
+    await backupTranscodeCache({ force: true });
+    await saveTranscodeCache({ groups: { 3: { complete: true, opportunities: [], seenTorrentIds: [], sixteenBitIds: [] } }, uploads: {}, skips: {}, seedingOffset: 0 });
+    await backupTranscodeCache({ force: true });
+    await saveTranscodeCache({ groups: { 4: { complete: true, opportunities: [], seenTorrentIds: [], sixteenBitIds: [] } }, uploads: {}, skips: {}, seedingOffset: 0 });
+    const newest = JSON.parse(await fs.readFile(`${path.join(process.env.GAPLIST_DATA, "transcode-cache.json")}.bak`, "utf8"));
+    const previous = JSON.parse(await fs.readFile(`${path.join(process.env.GAPLIST_DATA, "transcode-cache.json")}.bak.1`, "utf8"));
+    const oldest = JSON.parse(await fs.readFile(`${path.join(process.env.GAPLIST_DATA, "transcode-cache.json")}.bak.2`, "utf8"));
+    assert.equal(Boolean(newest.groups["3"]), true);
+    assert.equal(Boolean(previous.groups["2"]), true);
+    assert.equal(Boolean(oldest.groups["1"]), true);
+    assert.equal(first.endsWith("transcode-cache.json.bak"), true);
+    await assert.rejects(() => fs.access(`${path.join(process.env.GAPLIST_DATA, "transcode-cache.json")}.bak.3`));
   });
 
   test("skip stores a reason, hides the row from copy, and undo restores it", async () => {

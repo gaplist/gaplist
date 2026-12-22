@@ -72,6 +72,7 @@ function writeStoredControls() {
     media: document.querySelector("#transcode-media").value,
     year: document.querySelector("#transcode-year").value,
     maxGroups: document.querySelector("#transcode-max").value,
+    maxApiCalls: document.querySelector("#transcode-calls").value,
     background: document.querySelector("#transcode-background").checked,
   });
 }
@@ -88,6 +89,7 @@ function applyStoredControls() {
   if (saved.media != null) document.querySelector("#transcode-media").value = saved.media;
   if (saved.year != null) document.querySelector("#transcode-year").value = saved.year;
   if (saved.maxGroups != null && saved.maxGroups !== "") document.querySelector("#transcode-max").value = saved.maxGroups;
+  if (saved.maxApiCalls != null && saved.maxApiCalls !== "") document.querySelector("#transcode-calls").value = saved.maxApiCalls;
   if (saved.background != null) document.querySelector("#transcode-background").checked = Boolean(saved.background);
 }
 
@@ -347,7 +349,10 @@ function progressDetail(job) {
   if (job.total) parts.push(`${job.checked || 0} / ${job.total}`);
   const eta = etaText(job);
   if (eta) parts.push(eta);
-  if (job.apiCalls != null) parts.push(`${job.apiCalls} API calls`);
+  const calls = job.apiCallsTotal ?? job.apiCalls;
+  if (calls != null) parts.push(`${calls} API calls`);
+  if (job.browseProgress) parts.push(job.browseProgress);
+  if (Number(job.carriedOver) > 0) parts.push(`${job.carriedOver} groups carried over from an earlier run`);
   if (job.message && (job.status === "running" || job.status === "queued") && job.currentGroup?.title) parts.push(job.message);
   return parts.join(" · ");
 }
@@ -402,7 +407,8 @@ function render() {
   if (!showResults) return;
   const details = [];
   if (scan.checked) details.push(`${scan.checked} checked`);
-  if (scan.skippedCached) details.push(`${scan.skippedCached} already checked`);
+  if (scan.decidedFromBrowse) details.push(`${scan.decidedFromBrowse} decided from browse (already have a 16-bit)`);
+  if (scan.skippedCached) details.push(`${scan.skippedCached} checked in earlier runs`);
   details.push(`${opportunities.length} to transcode`);
   if (excluded.length) details.push(`${excluded.length} excluded`);
   if (skipped.length) details.push(`${skipped.length} skipped`);
@@ -533,6 +539,7 @@ form.addEventListener("submit", async (event) => {
       media: document.querySelector("#transcode-media").value,
       year: document.querySelector("#transcode-year").value.trim(),
       maxGroups: Number(document.querySelector("#transcode-max").value) || 40,
+      maxApiCalls: Number(document.querySelector("#transcode-calls").value) || 2000,
       background: document.querySelector("#transcode-background").checked,
     };
     scan = await api("/api/transcode", { method: "POST", body: JSON.stringify(body) });
@@ -578,7 +585,16 @@ document.querySelector("#transcode-clear").addEventListener("click", () => {
 });
 
 document.querySelector("#transcode-reset").addEventListener("click", async () => {
-  const confirmed = await window.askConfirm?.("Forget every group Gaplist has checked? The next run checks them again. Marked uploads and skips are kept.", {
+  let backup = "";
+  try {
+    const saved = await api("/api/transcode/backup", { method: "POST", body: "{}" });
+    backup = saved?.backup || "";
+  } catch (error) {
+    window.showMessage?.(error.message || "The checked-group backup could not be saved.");
+    return;
+  }
+  const where = backup ? ` A backup is at ${backup}.` : "";
+  const confirmed = await window.askConfirm?.(`Forget every group Gaplist has checked? The next run checks them again. Marked uploads and skips are kept.${where}`, {
     confirmLabel: "Reset checked groups",
     danger: true,
   });

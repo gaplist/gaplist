@@ -278,7 +278,7 @@ describe("transcode scanner speed", { concurrency: false }, () => {
     assert.equal(done.apiCallsByAction.requests, 1);
   });
 
-  test("cache writes wait, then land at the end of the run", async () => {
+  test("a checked group is written to the cache before the run finishes", async () => {
     await clearData();
     const client = new RedactedFixture({
       seeding: [
@@ -308,8 +308,14 @@ describe("transcode scanner speed", { concurrency: false }, () => {
     const mid = await getTranscodeScan(started.id);
     assert.equal(mid.checked, 1);
     const cachePath = path.join(process.env.GAPLIST_DATA, "transcode-cache.json");
-    const midCache = await fs.readFile(cachePath, "utf8").catch(() => "");
-    assert.equal(midCache.includes("\"1\""), false);
+    const startedWait = Date.now();
+    let midCache = "";
+    while (Date.now() - startedWait < 4000) {
+      midCache = await fs.readFile(cachePath, "utf8").catch(() => "");
+      if (midCache.includes("\"1\"")) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(midCache.includes("\"1\""), true);
     client.releaseHold();
     const done = await waitForTranscodeScan(started.id);
     assert.equal(done.status, "done");
