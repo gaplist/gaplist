@@ -632,7 +632,7 @@ async function handleApi(req, res, url) {
     }
     const qbitUrlInput = typeof body.qbitUrl === "string" ? body.qbitUrl.trim() : "";
     const qbitUserInput = typeof body.qbitUser === "string" ? body.qbitUser.trim() : "";
-    const qbitPasswordInput = typeof body.qbitPassword === "string" ? body.qbitPassword.trim() : "";
+    const qbitPasswordInput = typeof body.qbitPassword === "string" ? body.qbitPassword : "";
     if (qbitUrlInput || qbitUserInput || qbitPasswordInput) {
       const current = await readConfig();
       const qbitUrl = qbitUrlInput || current.keys.qbitUrl;
@@ -675,7 +675,7 @@ async function handleApi(req, res, url) {
       const config = await readConfig();
       const qbitUrl = String(body.qbitUrl || "").trim() || config.keys.qbitUrl;
       const qbitUser = String(body.qbitUser || "").trim() || config.keys.qbitUser;
-      const qbitPassword = String(body.qbitPassword || "").trim() || config.keys.qbitPassword;
+      const qbitPassword = (typeof body.qbitPassword === "string" && body.qbitPassword ? body.qbitPassword : "") || config.keys.qbitPassword;
       if (!qbitUrl || !qbitUser || !qbitPassword) {
         return sendJson(res, 400, { ok: false, error: "Enter the qBittorrent address, username, and password." });
       }

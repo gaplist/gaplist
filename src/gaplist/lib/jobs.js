@@ -466,6 +466,8 @@ function betterBest(best, candidate) {
 
 function betterReview(review, candidate) {
   if (!candidate) return review;
+  if (review?.releaseTypeReview && !candidate.releaseTypeReview) return review;
+  if (!review?.releaseTypeReview && candidate.releaseTypeReview) return candidate;
   if (!review || candidate.combined > review.combined) return candidate;
   return review;
 }
@@ -479,7 +481,7 @@ function betterMedia(current, candidate) {
 function finishMatch(best, review, differentMedia) {
   if (review && !best?.matched) {
     const identifierReview = Array.isArray(review.evidence) && review.evidence.some((entry) => entry === "same catalogue number" || entry === "same UPC");
-    if (!best || review.artistScore >= 82 || identifierReview) return { ...review, closest: best };
+    if (!best || review.artistScore >= 82 || identifierReview || review.creditPrefix || review.releaseTypeReview) return { ...review, closest: best };
   }
   if (differentMedia && !best?.matched) return { ...differentMedia, closest: best || differentMedia.closest };
   return best;
