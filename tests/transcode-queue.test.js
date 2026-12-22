@@ -17,8 +17,11 @@ const {
   RECHECK_LIMIT,
   startTranscodeScan,
   waitForTranscodeScan,
+  resumeTranscodeScan,
   getTranscodeScan,
   resetTranscodeState,
+  cancelTranscodeScan,
+  resetTranscodeChecks,
 } = await import("../src/gaplist/lib/transcode.js");
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -174,6 +177,8 @@ describe("transcode queue limits", { concurrency: false }, () => {
     assert.equal(OPEN_LIMIT, 20);
     assert.match(html, /max="1000"/);
     assert.match(html, /Run in background/);
+    assert.match(html, /Redacted calls this run/);
+    assert.match(html, /id="transcode-calls"[^>]*min="50"[^>]*value="2000"/);
   });
 
   test("New groups to look at can be 1000", async () => {
@@ -216,6 +221,118 @@ describe("transcode queue limits", { concurrency: false }, () => {
     assert.equal(done.status, "done");
     assert.equal(done.counts.new, 55);
     assert.equal(client.calls.some((call) => call.action === "browse" && call.order_by === "time" && Number(call.page) === 2), true);
+  });
+
+  test("a job capped at 50 calls resumes and makes more calls", async () => {
+    await clearData();
+    const groups = {};
+    const seeding = [];
+    for (let id = 1; id <= 80; id += 1) {
+      seeding.push({ groupId: id, torrentId: 1000 + id, format: "FLAC", encoding: "24bit Lossless" });
+      groups[String(id)] = twentyFour(id, 1000 + id, `Album ${id}`);
+    }
+    const client = new RedactedFixture({ seeding, groups });
+    const paused = await waitForTranscodeScan((await startTranscodeScan({ sources: ["seeding"], maxGroups: 80, maxApiCalls: 50 }, hooks(client))).id);
+    assert.equal(paused.status, "interrupted");
+    assert.equal(paused.apiCalls, 50);
+    assert.equal(paused.apiCallsTotal, 50);
+    const callsBefore = client.calls.length;
+    const checkedBefore = paused.checked;
+    const resumed = await waitForTranscodeScan((await resumeTranscodeScan(paused.id, hooks(client))).id);
+    assert.equal(client.calls.length > callsBefore, true);
+    assert.equal(resumed.apiCallsTotal > 50, true);
+    assert.equal(resumed.checked > checkedBefore || resumed.status === "done", true);
+    assert.equal(resumed.status === "interrupted" && resumed.apiCalls === 50 && resumed.checked === checkedBefore, false);
+  });
+
+  test("newest browse starts at page 1 and stops after 5 cached pages", async () => {
+    await clearData();
+    await fs.mkdir(process.env.GAPLIST_DATA, { recursive: true });
+    const groups = {};
+    for (let id = 1; id <= 300; id += 1) {
+      groups[String(id)] = { complete: true, opportunities: [], seenTorrentIds: [String(1000 + id)], sixteenBitIds: [String(1000 + id)], checkedAt: Date.now() };
+    }
+    await fs.writeFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), JSON.stringify({
+      groups,
+      uploads: {},
+      skips: {},
+      browsePage: 9,
+      seedingOffset: 0,
+    }));
+    const client = new RedactedFixture({ groups: {} });
+    client.request = async (params) => {
+      client.calls.push({ ...params });
+      if (params.action === "browse") {
+        const page = Number(params.page) || 1;
+        if (params.order_by === "time") {
+          const start = (page - 1) * 50 + 1;
+          return {
+            results: Array.from({ length: 50 }, (_, index) => ({ groupId: start + index, groupName: `Album ${start + index}` })),
+            pages: 20,
+            currentPage: page,
+          };
+        }
+        return { results: [], pages: 1, currentPage: page };
+      }
+      if (params.action === "index") return { id: 7 };
+      if (params.action === "requests" || params.action === "comments") return { results: [], comments: [] };
+      throw new Error(`Unexpected action ${params.action}`);
+    };
+    const done = await waitForTranscodeScan((await startTranscodeScan({ sources: ["browse"], maxGroups: 40 }, hooks(client))).id);
+    assert.equal(done.status, "done");
+    const newestPages = client.calls.filter((call) => call.action === "browse" && call.order_by === "time").map((call) => Number(call.page) || 1);
+    assert.deepEqual(newestPages, [1, 2, 3, 4, 5]);
+    assert.equal(client.calls.some((call) => call.action === "browse" && call.order_by === "random"), true);
+  });
+
+  test("resume continues newest browse at the saved page", async () => {
+    await clearData();
+    await fs.mkdir(process.env.GAPLIST_DATA, { recursive: true });
+    const cached = {};
+    for (let id = 1; id <= 4000; id += 1) {
+      cached[String(id)] = { complete: true, opportunities: [], seenTorrentIds: [String(id)], sixteenBitIds: [String(id)], checkedAt: Date.now() };
+    }
+    await fs.writeFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), JSON.stringify({
+      groups: cached,
+      uploads: {},
+      skips: {},
+      seedingOffset: 0,
+    }));
+    const live = {};
+    for (let page = 1; page <= 80; page += 1) live[String(10000 + page)] = twentyFour(10000 + page, 20000 + page, `Album ${page}`);
+    const client = new RedactedFixture({ groups: live });
+    client.request = async (params) => {
+      client.calls.push({ ...params });
+      if (params.action === "browse") {
+        const page = Number(params.page) || 1;
+        if (params.order_by === "time") {
+          const start = (page - 1) * 50 + 1;
+          return {
+            results: Array.from({ length: 50 }, (_, index) => ({
+              groupId: index === 0 ? 10000 + page : start + index,
+              groupName: `Album ${page}-${index}`,
+            })),
+            pages: 80,
+            currentPage: page,
+          };
+        }
+        return { results: [], pages: 1, currentPage: page };
+      }
+      if (params.action === "index") return { id: 7 };
+      if (params.action === "torrentgroup") return live[String(params.id)];
+      if (params.action === "requests" || params.action === "comments") return { results: [], comments: [] };
+      throw new Error(`Unexpected action ${params.action}`);
+    };
+    const paused = await waitForTranscodeScan((await startTranscodeScan({ sources: ["browse"], maxGroups: 1000, maxApiCalls: 50 }, hooks(client))).id);
+    assert.equal(paused.status, "interrupted");
+    assert.equal(paused.listing.newest, false);
+    const resumeFrom = paused.listing.browsePage;
+    assert.equal(resumeFrom > 1, true);
+    client.calls.length = 0;
+    const resumed = await waitForTranscodeScan((await resumeTranscodeScan(paused.id, hooks(client))).id);
+    const resumedNewest = client.calls.filter((call) => call.action === "browse" && call.order_by === "time").map((call) => Number(call.page) || 1);
+    assert.equal(resumedNewest[0], resumeFrom);
+    assert.equal(resumed.apiCallsTotal > 50, true);
   });
 
   test("maxGroups limits new groups, and rechecks stay at 10 oldest stale groups", async () => {
@@ -356,4 +473,320 @@ describe("transcode queue limits", { concurrency: false }, () => {
     assert.equal(done.total, 3);
     assert.deepEqual(done.counts, { new: 1, open: 1, recheck: 1 });
   });
+
+  test("browse shows the first opportunity before page 31 is listed", async () => {
+    await clearData();
+    const groups = {};
+    const client = new RedactedFixture({ groups });
+    client.holdPage = 31;
+    client.request = async (params, signal) => {
+      client.calls.push({ ...params });
+      if (params.action === "browse") {
+        const page = Number(params.page) || 1;
+        if (params.order_by === "time" && client.holdPage === page) {
+          await new Promise((resolve, reject) => {
+            client.releaseHold = resolve;
+            signal?.addEventListener("abort", () => {
+              reject(Object.assign(new Error("Transcode search stopped."), { name: "AbortError" }));
+            }, { once: true });
+          });
+        }
+        if (params.order_by !== "time" || page > 100) return { results: [], pages: 100, currentPage: page };
+        const start = (page - 1) * 50 + 1;
+        return {
+          results: Array.from({ length: 50 }, (_, index) => browseRow(start + index, (start + index) % 30 !== 0)),
+          pages: 100,
+          currentPage: page,
+        };
+      }
+      if (params.action === "index") return { id: 7 };
+      if (params.action === "torrentgroup") return groups[String(params.id)] || twentyFour(Number(params.id), Number(params.id) * 10, `Album ${params.id}`);
+      if (params.action === "requests" || params.action === "comments") return { results: [], comments: [] };
+      throw new Error(`Unexpected action ${params.action}`);
+    };
+    const started = await startTranscodeScan({ sources: ["browse"], maxGroups: 200, maxApiCalls: 2000 }, hooks(client));
+    await waitFor(async () => {
+      const scan = await getTranscodeScan(started.id);
+      return Boolean(client.releaseHold) && (scan?.opportunities || []).length > 0;
+    }, "The first browse opportunity did not appear before page 31.");
+    const mid = await getTranscodeScan(started.id);
+    assert.equal(mid.opportunities.length > 0, true);
+    assert.equal(client.calls.some((call) => call.action === "browse" && Number(call.page) === 31), true);
+    assert.equal(client.calls.findIndex((call) => call.action === "torrentgroup") < client.calls.findIndex((call) => call.action === "browse" && Number(call.page) === 31), true);
+    client.holdPage = null;
+    client.releaseHold();
+    const done = await waitForTranscodeScan(started.id);
+    assert.equal(done.status, "done");
+    assert.equal(done.opportunities.length > 0, true);
+  });
+
+  test("40 browse pages with nothing new end that order", async () => {
+    await clearData();
+    const client = new RedactedFixture({ groups: {} });
+    client.request = async (params) => {
+      client.calls.push({ ...params });
+      if (params.action === "browse") {
+        const page = Number(params.page) || 1;
+        if (params.order_by !== "time") return { results: [], pages: 1, currentPage: page };
+        const start = (page - 1) * 50 + 1;
+        return {
+          results: Array.from({ length: 50 }, (_, index) => browseRow(start + index, true)),
+          pages: 80,
+          currentPage: page,
+        };
+      }
+      if (params.action === "index") return { id: 7 };
+      if (params.action === "requests" || params.action === "comments") return { results: [], comments: [] };
+      throw new Error(`Unexpected action ${params.action}`);
+    };
+    const done = await waitForTranscodeScan((await startTranscodeScan({ sources: ["browse"], maxGroups: 40 }, hooks(client))).id);
+    assert.equal(done.status, "done");
+    assert.equal(done.notes.includes("Browse (newest) stopped: 40 pages in a row had nothing new"), true);
+    assert.equal(done.notes.includes("Most 24-bit WEB already has a 16-bit. Try Media = Vinyl or SACD for more opportunities."), true);
+    const newestPages = client.calls.filter((call) => call.action === "browse" && call.order_by === "time").map((call) => Number(call.page) || 1);
+    assert.equal(newestPages.at(-1), 40);
+    assert.equal(client.calls.some((call) => call.action === "browse" && call.order_by === "random"), true);
+  });
+
+  test("browse counters add up and the page shows the new labels", async () => {
+    await clearData();
+    await fs.mkdir(process.env.GAPLIST_DATA, { recursive: true });
+    await fs.writeFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), JSON.stringify({
+      groups: {
+        1: { complete: true, opportunities: [], seenTorrentIds: ["10"], sixteenBitIds: ["10"], checkedAt: Date.now() },
+        2: { complete: true, opportunities: [], seenTorrentIds: ["20"], sixteenBitIds: ["20"], checkedAt: Date.now() },
+      },
+      uploads: {},
+      skips: {},
+      seedingOffset: 0,
+    }));
+    const groups = {
+      3: twentyFour(3, 30, "Album 3"),
+      4: twentyFour(4, 40, "Album 4"),
+    };
+    const client = new RedactedFixture({ groups });
+    client.request = async (params) => {
+      client.calls.push({ ...params });
+      if (params.action === "browse") {
+        if (params.order_by !== "time") return { results: [], pages: 1, currentPage: 1 };
+        return {
+          results: [
+            browseRow(1, true),
+            browseRow(2, true),
+            browseRow(5, true),
+            browseRow(6, true),
+            browseRow(3, false),
+            browseRow(4, false),
+          ],
+          pages: 1,
+          currentPage: 1,
+        };
+      }
+      if (params.action === "index") return { id: 7 };
+      if (params.action === "torrentgroup") return groups[String(params.id)];
+      if (params.action === "requests" || params.action === "comments") return { results: [], comments: [] };
+      throw new Error(`Unexpected action ${params.action}`);
+    };
+    const done = await waitForTranscodeScan((await startTranscodeScan({ sources: ["browse"], maxGroups: 10 }, hooks(client))).id);
+    assert.equal(done.status, "done");
+    assert.equal(done.browseGroupsSeen, 6);
+    assert.equal(done.skippedCached, 2);
+    assert.equal(done.decidedFromBrowse, 2);
+    assert.equal(done.browseNewFound, 2);
+    assert.equal(done.skippedCached + done.decidedFromBrowse + done.browseNewFound, done.browseGroupsSeen);
+    assert.equal(done.opportunities.length, 2);
+    assert.match(done.browseProgress, /^browse page 1 · groups seen 6 · new 2 \(hit rate 33\.3%\) · calls \d+$/);
+    const js = await fs.readFile(new URL("../webui/transcode.js", import.meta.url), "utf8");
+    assert.match(js, /decided from browse \(already have a 16-bit\)/);
+    assert.match(js, /checked in earlier runs/);
+    assert.match(js, /browseProgress/);
+  });
+
+  test("stopped unchecked groups are carried into the next run first", async () => {
+    await clearData();
+    const groups = {
+      1: twentyFour(1, 101, "Album 1"),
+      2: twentyFour(2, 201, "Album 2"),
+      3: twentyFour(3, 301, "Album 3"),
+    };
+    const client = new RedactedFixture({
+      seeding: [
+        { groupId: 1, torrentId: 101, format: "FLAC", encoding: "24bit Lossless" },
+        { groupId: 2, torrentId: 201, format: "FLAC", encoding: "24bit Lossless" },
+        { groupId: 3, torrentId: 301, format: "FLAC", encoding: "24bit Lossless" },
+      ],
+      groups,
+    });
+    client.holdGroup = 2;
+    const started = await startTranscodeScan({ sources: ["seeding"], maxGroups: 10 }, hooks(client));
+    await waitFor(async () => Boolean(client.releaseHold), "The search did not reach the second group.");
+    cancelTranscodeScan(started.id);
+    client.releaseHold();
+    const stopped = await waitForTranscodeScan(started.id);
+    assert.equal(stopped.status, "cancelled");
+    const pendingCache = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    assert.deepEqual(Object.keys(pendingCache.pending).sort(), ["2", "3"]);
+    assert.equal(pendingCache.pending["2"].kind, "new");
+    assert.equal(pendingCache.groups["1"].complete, true);
+
+    client.holdGroup = 2;
+    client.releaseHold = null;
+    client.calls.length = 0;
+    const next = await startTranscodeScan({ sources: ["seeding"], maxGroups: 10 }, hooks(client));
+    await waitFor(async () => {
+      const scan = await getTranscodeScan(next.id);
+      return Boolean(client.releaseHold) && scan?.carriedOver === 2;
+    }, "The next run did not carry over the unchecked groups.");
+    const mid = await getTranscodeScan(next.id);
+    assert.equal(mid.carriedOver, 2);
+    assert.match(`${mid.message} ${mid.carriedOver} groups carried over from an earlier run`, /2 groups carried over from an earlier run/);
+    const firstChecks = client.calls.filter((call) => call.action === "torrentgroup").map((call) => String(call.id));
+    assert.deepEqual(firstChecks.slice(0, 1), ["2"]);
+    client.holdGroup = null;
+    client.releaseHold();
+    const done = await waitForTranscodeScan(next.id);
+    assert.equal(done.status, "done");
+    assert.equal(done.carriedOver, 2);
+    const after = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    assert.deepEqual(after.pending, {});
+    const js = await fs.readFile(new URL("../webui/transcode.js", import.meta.url), "utf8");
+    assert.match(js, /groups carried over from an earlier run/);
+  });
+
+  test("reset checked groups leaves carried-over pending groups", async () => {
+    await clearData();
+    await fs.mkdir(process.env.GAPLIST_DATA, { recursive: true });
+    await fs.writeFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), JSON.stringify({
+      groups: { 1: { complete: true, opportunities: [], seenTorrentIds: ["101"], sixteenBitIds: [] } },
+      uploads: {},
+      skips: {},
+      pending: {
+        9: { scope: "any", seedingTorrentIds: [], kind: "new", queuedAt: 1 },
+      },
+      seedingOffset: 0,
+    }));
+    await resetTranscodeChecks();
+    const cache = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    assert.deepEqual(cache.groups, {});
+    assert.equal(cache.pending["9"].kind, "new");
+  });
+
+  test("an old saved scan with 219 unchecked groups can Resume or Start", async () => {
+    const oldJob = {
+      id: "old-scan-219",
+      status: "interrupted",
+      message: "Paused at the API limit, Resume to continue",
+      sources: ["browse"],
+      media: "",
+      year: "",
+      maxGroups: 1000,
+      maxApiCalls: 2000,
+      apiCalls: 40,
+      checked: 0,
+      total: 219,
+      cursor: 0,
+      queue: Array.from({ length: 219 }, (_, index) => ({
+        groupId: String(index + 1),
+        scope: "any",
+        seedingTorrentIds: [],
+      })),
+      opportunities: [],
+      excluded: [],
+      skipped: [],
+      notes: [],
+      listing: {
+        seedingOffset: 0,
+        scannedFirst: false,
+        seedingDone: true,
+        browseDone: true,
+        newest: true,
+        random: true,
+        browsePage: 8,
+        randomPage: 3,
+      },
+      startedAt: Date.now(),
+    };
+    const groups = {};
+    for (let id = 1; id <= 219; id += 1) groups[String(id)] = twentyFour(id, 1000 + id, `Album ${id}`);
+
+    await clearData();
+    await fs.mkdir(process.env.GAPLIST_DATA, { recursive: true });
+    await fs.writeFile(path.join(process.env.GAPLIST_DATA, "transcode-scan.json"), JSON.stringify(oldJob));
+    resetTranscodeState();
+    const resumeClient = new RedactedFixture({ groups });
+    const resumed = await waitForTranscodeScan((await resumeTranscodeScan(oldJob.id, hooks(resumeClient))).id);
+    assert.equal(resumed.status, "done");
+    assert.equal(resumed.checked, 219);
+    assert.equal(resumeClient.calls.filter((call) => call.action === "torrentgroup").length, 219);
+
+    await clearData();
+    await fs.mkdir(process.env.GAPLIST_DATA, { recursive: true });
+    await fs.writeFile(path.join(process.env.GAPLIST_DATA, "transcode-scan.json"), JSON.stringify(oldJob));
+    resetTranscodeState();
+    const startClient = new RedactedFixture({ groups });
+    startClient.holdGroup = 1;
+    startClient.request = async (params, signal) => {
+      startClient.calls.push({ ...params });
+      if (params.action === "browse") return { results: [] };
+      if (params.action === "index") return { id: 7 };
+      if (params.action === "torrentgroup") {
+        if (startClient.holdGroup && String(params.id) === String(startClient.holdGroup)) {
+          await new Promise((resolve, reject) => {
+            startClient.releaseHold = resolve;
+            signal?.addEventListener("abort", () => {
+              reject(Object.assign(new Error("Transcode search stopped."), { name: "AbortError" }));
+            }, { once: true });
+          });
+        }
+        return groups[String(params.id)];
+      }
+      if (params.action === "requests" || params.action === "comments") return { results: [], comments: [] };
+      throw new Error(`Unexpected action ${params.action}`);
+    };
+    const started = await startTranscodeScan({ sources: ["browse"], maxGroups: 1000, maxApiCalls: 2000 }, hooks(startClient));
+    await waitFor(async () => Boolean(startClient.releaseHold), "The new run did not start checking carried-over groups.");
+    const pending = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8")).pending;
+    assert.equal(Object.keys(pending).length, 219);
+    const mid = await getTranscodeScan(started.id);
+    assert.equal(mid.carriedOver, 219);
+    assert.equal(String(startClient.calls.find((call) => call.action === "torrentgroup")?.id), "1");
+    startClient.holdGroup = null;
+    startClient.releaseHold();
+    const done = await waitForTranscodeScan(started.id);
+    assert.equal(done.status, "done");
+    assert.equal(done.checked, 219);
+    const checked = startClient.calls.filter((call) => call.action === "torrentgroup").map((call) => String(call.id));
+    assert.deepEqual(checked.slice(0, 219), Array.from({ length: 219 }, (_, index) => String(index + 1)));
+    const after = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    assert.deepEqual(after.pending, {});
+  });
 });
+
+function browseRow(groupId, decided) {
+  const twentyFourTorrent = {
+    torrentId: groupId * 10,
+    format: "FLAC",
+    encoding: "24bit Lossless",
+    media: "CD",
+    remasterYear: 2020,
+    remasterRecordLabel: "Sample",
+    remasterCatalogueNumber: `SP-${groupId}`,
+    remasterTitle: "",
+  };
+  const torrents = [twentyFourTorrent];
+  if (decided) {
+    torrents.push({
+      ...twentyFourTorrent,
+      torrentId: groupId * 10 + 1,
+      encoding: "Lossless",
+    });
+  }
+  return {
+    groupId,
+    groupName: `Album ${groupId}`,
+    groupYear: 2020,
+    recordLabel: "Sample",
+    catalogueNumber: `SP-${groupId}`,
+    torrents,
+  };
+}

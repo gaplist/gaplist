@@ -19,12 +19,20 @@ import { log, logError, shortId, duration, count } from "./log.js";
 
 export { PATH_LIMIT };
 export const DEFAULT_MAX_GROUPS = 40;
+export const DEFAULT_MAX_API_CALLS = 2000;
+export const MIN_MAX_API_CALLS = 50;
 export const RECHECK_LIMIT = 10;
 export const OPEN_LIMIT = 20;
 const RECHECK_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_GROUPS_CAP = 1000;
 const PAGE_SIZE = 500;
 const BROWSE_PAGE_SIZE = 50;
+const NEWEST_CACHED_PAGE_STOP = 5;
+const EMPTY_BROWSE_PAGE_STOP = 40;
+const BROWSE_HINT_PAGES = 20;
+const BROWSE_HINT_RATE = 0.03;
+const CACHE_BACKUP_KEEP = 3;
+const MEDIA_HINT = "Most 24-bit WEB already has a 16-bit. Try Media = Vinyl or SACD for more opportunities.";
 const SAVE_EVERY_MS = 5000;
 const CALL_ACTIONS = ["torrentgroup", "comments", "requests", "download", "browse", "user_torrents"];
 const READ_ACTIONS = new Set(["index", "user_torrents", "torrentgroup", "browse", "requests", "comments"]);
@@ -55,6 +63,7 @@ let saveTimer = null;
 let pendingJob = null;
 let pendingCache = null;
 let liveCache = null;
+let cacheWrite = Promise.resolve();
 const SKIP_REASONS = new Set(["", "bad spectrogram", "not interested", "other"]);
 
 function dataDir() {
@@ -115,15 +124,23 @@ function breakdownText(counts) {
   return `${counts.new} new, ${counts.open} open from earlier runs, ${counts.recheck} rechecks`;
 }
 
+function carriedOverText(job) {
+  const carried = Number(job?.carriedOver) || 0;
+  return carried ? `${carried} groups carried over from an earlier run` : "";
+}
+
 function checkingMessage(job) {
   const counts = job.counts || queueCounts(job);
-  return `Checking ${job.total} groups: ${breakdownText(counts)}.`;
+  const carried = carriedOverText(job);
+  return [`Checking ${job.total} groups: ${breakdownText(counts)}.`, carried].filter(Boolean).join(" ");
 }
 
 function progressMessage(job) {
   const total = job.counts || queueCounts(job);
   const checked = checkedCounts(job);
-  return `Checked ${job.checked} of ${job.total} (new ${checked.new}/${total.new}, open ${checked.open}/${total.open}, rechecks ${checked.recheck}/${total.recheck})`;
+  const line = `Checked ${job.checked} of ${job.total} (new ${checked.new}/${total.new}, open ${checked.open}/${total.open}, rechecks ${checked.recheck}/${total.recheck})`;
+  const carried = carriedOverText(job);
+  return carried ? `${line} · ${carried}` : line;
 }
 
 function refreshQueueStats(job) {
@@ -595,6 +612,7 @@ function readOnlyClient(client, job) {
         throw error;
       }
       job.apiCalls += 1;
+      job.apiCallsTotal = (Number(job.apiCallsTotal) || 0) + 1;
       noteCall(job, params?.action);
       return inner(params, signal);
     },
@@ -612,7 +630,7 @@ async function readJson(file, fallback) {
 
 async function writeJson(file, value) {
   await fs.mkdir(path.dirname(file), { recursive: true });
-  const temporary = `${file}.${process.pid}.tmp`;
+  const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
   await fs.writeFile(temporary, JSON.stringify(value));
   await fs.rename(temporary, file);
 }
@@ -643,15 +661,27 @@ function saveJob(job) {
   return writeQueue;
 }
 
+function queueCacheSave(cache) {
+  const next = cacheWrite.then(() => writeCacheFile(cache));
+  cacheWrite = next.catch((error) => {
+    logError(`Could not save the transcode cache: ${error.message}`);
+  });
+  return next;
+}
+
 function scheduleSave(job, cache) {
+  if (cache) {
+    pendingCache = cache;
+    queueCacheSave(cache);
+  }
   if (job) pendingJob = job;
-  if (cache) pendingCache = cache;
-  if (saveTimer) return writeQueue;
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    flushSaves().catch((error) => logError(`Could not save the transcode search: ${error.message}`));
-  }, SAVE_EVERY_MS);
-  return writeQueue;
+  if (job && !saveTimer) {
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      flushSaves().catch((error) => logError(`Could not save the transcode search: ${error.message}`));
+    }, SAVE_EVERY_MS);
+  }
+  return cacheWrite;
 }
 
 async function flushSaves(job = null, cache = null) {
@@ -664,16 +694,22 @@ async function flushSaves(job = null, cache = null) {
   pendingCache = null;
   pendingJob = null;
   if (nextCache) await saveCache(nextCache);
+  else await cacheWrite;
   if (nextJob) await saveJob(nextJob);
   await writeQueue;
 }
 
+export async function flushTranscodeSaves() {
+  await flushSaves();
+}
+
 async function readCache() {
   const saved = await readJson(cacheFile(), null);
-  if (!saved || typeof saved !== "object") return { groups: {}, uploads: {}, skips: {}, seedingOffset: 0, browsePage: 1 };
+  if (!saved || typeof saved !== "object") return { groups: {}, uploads: {}, skips: {}, pending: {}, seedingOffset: 0, browsePage: 1 };
   if (!saved.groups || typeof saved.groups !== "object") saved.groups = {};
   if (!saved.uploads || typeof saved.uploads !== "object") saved.uploads = {};
   if (!saved.skips || typeof saved.skips !== "object") saved.skips = {};
+  if (!saved.pending || typeof saved.pending !== "object") saved.pending = {};
   for (const [id, entry] of Object.entries(saved.groups)) {
     if (!entry || typeof entry !== "object") {
       delete saved.groups[id];
@@ -688,12 +724,58 @@ async function readCache() {
   return saved;
 }
 
-async function saveCache(cache) {
-  const current = await readJson(cacheFile(), null);
-  if (current?.uploads && typeof current.uploads === "object") {
-    cache.uploads = { ...current.uploads, ...(cache.uploads || {}) };
+function cacheBackupFile(index = 0) {
+  return index ? `${cacheFile()}.bak.${index}` : `${cacheFile()}.bak`;
+}
+
+function localDay(value = new Date()) {
+  const date = value instanceof Date ? value : new Date(value);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+async function fileExists(file) {
+  try {
+    await fs.access(file);
+    return true;
+  } catch (error) {
+    if (error.code === "ENOENT") return false;
+    throw error;
   }
+}
+
+export async function backupTranscodeCache({ force = false } = {}) {
+  const file = cacheFile();
+  if (!(await fileExists(file))) return null;
+  const bak = cacheBackupFile();
+  if (!force && await fileExists(bak)) {
+    const stat = await fs.stat(bak);
+    if (localDay(stat.mtime) === localDay()) return bak;
+  }
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.rm(cacheBackupFile(CACHE_BACKUP_KEEP - 1), { force: true });
+  for (let index = CACHE_BACKUP_KEEP - 2; index >= 1; index -= 1) {
+    const from = cacheBackupFile(index);
+    if (await fileExists(from)) await fs.rename(from, cacheBackupFile(index + 1));
+  }
+  if (await fileExists(bak)) await fs.rename(bak, cacheBackupFile(1));
+  await fs.copyFile(file, bak);
+  return bak;
+}
+
+async function writeCacheFile(cache) {
+  await backupTranscodeCache();
   await writeJson(cacheFile(), cache);
+}
+
+async function saveCache(cache) {
+  await queueCacheSave(cache);
+}
+
+export async function saveTranscodeCache(cache) {
+  await saveCache(cache);
 }
 
 async function limitedRequest(client, params, signal) {
@@ -880,20 +962,69 @@ function browseGroupDecided(item) {
   };
 }
 
-async function listBrowse(job, client, cache, signal) {
+function browseHitRate(job) {
+  const seen = Number(job.browseGroupsSeen) || 0;
+  if (!seen) return 0;
+  return (Number(job.browseNewFound) || 0) / seen;
+}
+
+function browseProgressLine(job, page) {
+  const seen = Number(job.browseGroupsSeen) || 0;
+  const found = Number(job.browseNewFound) || 0;
+  const rate = seen ? (found / seen) * 100 : 0;
+  const rateText = Number.isInteger(rate) ? String(rate) : rate.toFixed(1);
+  const calls = Number(job.apiCallsTotal ?? job.apiCalls) || 0;
+  return `browse page ${page} · groups seen ${seen} · new ${found} (hit rate ${rateText}%) · calls ${calls}`;
+}
+
+function maybeBrowseHint(job) {
+  if (job.media || job.listing?.mediaHintShown) return;
+  if ((Number(job.browsePages) || 0) < BROWSE_HINT_PAGES) return;
+  if (browseHitRate(job) >= BROWSE_HINT_RATE) return;
+  job.listing.mediaHintShown = true;
+  if (!job.notes.includes(MEDIA_HINT)) job.notes.push(MEDIA_HINT);
+}
+
+async function checkQueued(job, client, rawClient, cache, signal, hooks) {
+  refreshQueueStats(job);
+  while (job.cursor < job.queue.length) {
+    if (signal.aborted) throw abortError();
+    if (job.capped) break;
+    const item = job.queue[job.cursor];
+    let finished = false;
+    try {
+      finished = await checkGroup(job, client, rawClient, cache, item, signal, hooks);
+    } catch (error) {
+      if (!error?.cap) throw error;
+      job.capped = true;
+      finished = false;
+    }
+    if (!finished || job.capped) break;
+    if (cache.pending?.[String(item.groupId)]) delete cache.pending[String(item.groupId)];
+    job.cursor += 1;
+    job.checked = job.cursor;
+    job.message = progressMessage(job);
+    scheduleSave(job, cache);
+  }
+}
+
+async function listBrowse(job, client, rawClient, cache, signal, hooks) {
   const orders = [
     { name: "newest", orderBy: "time" },
     { name: "random", orderBy: "random" },
   ];
   for (const order of orders) {
     if (job.listing[order.name]) continue;
-    if (pendingCount(job, "new") >= job.maxGroups || job.capped) break;
+    if (checkedCounts(job).new >= job.maxGroups || job.capped) break;
     if (signal.aborted) throw abortError();
     const pageKey = order.name === "newest" ? "browsePage" : "randomPage";
+    const emptyKey = order.name === "newest" ? "newestEmptyPages" : "randomEmptyPages";
     let page = order.name === "newest"
-      ? (job.listing.browsePage || cache.browsePage || 1)
+      ? (job.listing.browsePage || 1)
       : (job.listing.randomPage || 1);
-    while (pendingCount(job, "new") < job.maxGroups && !job.capped) {
+    let cachedStreak = order.name === "newest" ? (Number(job.listing.newestCachedPages) || 0) : 0;
+    let emptyStreak = Number(job.listing[emptyKey]) || 0;
+    while (checkedCounts(job).new < job.maxGroups && pendingCount(job, "new") < job.maxGroups && !job.capped) {
       if (signal.aborted) throw abortError();
       let response = null;
       try {
@@ -915,6 +1046,11 @@ async function listBrowse(job, client, cache, signal) {
       }
       if (!response) return;
       const rows = browseResults(response);
+      const pageIds = rows.map((row) => String(row.groupId ?? row.groupid ?? row.id ?? "")).filter(Boolean);
+      const pageCached = pageIds.length > 0 && pageIds.every((groupId) => cache.groups[groupId]);
+      const newBefore = pendingCount(job, "new");
+      job.browsePages = (Number(job.browsePages) || 0) + 1;
+      job.browseGroupsSeen = (Number(job.browseGroupsSeen) || 0) + pageIds.length;
       let filled = false;
       for (const row of rows) {
         const groupId = String(row.groupId ?? row.groupid ?? row.id ?? "");
@@ -933,34 +1069,49 @@ async function listBrowse(job, client, cache, signal) {
             checkedAt: Date.now(),
             opportunities: [],
           };
-          job.skippedCached += 1;
+          job.decidedFromBrowse = (Number(job.decidedFromBrowse) || 0) + 1;
           continue;
         }
         const result = rememberGroup(job, groupId, [], "any", { kind: "new" });
+        if (result === "added") job.browseNewFound = (Number(job.browseNewFound) || 0) + 1;
         if (result === "full") {
           filled = true;
           break;
         }
       }
+      const added = pendingCount(job, "new") - newBefore;
+      emptyStreak = added ? 0 : emptyStreak + 1;
+      job.listing[emptyKey] = emptyStreak;
       const lastPage = !rows.length
         || rows.length < BROWSE_PAGE_SIZE
         || (Number(response.pages) > 0 && page >= Number(response.pages));
       if (order.name === "newest") {
-        cache.browsePage = page + 1;
         job.listing.browsePage = page + 1;
+        cachedStreak = pageCached ? cachedStreak + 1 : 0;
+        job.listing.newestCachedPages = cachedStreak;
       } else {
         job.listing.randomPage = page + 1;
       }
-      job.message = `Browsing 24-bit FLAC groups. ${pendingCount(job, "new")} new groups to check.`;
+      job.browseProgress = browseProgressLine(job, page);
+      job.message = job.browseProgress;
+      maybeBrowseHint(job);
       scheduleSave(job, cache);
-      if (filled || lastPage || pendingCount(job, "new") >= job.maxGroups) {
+      await checkQueued(job, client, rawClient, cache, signal, hooks);
+      if (job.capped) return;
+      if (emptyStreak >= EMPTY_BROWSE_PAGE_STOP) {
+        const note = `Browse (${order.name}) stopped: 40 pages in a row had nothing new`;
+        if (!job.notes.includes(note)) job.notes.push(note);
+        job.listing[order.name] = true;
+        break;
+      }
+      if (filled || lastPage || checkedCounts(job).new >= job.maxGroups || pendingCount(job, "new") >= job.maxGroups || (order.name === "newest" && cachedStreak >= NEWEST_CACHED_PAGE_STOP)) {
         job.listing[order.name] = true;
         break;
       }
       page += 1;
       job.listing[pageKey] = page;
     }
-    if (pendingCount(job, "new") >= job.maxGroups) job.listing[order.name] = true;
+    if (checkedCounts(job).new >= job.maxGroups || pendingCount(job, "new") >= job.maxGroups) job.listing[order.name] = true;
   }
   scheduleSave(job, cache);
 }
@@ -1010,6 +1161,7 @@ async function resolveInfoHash(torrent, rawClient, signal, hooks, job) {
     throw error;
   }
   job.apiCalls += 1;
+  job.apiCallsTotal = (Number(job.apiCallsTotal) || 0) + 1;
   noteCall(job, "download");
   const bytes = hooks?.readTorrent
     ? await hooks.readTorrent(torrentIdOf(torrent), signal)
@@ -1237,6 +1389,45 @@ function cachedOpportunities(cache) {
     }
   }
   return items;
+}
+
+function pendingEntries(cache) {
+  return Object.entries(cache?.pending || {})
+    .filter(([groupId, entry]) => groupId && entry && typeof entry === "object")
+    .sort((left, right) => (Number(left[1].queuedAt) || 0) - (Number(right[1].queuedAt) || 0) || String(left[0]).localeCompare(String(right[0])));
+}
+
+function queuePendingGroups(job, cache) {
+  if (!cache.pending || typeof cache.pending !== "object") cache.pending = {};
+  let carried = Number(job.carriedOver) || 0;
+  for (const [groupId, entry] of pendingEntries(cache)) {
+    if (job.queue.some((item) => item.groupId === String(groupId))) continue;
+    const result = rememberGroup(job, groupId, entry.seedingTorrentIds || [], entry.scope || "any", { kind: "new" });
+    if (result === "added") carried += 1;
+    if (result === "full") break;
+  }
+  job.carriedOver = carried;
+}
+
+async function stashUnchecked(job, cache = null) {
+  if (!job || !Array.isArray(job.queue)) return cache;
+  const target = cache || liveCache || await readCache();
+  if (!target.pending || typeof target.pending !== "object") target.pending = {};
+  const cursor = Math.max(0, Number(job.cursor) || 0);
+  const base = Date.now();
+  job.queue.slice(cursor).forEach((item, index) => {
+    const groupId = String(item?.groupId || "");
+    if (!groupId) return;
+    const previous = target.pending[groupId];
+    target.pending[groupId] = {
+      scope: item.scope || previous?.scope || "any",
+      seedingTorrentIds: [...new Set((item.seedingTorrentIds || previous?.seedingTorrentIds || []).map(String).filter(Boolean))],
+      kind: queueKind(item),
+      queuedAt: Number(previous?.queuedAt) || (base + index),
+    };
+  });
+  await saveCache(target);
+  return target;
 }
 
 function queueOpenGroups(job, cache) {
@@ -1505,14 +1696,15 @@ export async function clearTranscodeSkips() {
 }
 
 export async function resetTranscodeChecks() {
+  const backup = await backupTranscodeCache({ force: true });
   const cache = await writableCache();
   cache.groups = {};
-  cache.browsePage = 1;
   cache.seedingOffset = 0;
   if (!cache.uploads || typeof cache.uploads !== "object") cache.uploads = {};
   if (!cache.skips || typeof cache.skips !== "object") cache.skips = {};
+  if (!cache.pending || typeof cache.pending !== "object") cache.pending = {};
   await saveCache(cache);
-  return { ok: true };
+  return { ok: true, backup };
 }
 
 async function runScan(job, config, provided, hooks) {
@@ -1550,6 +1742,7 @@ async function runScan(job, config, provided, hooks) {
   }
   job.opportunities = (job.opportunities || []).filter((item) => !cache.skips?.[String(item.torrentId)]);
   job.skipped = skippedFrom(cache);
+  queuePendingGroups(job, cache);
   queueOpenGroups(job, cache);
   job.status = "running";
   if (job.sources.includes("seeding") && !job.listing.seedingDone && !job.capped) {
@@ -1561,31 +1754,15 @@ async function runScan(job, config, provided, hooks) {
       if (!job.seedingIds.includes(id)) job.seedingIds.push(id);
     }
   }
-  if (job.sources.includes("browse") && !job.listing.browseDone && !job.capped) {
-    await listBrowse(job, client, cache, signal);
-    if (!job.capped) job.listing.browseDone = true;
-  }
   refreshQueueStats(job);
   job.message = checkingMessage(job);
   scheduleSave(job, cache);
-  while (job.cursor < job.queue.length) {
-    if (signal.aborted) throw abortError();
-    if (job.capped) break;
-    const item = job.queue[job.cursor];
-    let finished = false;
-    try {
-      finished = await checkGroup(job, client, rawClient, cache, item, signal, hooks);
-    } catch (error) {
-      if (!error?.cap) throw error;
-      job.capped = true;
-      finished = false;
-    }
-    if (!finished || job.capped) break;
-    job.cursor += 1;
-    job.checked = job.cursor;
-    job.message = progressMessage(job);
-    scheduleSave(job, cache);
+  await checkQueued(job, client, rawClient, cache, signal, hooks);
+  if (job.sources.includes("browse") && !job.listing.browseDone && !job.capped && checkedCounts(job).new < job.maxGroups) {
+    await listBrowse(job, client, rawClient, cache, signal, hooks);
+    if (!job.capped) job.listing.browseDone = true;
   }
+  if (!job.capped) await checkQueued(job, client, rawClient, cache, signal, hooks);
   const found = job.opportunities.length;
   job.currentGroup = null;
   if (job.capped) {
@@ -1597,6 +1774,7 @@ async function runScan(job, config, provided, hooks) {
   }
   job.finishedAt = Date.now();
   job.status = job.capped ? "interrupted" : "done";
+  if (job.capped) await stashUnchecked(job, cache);
   scheduleSave(job, cache);
   await flushSaves(job, cache);
 }
@@ -1620,6 +1798,7 @@ function finishJob(job, error) {
     job.message = error.message;
   }
   job.finishedAt = Date.now();
+  stashUnchecked(job).catch((error) => logError(`Could not keep unchecked transcode groups: ${error.message}`));
   flushSaves(job).catch((error) => logError(`Could not save the transcode search: ${error.message}`));
 }
 
@@ -1643,7 +1822,17 @@ function blankListing() {
     random: false,
     browsePage: 1,
     randomPage: 1,
+    newestCachedPages: 0,
+    newestEmptyPages: 0,
+    randomEmptyPages: 0,
+    mediaHintShown: false,
   };
+}
+
+function clampCalls(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return DEFAULT_MAX_API_CALLS;
+  return Math.max(MIN_MAX_API_CALLS, Math.round(number));
 }
 
 function normalizeSources(input) {
@@ -1658,6 +1847,63 @@ function clampGroups(value) {
   return Math.min(MAX_GROUPS_CAP, Math.max(1, Math.round(number)));
 }
 
+function normalizeSavedJob(saved) {
+  const listing = { ...blankListing(), ...(saved.listing && typeof saved.listing === "object" ? saved.listing : {}) };
+  listing.browsePage = Number(listing.browsePage) || 1;
+  listing.randomPage = Number(listing.randomPage) || 1;
+  listing.seedingOffset = Number(listing.seedingOffset) || 0;
+  listing.newestCachedPages = Number(listing.newestCachedPages) || 0;
+  listing.newestEmptyPages = Number(listing.newestEmptyPages) || 0;
+  listing.randomEmptyPages = Number(listing.randomEmptyPages) || 0;
+  listing.mediaHintShown = Boolean(listing.mediaHintShown);
+  const queue = Array.isArray(saved.queue) ? saved.queue.map((item) => ({
+    ...item,
+    groupId: String(item?.groupId || ""),
+    scope: item?.scope || "any",
+    seedingTorrentIds: Array.isArray(item?.seedingTorrentIds) ? item.seedingTorrentIds.map(String) : [],
+    kind: queueKind(item),
+    recheck: queueKind(item) === "recheck",
+  })).filter((item) => item.groupId) : [];
+  const cursor = Math.max(0, Math.min(queue.length, Number(saved.cursor) || 0));
+  return {
+    ...saved,
+    sources: normalizeSources(saved),
+    media: text(saved.media || ""),
+    year: text(saved.year || ""),
+    maxGroups: clampGroups(saved.maxGroups),
+    maxApiCalls: clampCalls(saved.maxApiCalls),
+    apiCalls: Number(saved.apiCalls) || 0,
+    apiCallsTotal: Number(saved.apiCallsTotal) || Number(saved.apiCalls) || 0,
+    apiCallsByAction: { ...emptyCallCounts(), ...(saved.apiCallsByAction && typeof saved.apiCallsByAction === "object" ? saved.apiCallsByAction : {}) },
+    downloadsAvoided: Number(saved.downloadsAvoided) || 0,
+    requestCache: saved.requestCache && typeof saved.requestCache === "object" ? saved.requestCache : {},
+    capped: Boolean(saved.capped),
+    currentGroup: saved.currentGroup || null,
+    checked: Number(saved.checked) || cursor,
+    total: Number(saved.total) || queue.length,
+    counts: saved.counts && typeof saved.counts === "object" ? saved.counts : { new: 0, open: 0, recheck: 0 },
+    skippedCached: Number(saved.skippedCached) || 0,
+    decidedFromBrowse: Number(saved.decidedFromBrowse) || 0,
+    browsePages: Number(saved.browsePages) || 0,
+    browseGroupsSeen: Number(saved.browseGroupsSeen) || 0,
+    browseNewFound: Number(saved.browseNewFound) || 0,
+    browseProgress: text(saved.browseProgress || ""),
+    carriedOver: Number(saved.carriedOver) || 0,
+    cursor,
+    queue,
+    opportunities: Array.isArray(saved.opportunities) ? saved.opportunities : [],
+    skipped: Array.isArray(saved.skipped) ? saved.skipped : [],
+    excluded: Array.isArray(saved.excluded) ? saved.excluded : [],
+    notes: Array.isArray(saved.notes) ? saved.notes : [],
+    seedingIds: Array.isArray(saved.seedingIds) ? saved.seedingIds.map(String) : [],
+    listing,
+    preloaded: Boolean(saved.preloaded),
+    startedAt: Number(saved.startedAt) || Date.now(),
+    finishedAt: saved.finishedAt || null,
+    controller: new AbortController(),
+  };
+}
+
 async function loadLatest() {
   if (importedLatest) return;
   importedLatest = true;
@@ -1668,17 +1914,11 @@ async function loadLatest() {
     saved.message = "This transcode search stopped because Gaplist was restarted.";
     await writeJson(scanFile(), saved);
   }
-  jobs.set(saved.id, {
-    ...saved,
-    queue: Array.isArray(saved.queue) ? saved.queue.map((item) => ({ ...item, kind: queueKind(item) })) : [],
-    opportunities: Array.isArray(saved.opportunities) ? saved.opportunities : [],
-    skipped: Array.isArray(saved.skipped) ? saved.skipped : [],
-    excluded: Array.isArray(saved.excluded) ? saved.excluded : [],
-    notes: Array.isArray(saved.notes) ? saved.notes : [],
-    seedingIds: Array.isArray(saved.seedingIds) ? saved.seedingIds : [],
-    listing: saved.listing || blankListing(),
-    controller: new AbortController(),
-  });
+  const job = normalizeSavedJob(saved);
+  jobs.set(job.id, job);
+  if (["cancelled", "interrupted", "error"].includes(job.status) && job.cursor < job.queue.length) {
+    await stashUnchecked(job);
+  }
 }
 
 function trackRun(job, run) {
@@ -1727,6 +1967,7 @@ export function cancelTranscodeScan(id) {
     job.currentGroup = null;
     job.message = "Stopped by you";
     job.finishedAt = Date.now();
+    stashUnchecked(job).catch((error) => logError(`Could not keep unchecked transcode groups: ${error.message}`));
     flushSaves(job).catch((error) => logError(`Could not save the transcode search: ${error.message}`));
   }
   return true;
@@ -1749,6 +1990,9 @@ function launch(job, config, clients) {
       const avoidedText = avoided ? `, ${count(avoided, "torrent download")} avoided` : "";
       log(`[transcode ${id}] Checked ${count(job.checked, "group")} with ${job.apiCalls} Redacted calls (${callSummary(job)})${avoidedText}, ${elapsed}.`);
     }
+    if (["cancelled", "interrupted", "error"].includes(job.status)) {
+      await stashUnchecked(job).catch((error) => logError(`Could not keep unchecked transcode groups: ${error.message}`));
+    }
     await flushSaves(job);
     if (liveCache && job.status !== "queued" && job.status !== "running") liveCache = null;
   }));
@@ -1760,6 +2004,9 @@ export async function startTranscodeScan(input = {}, hooks = {}) {
   }
   starting = true;
   try {
+    await loadLatest();
+    const previous = latestJob();
+    if (previous && previous.cursor < (previous.queue || []).length) await stashUnchecked(previous);
     const config = await readConfig();
     if (!config.keys.redacted) throw new Error("Add a Redacted API key on the Settings page before searching for transcode opportunities.");
     const maxGroups = clampGroups(input.maxGroups);
@@ -1773,8 +2020,9 @@ export async function startTranscodeScan(input = {}, hooks = {}) {
       year: text(input.year || ""),
       maxGroups,
       background: input.background === true || input.background === "true",
-      maxApiCalls: Number(input.maxApiCalls) > 0 ? Math.round(Number(input.maxApiCalls)) : Math.max(80, maxGroups * 4),
+      maxApiCalls: clampCalls(input.maxApiCalls),
       apiCalls: 0,
+      apiCallsTotal: 0,
       apiCallsByAction: emptyCallCounts(),
       downloadsAvoided: 0,
       requestCache: {},
@@ -1784,6 +2032,12 @@ export async function startTranscodeScan(input = {}, hooks = {}) {
       total: 0,
       counts: { new: 0, open: 0, recheck: 0 },
       skippedCached: 0,
+      decidedFromBrowse: 0,
+      browsePages: 0,
+      browseGroupsSeen: 0,
+      browseNewFound: 0,
+      browseProgress: "",
+      carriedOver: 0,
       cursor: 0,
       queue: [],
       opportunities: [],
@@ -1831,10 +2085,14 @@ export async function resumeTranscodeScan(id, hooks = {}) {
     job.status = "queued";
     job.error = null;
     job.capped = false;
+    job.apiCallsTotal = Number(job.apiCallsTotal) || Number(job.apiCalls) || 0;
+    job.apiCalls = 0;
+    job.apiCallsByAction = emptyCallCounts();
     job.message = "Resuming.";
     job.finishedAt = null;
     job.controller = new AbortController();
     if (!job.listing) job.listing = blankListing();
+    else job.listing = { ...blankListing(), ...job.listing };
     hooksByJob.set(job.id, hooks);
     activeId = job.id;
     log(`[transcode ${shortId(job.id)}] Resumed after checking ${job.checked} of ${count(job.total, "group")}.`);
@@ -1854,6 +2112,7 @@ export function resetTranscodeState() {
   starting = false;
   importedLatest = false;
   writeQueue = Promise.resolve();
+  cacheWrite = Promise.resolve();
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = null;
   pendingJob = null;

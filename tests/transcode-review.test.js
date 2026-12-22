@@ -347,6 +347,38 @@ describe("transcode review", { concurrency: false }, () => {
     assert.equal(done.apiCallsByAction.download, 0);
   });
 
+  test("a checked group is saved before the run finishes", async () => {
+    await clearData();
+    const groups = {
+      1: { group: { id: 1, name: "First", year: 2020, musicInfo: { artists: [{ name: "Sample Artist" }] } }, torrents: [torrent(101)] },
+      2: { group: { id: 2, name: "Second", year: 2020, musicInfo: { artists: [{ name: "Sample Artist" }] } }, torrents: [torrent(201)] },
+    };
+    const client = new RedactedFixture({
+      seeding: [
+        { groupId: 1, torrentId: 101, format: "FLAC", encoding: "24bit Lossless" },
+        { groupId: 2, torrentId: 201, format: "FLAC", encoding: "24bit Lossless" },
+      ],
+      groups,
+    });
+    client.holdGroup = 2;
+    const started = await startTranscodeScan({ sources: ["seeding"], maxGroups: 5 }, hooks(client));
+    await waitFor(() => client.releaseHold, "The search did not reach the held group.");
+    await waitFor(async () => {
+      try {
+        const cache = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+        return cache.groups?.["1"]?.complete === true;
+      } catch {
+        return false;
+      }
+    }, "The checked group was not saved while the search was still running.");
+    const mid = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    assert.equal(mid.groups["1"].complete, true);
+    client.holdGroup = null;
+    client.releaseHold();
+    const done = await waitForTranscodeScan(started.id);
+    assert.equal(done.status, "done");
+  });
+
   test("debounced saves flush on stop, error, and finish", async () => {
     await clearData();
     const groups = {
