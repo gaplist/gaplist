@@ -359,18 +359,23 @@ fetch("/api/session")
 async function updateCompareNavigation() {
   const compareLinks = document.querySelectorAll("[data-compare-link]");
   const uploadLinks = document.querySelectorAll("[data-uploads-link]");
-  if ((!compareLinks.length && !uploadLinks.length) || location.pathname === "/login") return;
+  const transcodeLinks = document.querySelectorAll("[data-transcode-link]");
+  if ((!compareLinks.length && !uploadLinks.length && !transcodeLinks.length) || location.pathname === "/login") return;
   try {
     const response = await fetch("/api/settings");
     if (!response.ok) return;
     const settings = await response.json();
     const compareAvailable = Boolean(settings.redacted?.saved && settings.orpheus?.saved);
     const uploadsAvailable = Boolean(settings.redacted?.saved || settings.orpheus?.saved);
+    const transcodeAvailable = Boolean(settings.redacted?.saved);
     compareLinks.forEach((link) => {
       link.hidden = !compareAvailable;
     });
     uploadLinks.forEach((link) => {
       link.hidden = !uploadsAvailable;
+    });
+    transcodeLinks.forEach((link) => {
+      link.hidden = !transcodeAvailable;
     });
   } catch {
   }

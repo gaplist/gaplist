@@ -64,10 +64,20 @@ import {
   resumeUploadAudit,
   uploadAuditAvailable,
 } from "./lib/upload-audit.js";
+import {
+  startTranscodeScan,
+  latestTranscodeScan,
+  getTranscodeScan,
+  cancelTranscodeScan,
+  resumeTranscodeScan,
+  markTranscodeUploaded,
+  transcodeAvailable,
+} from "./lib/transcode.js";
 import { readConfig, saveApiKey, saveHiddenLinkServices, saveHistoryRetention, saveHideMarkedReleases, configIsWritable, formatStoredConfig, saveSetupCompleted, initializeSetupState } from "./lib/config.js";
+import { normalizeQbitUrl, testQbit } from "./lib/qbit.js";
 import { log, logError, shortId } from "./lib/log.js";
 
-const SETUP_PAGES = new Set(["/", "/index.html", "/settings", "/settings.html", "/history", "/history.html", "/lists", "/lists.html", "/compare", "/compare.html", "/uploads", "/uploads.html"]);
+const SETUP_PAGES = new Set(["/", "/index.html", "/settings", "/settings.html", "/history", "/history.html", "/lists", "/lists.html", "/compare", "/compare.html", "/uploads", "/uploads.html", "/transcode", "/transcode.html"]);
 
 function setupPostponed(req) {
   return String(req.headers.cookie || "")
@@ -146,6 +156,10 @@ async function uploadsAvailable() {
   return uploadAuditAvailable(await readConfig());
 }
 
+async function transcodePageAvailable() {
+  return transcodeAvailable(await readConfig());
+}
+
 async function pruneComparisonHistory(limit) {
   const keep = limit ?? (await historyRetention());
   if (!(await compareAvailable())) return 0;
@@ -184,6 +198,9 @@ async function settingsSummary() {
     name: "TIDAL client secret",
     saved: Boolean(config.keys.tidalClientSecret),
     source: config.sources.tidalClientSecret,
+  };
+  summary.qbit = {
+    saved: Boolean(config.keys.qbitUrl && config.keys.qbitUser && config.keys.qbitPassword),
   };
   return summary;
 }
@@ -322,7 +339,7 @@ function toCsv(rows, listName, hiddenLinkServices = []) {
     "Upload rules",
     "Link lookup",
     "Cover",
-    ...(rows.some(isCompareItem) ? ["Comparison", "Source FLAC", "Comparison result", "Destination release", "Torrent ID"] : []),
+    ...(rows.some(isCompareItem) ? ["Comparison", "Source FLAC", "Comparison result", "Destination release", "Torrent ID", "Destination", "Target group ID", "Target editions"] : []),
   ];
   const lines = [header.join(",")];
   for (const album of rows) {
@@ -369,7 +386,9 @@ function compareExportDetails(album) {
   const source = album.sourceName || "source tracker";
   const target = album.targetName || "destination tracker";
   const recheck = album.compareRecheck;
-  let result = album.destination === "missing-flac" ? `On ${target} without FLAC` : `Missing from ${target}`;
+  let result = album.destination === "add-format"
+    ? `Add Format into an existing group on ${target}`
+    : album.destination === "missing-flac" ? `On ${target} without FLAC` : `Missing from ${target}`;
   if (recheck?.status === "has-flac") result = `${target} now has FLAC`;
   else if (recheck?.status === "missing-flac") result = `On ${target} without FLAC`;
   else if (recheck?.status === "missing") result = `Missing from ${target}`;
@@ -380,12 +399,17 @@ function compareExportDetails(album) {
     result,
     destinationRelease: recheck?.targetUrl || album.targetUrl || "",
     torrentId: album.torrentId ?? "",
+    destination: album.destination || "",
+    targetGroupId: album.targetGroupId ?? "",
+    targetEditions: Array.isArray(album.targetEditions) ? album.targetEditions.join(" | ") : "",
   };
 }
 
 function compareExportCells(album) {
   const details = compareExportDetails(album);
-  return details ? [details.comparison, details.sourceFlac, details.result, details.destinationRelease, details.torrentId] : ["", "", "", "", ""];
+  return details
+    ? [details.comparison, details.sourceFlac, details.result, details.destinationRelease, details.torrentId, details.destination, details.targetGroupId, details.targetEditions]
+    : ["", "", "", "", "", "", "", ""];
 }
 
 function showNavigationLink(html, attribute) {
@@ -397,6 +421,7 @@ async function renderNavigation(html) {
   try {
     if (await compareAvailable()) page = showNavigationLink(page, "data-compare-link");
     if (await uploadsAvailable()) page = showNavigationLink(page, "data-uploads-link");
+    if (await transcodePageAvailable()) page = showNavigationLink(page, "data-transcode-link");
   } catch {
   }
   if (passwordEnabled()) page = showNavigationLink(page, "data-logout");
@@ -446,6 +471,8 @@ async function serveStatic(req, res, pathname) {
               ? "compare.html"
             : pathname === "/uploads"
               ? "uploads.html"
+            : pathname === "/transcode"
+              ? "transcode.html"
           : pathname === "/setup"
             ? "setup.html"
           : pathname.replace(/^\/+/, "");
@@ -597,6 +624,38 @@ async function handleApi(req, res, url) {
       await saveApiKey("tidalClientId", clientId);
       await saveApiKey("tidalClientSecret", clientSecret);
     }
+
+    if (body.clear_qbit) {
+      await saveApiKey("qbitUrl", "");
+      await saveApiKey("qbitUser", "");
+      await saveApiKey("qbitPassword", "");
+    }
+    const qbitUrlInput = typeof body.qbitUrl === "string" ? body.qbitUrl.trim() : "";
+    const qbitUserInput = typeof body.qbitUser === "string" ? body.qbitUser.trim() : "";
+    const qbitPasswordInput = typeof body.qbitPassword === "string" ? body.qbitPassword.trim() : "";
+    if (qbitUrlInput || qbitUserInput || qbitPasswordInput) {
+      const current = await readConfig();
+      const qbitUrl = qbitUrlInput || current.keys.qbitUrl;
+      const qbitUser = qbitUserInput || current.keys.qbitUser;
+      const qbitPassword = qbitPasswordInput || current.keys.qbitPassword;
+      if (!qbitUrl || !qbitUser || !qbitPassword) {
+        return sendJson(res, 400, { error: "Enter the qBittorrent address, username, and password." });
+      }
+      let origin;
+      try {
+        origin = normalizeQbitUrl(qbitUrl);
+      } catch (error) {
+        return sendJson(res, 400, { error: error.message });
+      }
+      try {
+        await testQbit({ qbitUrl: origin, qbitUser, qbitPassword });
+      } catch (error) {
+        return sendJson(res, 400, { error: `qBittorrent was not saved. ${error.message}` });
+      }
+      await saveApiKey("qbitUrl", origin);
+      await saveApiKey("qbitUser", qbitUser);
+      await saveApiKey("qbitPassword", qbitPassword);
+    }
     return sendJson(res, 200, await settingsSummary());
   }
 
@@ -608,6 +667,22 @@ async function handleApi(req, res, url) {
       if (!token) return sendJson(res, 400, { ok: false, error: "No Discogs token is saved." });
       try {
         return sendJson(res, 200, await checkDiscogsToken(token));
+      } catch (error) {
+        return sendJson(res, 400, { ok: false, error: error.message });
+      }
+    }
+    if (body.tracker === "qbit") {
+      const config = await readConfig();
+      const qbitUrl = String(body.qbitUrl || "").trim() || config.keys.qbitUrl;
+      const qbitUser = String(body.qbitUser || "").trim() || config.keys.qbitUser;
+      const qbitPassword = String(body.qbitPassword || "").trim() || config.keys.qbitPassword;
+      if (!qbitUrl || !qbitUser || !qbitPassword) {
+        return sendJson(res, 400, { ok: false, error: "Enter the qBittorrent address, username, and password." });
+      }
+      try {
+        const origin = normalizeQbitUrl(qbitUrl);
+        await testQbit({ qbitUrl: origin, qbitUser, qbitPassword });
+        return sendJson(res, 200, { ok: true });
       } catch (error) {
         return sendJson(res, 400, { ok: false, error: error.message });
       }
@@ -1031,6 +1106,47 @@ async function handleApi(req, res, url) {
       }
     }
     if (!uploadMatch[2] && req.method === "GET") return sendJson(res, 200, audit);
+  }
+
+  if (pathname === "/api/transcode/latest" && req.method === "GET") {
+    return sendJson(res, 200, { scan: await latestTranscodeScan() });
+  }
+
+  if (pathname === "/api/transcode" && req.method === "POST") {
+    const body = await readBody(req);
+    try {
+      return sendJson(res, 202, await startTranscodeScan(body));
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
+  if (pathname === "/api/transcode/uploaded" && req.method === "POST") {
+    const body = await readBody(req);
+    try {
+      const scan = await markTranscodeUploaded(body.sourceTorrentId, body.uploadedTorrentId);
+      return sendJson(res, 200, scan || { opportunities: [], excluded: [] });
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
+  const transcodeMatch = pathname.match(/^\/api\/transcode\/([a-f0-9-]+)(\/cancel|\/resume)?$/);
+  if (transcodeMatch) {
+    const scan = await getTranscodeScan(transcodeMatch[1]);
+    if (!scan) return sendJson(res, 404, { error: "That transcode search was not found." });
+    if (transcodeMatch[2] === "/cancel" && req.method === "POST") {
+      cancelTranscodeScan(transcodeMatch[1]);
+      return sendJson(res, 200, await getTranscodeScan(transcodeMatch[1]));
+    }
+    if (transcodeMatch[2] === "/resume" && req.method === "POST") {
+      try {
+        return sendJson(res, 202, await resumeTranscodeScan(transcodeMatch[1]));
+      } catch (error) {
+        return sendJson(res, 400, { error: error.message });
+      }
+    }
+    if (!transcodeMatch[2] && req.method === "GET") return sendJson(res, 200, scan);
   }
 
   const compareMatch = pathname.match(/^\/api\/compare\/([a-f0-9-]+)(\/cancel)?$/);

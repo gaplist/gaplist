@@ -86,6 +86,16 @@ const COMMENTS = {
   ],
   orpheusApiKey: ["// Orpheus API token."],
   dicSessionCookie: ["// DIC session cookie: the value of the cookie named session."],
+  qbitUrl: [
+    "/*",
+    " * qBittorrent",
+    " *",
+    " * Optional. Used by Transcode to confirm a seeding torrent's files are in the client.",
+    " * The password stays in this file, the same way as the other keys.",
+    " */",
+    "",
+    "// WebUI address, such as http://127.0.0.1:8080",
+  ],
   discogsToken: [
     "/*",
     " * Release link sources",
@@ -138,6 +148,9 @@ const ORDER = [
   "discogsToken",
   "tidalClientId",
   "tidalClientSecret",
+  "qbitUrl",
+  "qbitUser",
+  "qbitPassword",
   "hiddenLinkServices",
   "historyRetention",
   "hideMarkedReleases",
@@ -152,7 +165,7 @@ export function formatConfig(config) {
     if (comments) {
       if (index > 0) lines.push("");
       for (const comment of comments) lines.push(comment ? `  ${comment}` : "");
-    } else if (index > 0 && key !== "tidalClientSecret") {
+    } else if (index > 0 && key !== "tidalClientSecret" && key !== "qbitUser" && key !== "qbitPassword") {
       lines.push("");
     }
     const comma = index < keys.length - 1 ? "," : "";

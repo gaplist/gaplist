@@ -679,6 +679,135 @@ test("the same track count and size is a review when the title does not match", 
   assert.ok(match.evidence.includes("same track count and size"));
 });
 
+test("Thirst by Reid Willis matches Thirst - EP when both releases are EPs", () => {
+  const source = {
+    artist: "Reid Willis",
+    title: "Thirst",
+    year: 2018,
+    media: "WEB",
+    releaseType: "EP",
+    fileCount: 4,
+    size: 80_000_000,
+  };
+  const editions = [{ label: "", media: "WEB", year: 2018, catalogueNumber: "", fileCount: 4, size: 82_000_000 }];
+  for (const title of ["Thirst - EP", "Thirst EP", "Thirst (EP)", "Thirst [EP]"]) {
+    const match = findBestMatch(source, [{
+      groupId: 44,
+      artist: "Reid Willis",
+      title,
+      year: 2018,
+      releaseType: 5,
+      editions,
+    }], 88);
+    assert.equal(match?.matched, true, title);
+    assert.equal(match.group.groupId, 44);
+    assert.equal(match.group.title, title);
+  }
+  const single = findBestMatch(
+    { ...source, title: "Thirst", releaseType: "Single" },
+    [{
+      artist: "Reid Willis",
+      title: "Thirst - Single",
+      year: 2018,
+      releaseType: "Single",
+      editions,
+    }],
+    88,
+  );
+  assert.equal(single?.matched, true);
+  const parenthetical = findBestMatch(
+    { ...source, releaseType: "Single" },
+    [{ artist: "Reid Willis", title: "Thirst (Single)", year: 2018, releaseType: 9, editions }],
+    88,
+  );
+  assert.equal(parenthetical?.matched, true);
+
+  const album = findBestMatch(
+    { ...source, releaseType: "Album" },
+    [{ artist: "Reid Willis", title: "Thirst - EP", year: 2018, releaseType: "EP", editions: [{ media: "WEB", year: 2018 }] }],
+    88,
+  );
+  assert.notEqual(album?.matched, true);
+});
+
+test("Thirst against Thirst (Deluxe) with a different track count is a review", () => {
+  for (const title of ["Thirst (Deluxe)", "Thirst (Deluxe Edition)", "Thirst (Bonus Track Version)"]) {
+    const match = findBestMatch({
+      artist: "Reid Willis",
+      title: "Thirst",
+      year: 2018,
+      media: "WEB",
+      releaseType: "EP",
+      fileCount: 4,
+      size: 80_000_000,
+    }, [{
+      artist: "Reid Willis",
+      title,
+      year: 2018,
+      releaseType: "EP",
+      editions: [{ label: "", media: "WEB", year: 2018, fileCount: 7, size: 140_000_000 }],
+    }], 88);
+    assert.equal(match?.review, true, title);
+    assert.notEqual(match?.matched, true, title);
+    assert.ok(match.evidence.includes("different edition"), title);
+    assert.equal(match.group.title, title);
+  }
+  for (const title of ["Thirst (Expanded Edition)", "Thirst (Remastered)", "Thirst (Remastered 2018)"]) {
+    const match = findBestMatch({
+      artist: "Reid Willis",
+      title: "Thirst",
+      year: 2018,
+      media: "WEB",
+      releaseType: "EP",
+    }, [{
+      artist: "Reid Willis",
+      title,
+      year: 2018,
+      releaseType: 5,
+      editions: [{ label: "", media: "WEB", year: 2018 }],
+    }], 88);
+    assert.equal(match?.matched, true, title);
+    assert.equal(match.group.title, title);
+  }
+});
+
+test("Home does not match Home - EP by a different artist", () => {
+  const match = findBestMatch({
+    artist: "Reid Willis",
+    title: "Home",
+    year: 2018,
+    media: "WEB",
+  }, [{
+    artist: "Someone Else",
+    title: "Home - EP",
+    year: 2018,
+    releaseType: "EP",
+    editions: [{ label: "", media: "WEB", year: 2018, fileCount: 1, size: 20_000_000 }],
+  }], 88);
+  assert.notEqual(match?.matched, true);
+  assert.notEqual(match?.review, true);
+});
+
+test("the same track count and size is a review when the edition has no label", () => {
+  const match = findBestMatch({
+    artist: "Reid Willis",
+    title: "Thirst",
+    year: 2018,
+    media: "WEB",
+    releaseType: "Album",
+    fileCount: 4,
+    size: 80_000_000,
+  }, [{
+    artist: "Reid Willis",
+    title: "Another Record",
+    year: 2018,
+    editions: [{ label: "", media: "WEB", year: 2018, catalogueNumber: "", fileCount: 4, size: 83_000_000 }],
+  }], 88);
+  assert.equal(match?.review, true);
+  assert.notEqual(match?.matched, true);
+  assert.ok(match.evidence.includes("same track count and size"));
+});
+
 test("same artist and year with a different track count and size is not a match", () => {
   const match = findBestMatch({
     artist: "Yair Dalal",

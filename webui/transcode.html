@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Transcode opportunities · Gaplist</title>
+  <link rel="stylesheet" href="/styles.css?v=transcode-2" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" title="Back to Discover">
+      <span class="disc" aria-hidden="true"></span>
+      <span>
+        <h1>Gaplist</h1>
+        <span class="brand-subtitle">Transcode opportunities</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Discover</a>
+      <a href="/compare" data-compare-link hidden>Compare</a>
+      <a href="/uploads" data-uploads-link hidden>Uploads</a>
+      <a href="/transcode" class="active" aria-current="page" data-transcode-link hidden>Transcode</a>
+      <a href="/lists">Lists</a>
+      <a href="/history">History</a>
+      <a href="/settings">Settings</a>
+      <a href="/login" data-logout hidden>Log out</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel controls" id="transcode-controls" aria-labelledby="transcode-title">
+      <div class="controls-head">
+        <h2 id="transcode-title">Transcode opportunities</h2>
+      </div>
+      <p class="compare-intro">24-bit FLAC editions on Redacted that have no 16-bit FLAC of the same media, year, label, catalogue number, and edition title. Copy a torrent ID into caesura, make the 16-bit, and upload it yourself. This page only reads Redacted.</p>
+      <form id="transcode-form" autocomplete="off">
+        <div class="field inline-options">
+          <span>Source</span>
+          <div class="choices">
+            <label><input type="checkbox" name="source" value="seeding" checked /> My seeding torrents</label>
+            <label><input type="checkbox" name="source" value="browse" /> Browse</label>
+          </div>
+        </div>
+        <div class="grid search-grid" id="transcode-browse" hidden>
+          <label class="field">
+            <span>Media</span>
+            <select name="media" id="transcode-media">
+              <option value="">Any</option>
+              <option>CD</option>
+              <option>WEB</option>
+              <option>Vinyl</option>
+              <option>SACD</option>
+              <option>DVD</option>
+              <option>Cassette</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Year</span>
+            <input name="year" id="transcode-year" inputmode="numeric" placeholder="Any" />
+          </label>
+        </div>
+        <label class="field">
+          <span>New groups this run</span>
+          <input name="maxGroups" id="transcode-max" type="number" min="1" max="100" value="40" />
+        </label>
+        <div class="actions">
+          <div class="action-buttons">
+            <button id="transcode-start" class="primary" type="submit">Find opportunities</button>
+            <button id="transcode-resume" class="secondary" type="button" hidden>Resume</button>
+            <button id="transcode-stop" class="secondary" type="button" hidden>Stop</button>
+          </div>
+        </div>
+        <p class="disclaimer search-disclaimer">44.1, 88.2, and 176.4 kHz convert to 44.1 kHz. 48, 96, and 192 kHz convert to 48 kHz. The folder name is the one caesura would use. Vinyl stays on the list, with a reminder to check for clicks and pops. Open candidates are checked again next time, including an edition whose 16-bit was removed. Other decided groups are skipped.</p>
+        <p class="error start-error" id="transcode-error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section class="panel progress-panel" id="transcode-progress" hidden aria-live="polite">
+      <div class="progress-head">
+        <strong id="transcode-message">Working…</strong>
+        <span id="transcode-count"></span>
+      </div>
+      <div class="bar"><div id="transcode-bar"></div></div>
+    </section>
+
+    <section class="panel results-panel" id="transcode-results" hidden aria-labelledby="transcode-results-title">
+      <div class="results-head">
+        <h2 id="transcode-results-title">Opportunities</h2>
+        <button type="button" class="secondary" id="transcode-copy-all">Copy torrent IDs</button>
+      </div>
+      <p class="note" id="transcode-summary"></p>
+      <div id="transcode-items" class="results list-view"></div>
+      <p id="transcode-empty" class="empty" hidden>No 24-bit edition in this run still needs a 16-bit FLAC.</p>
+      <details id="transcode-excluded" hidden>
+        <summary id="transcode-excluded-summary">Excluded</summary>
+        <div id="transcode-excluded-items" class="results list-view"></div>
+      </details>
+    </section>
+  </main>
+
+  <script src="/dialog.js"></script>
+  <script src="/transcode.js?v=transcode-2"></script>
+</body>
+</html>

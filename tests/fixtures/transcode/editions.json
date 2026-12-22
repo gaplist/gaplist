@@ -1,0 +1,134 @@
+{
+  "only24": {
+    "group": {
+      "id": 1,
+      "name": "Only Twenty Four",
+      "year": 2020,
+      "recordLabel": "Sample",
+      "catalogueNumber": "SP-01",
+      "musicInfo": { "artists": [{ "name": "Sample Artist" }] }
+    },
+    "torrents": [
+      {
+        "id": 101,
+        "media": "CD",
+        "format": "FLAC",
+        "encoding": "24bit Lossless",
+        "remasterYear": 2020,
+        "remasterTitle": "",
+        "remasterRecordLabel": "Sample",
+        "remasterCatalogueNumber": "SP-01",
+        "description": "Recorded at 24bit/96kHz.",
+        "filePath": "Sample Artist - Only Twenty Four (2020) [CD 24bit Lossless]",
+        "fileList": "01 First.flac{{{1000}}}|||02 Second.flac{{{1000}}}",
+        "reported": false,
+        "trumpable": false,
+        "lossyMaster": false,
+        "lossyWeb": false
+      }
+    ]
+  },
+  "has16": {
+    "group": {
+      "id": 2,
+      "name": "Already Sixteen",
+      "year": 2018,
+      "recordLabel": "Sample",
+      "catalogueNumber": "SP-02",
+      "musicInfo": { "artists": [{ "name": "Sample Artist" }] }
+    },
+    "torrents": [
+      {
+        "id": 201,
+        "media": "CD",
+        "format": "FLAC",
+        "encoding": "24bit Lossless",
+        "remasterYear": 2018,
+        "remasterTitle": "Deluxe",
+        "remasterRecordLabel": "Sample",
+        "remasterCatalogueNumber": "SP-02",
+        "description": "24-bit 96 kHz",
+        "filePath": "Already Sixteen",
+        "fileList": "01 Track.flac{{{1000}}}"
+      },
+      {
+        "id": 202,
+        "media": "CD",
+        "format": "FLAC",
+        "encoding": "Lossless",
+        "remasterYear": 2018,
+        "remasterTitle": "Deluxe",
+        "remasterRecordLabel": "Sample",
+        "remasterCatalogueNumber": "SP-02",
+        "filePath": "Already Sixteen 16",
+        "fileList": "01 Track.flac{{{1000}}}"
+      }
+    ]
+  },
+  "otherEdition": {
+    "group": {
+      "id": 3,
+      "name": "Other Pressing",
+      "year": 1999,
+      "recordLabel": "Sample",
+      "catalogueNumber": "SP-03",
+      "musicInfo": { "artists": [{ "name": "Sample Artist" }] }
+    },
+    "torrents": [
+      {
+        "id": 301,
+        "media": "CD",
+        "format": "FLAC",
+        "encoding": "24bit Lossless",
+        "remasterYear": 2011,
+        "remasterTitle": "Remaster",
+        "remasterRecordLabel": "Later Label",
+        "remasterCatalogueNumber": "LL-11",
+        "description": "88.2 kHz",
+        "filePath": "Other Pressing [CD]",
+        "fileList": "01 Track.flac{{{1000}}}"
+      },
+      {
+        "id": 302,
+        "media": "WEB",
+        "format": "FLAC",
+        "encoding": "Lossless",
+        "remasterYear": 1999,
+        "remasterTitle": "",
+        "remasterRecordLabel": "Sample",
+        "remasterCatalogueNumber": "SP-03",
+        "filePath": "Other Pressing [WEB]",
+        "fileList": "01 Track.flac{{{1000}}}"
+      }
+    ]
+  },
+  "lossyMaster": {
+    "group": {
+      "id": 4,
+      "name": "Lossy Source",
+      "year": 2021,
+      "recordLabel": "Sample",
+      "catalogueNumber": "SP-04",
+      "musicInfo": { "artists": [{ "name": "Sample Artist" }] }
+    },
+    "torrents": [
+      {
+        "id": 401,
+        "media": "WEB",
+        "format": "FLAC",
+        "encoding": "24bit Lossless",
+        "remasterYear": 2021,
+        "remasterTitle": "",
+        "remasterRecordLabel": "Sample",
+        "remasterCatalogueNumber": "SP-04",
+        "description": "192 kHz",
+        "filePath": "Lossy Source",
+        "fileList": "01 Track.flac{{{1000}}}",
+        "lossyMaster": true,
+        "lossyWeb": false,
+        "reported": false,
+        "trumpable": false
+      }
+    ]
+  }
+}

@@ -15,6 +15,8 @@ function reviewItem(item) {
 
 export function comparisonActionAllowed(item) {
   if (!item || item.hidden || item.uploadBlocked || !item.torrentId) return false;
+  if (item.destination === "add-format") return false;
+  if (typeof item.reason === "string" && item.reason.includes("Add Format into group")) return false;
   if (item.matched || item.destination === "matched" || item.present) return false;
   if (reviewItem(item) && !item.notDuplicate) return false;
   return true;
@@ -164,6 +166,11 @@ export function createZip(files) {
   end.writeUInt16LE(0, 20);
 
   return Buffer.concat([...localParts, ...centralParts, end]);
+}
+
+export async function readTorrentBytes(client, torrentId, signal) {
+  const torrent = await fetchTorrent(client, torrentId, signal);
+  return torrent.data;
 }
 
 async function fetchTorrent(client, torrentId, signal) {

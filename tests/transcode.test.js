@@ -1,0 +1,415 @@
+import test, { describe } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+const root = await fs.mkdtemp(path.join(os.tmpdir(), "gaplist-transcode-"));
+process.env.GAPLIST_DATA = path.join(root, "data");
+process.env.GAPLIST_CONFIG = path.join(root, "config.json");
+await fs.writeFile(process.env.GAPLIST_CONFIG, JSON.stringify({
+  setupCompleted: true,
+  redactedApiKey: "fixture-redacted",
+}));
+
+const fixture = JSON.parse(await fs.readFile(new URL("./fixtures/transcode/editions.json", import.meta.url), "utf8"));
+
+const {
+  assessTranscode,
+  formatSampleRate,
+  officialSixteenBitWarning,
+  torrentIdsToCopy,
+  startTranscodeScan,
+  waitForTranscodeScan,
+  cancelTranscodeScan,
+  resumeTranscodeScan,
+  markTranscodeUploaded,
+  resetTranscodeState,
+} = await import("../src/gaplist/lib/transcode.js");
+const { caesuraPaths } = await import("../src/gaplist/lib/caesura-name.js");
+
+function longFlacName(group, torrent, length) {
+  const folder = caesuraPaths(group, { ...torrent, fileList: "a.flac{{{1}}}" }).folder;
+  const stem = "a".repeat(length - [...folder].length - 1 - ".flac".length);
+  return `${stem}.flac`;
+}
+
+function groupOf(entry) {
+  return { group: entry.group, torrents: entry.torrents };
+}
+
+test("a 24-bit edition with no 16-bit FLAC is shown, with its sample rate", () => {
+  const entry = fixture.only24;
+  const decision = assessTranscode(entry.group, entry.torrents[0], entry.torrents);
+  assert.equal(decision.show, true);
+  assert.deepEqual(decision.reasons, []);
+  assert.equal(decision.sampleRate.khz, 96);
+  assert.equal(decision.sampleRate.targetKhz, 48);
+  assert.equal(formatSampleRate(decision.sampleRate), "96 kHz, converts to 48 kHz");
+});
+
+test("an edition that already has a 16-bit FLAC is hidden", () => {
+  const entry = fixture.has16;
+  const decision = assessTranscode(entry.group, entry.torrents[0], entry.torrents);
+  assert.equal(decision.show, false);
+  assert.match(decision.reasons.join(" "), /already has a 16-bit FLAC/);
+});
+
+test("a 16-bit FLAC on another edition of the same group still leaves the 24-bit edition", () => {
+  const entry = fixture.otherEdition;
+  const decision = assessTranscode(entry.group, entry.torrents[0], entry.torrents);
+  assert.equal(decision.show, true);
+  assert.equal(decision.sampleRate.khz, 88.2);
+  assert.equal(decision.sampleRate.targetKhz, 44.1);
+});
+
+test("a lossy-master 24-bit is hidden with a reason", () => {
+  const entry = fixture.lossyMaster;
+  const decision = assessTranscode(entry.group, entry.torrents[0], entry.torrents);
+  assert.equal(decision.show, false);
+  assert.match(decision.reasons.join(" "), /Lossy master/);
+});
+
+test("a caesura path longer than 180 characters is hidden, and 180 is kept", () => {
+  const group = {
+    id: 5,
+    name: "Long Path",
+    year: 2001,
+    recordLabel: "Sample",
+    catalogueNumber: "SP-05",
+    musicInfo: { artists: [{ name: "Sample Artist" }] },
+  };
+  const base = {
+    id: 501,
+    media: "CD",
+    format: "FLAC",
+    encoding: "24bit Lossless",
+    remasterYear: 2001,
+    remasterTitle: "",
+    remasterRecordLabel: "Sample",
+    remasterCatalogueNumber: "SP-05",
+  };
+  const over = { ...base, fileList: `${longFlacName(group, base, 181)}{{{1000}}}` };
+  const exact = { ...base, fileList: `${longFlacName(group, base, 180)}{{{1000}}}` };
+  const tooLong = assessTranscode(group, over, [over]);
+  const allowed = assessTranscode(group, exact, [exact]);
+  assert.equal(tooLong.show, false);
+  assert.match(tooLong.reasons.join(" "), /181 characters/);
+  assert.equal(allowed.show, true);
+  assert.equal(allowed.conversion.longestLength, 180);
+  assert.equal(allowed.conversion.folder, "Sample Artist - Long Path [2001] [CD FLAC]");
+});
+
+test("sample rates convert in integer steps, and a store 16-bit is only a WEB warning", () => {
+  const rates = [
+    ["44.1 kHz", 44.1, 44.1],
+    ["48kHz", 48, 48],
+    ["192 kHz", 192, 48],
+  ];
+  for (const [description, khz, target] of rates) {
+    const info = assessTranscode({ year: 2020 }, {
+      format: "FLAC",
+      encoding: "24bit Lossless",
+      media: "CD",
+      description,
+      filePath: "Short",
+      fileList: "01.flac{{{10}}}",
+    }, []).sampleRate;
+    assert.equal(info.khz, khz);
+    assert.equal(info.targetKhz, target);
+  }
+  assert.equal(officialSixteenBitWarning("CD", [{ store: "Qobuz", sixteenBit: true }]), "");
+  assert.match(officialSixteenBitWarning("WEB", [{ store: "Qobuz", sixteenBit: true }]), /official 16-bit might trump/);
+  assert.deepEqual(torrentIdsToCopy([
+    { torrentId: 101 },
+    { torrentId: 401, blocked: true },
+    { torrentId: "" },
+  ]), ["101"]);
+});
+
+function hooks(client, extra = {}) {
+  return {
+    clients: { redacted: client },
+    generatedContent: extra.generatedContent || (async () => ({ matched: false })),
+    lookupOfficialSixteenBit: extra.lookupOfficialSixteenBit || (async () => []),
+  };
+}
+
+class RedactedFixture {
+  constructor({ seeding = [], groups = {}, browse = [], requests = [] } = {}) {
+    this.seeding = seeding;
+    this.groups = groups;
+    this.browse = browse;
+    this.requests = requests;
+    this.calls = [];
+    this.holdGroup = null;
+    this.releaseHold = null;
+    this.tracker = { id: "redacted", name: "Redacted", baseUrl: "https://redacted.sh" };
+  }
+
+  async request(params, signal) {
+    this.calls.push({ ...params });
+    if (!["index", "user_torrents", "torrentgroup", "browse", "requests", "comments"].includes(params.action)) {
+      throw new Error(`Unexpected action ${params.action}`);
+    }
+    if (params.action === "comments") return { comments: [] };
+    if (params.action === "index") return { id: 7 };
+    if (params.action === "user_torrents") {
+      assert.equal(params.type, "seeding");
+      return { seeding: this.seeding, total: this.seeding.length };
+    }
+    if (params.action === "browse") return { results: this.browse };
+    if (params.action === "requests") return { results: this.requests };
+    if (this.holdGroup && String(params.id) === String(this.holdGroup)) {
+      await new Promise((resolve, reject) => {
+        this.releaseHold = resolve;
+        signal?.addEventListener("abort", () => {
+          reject(Object.assign(new Error("Transcode search stopped."), { name: "AbortError" }));
+        }, { once: true });
+      });
+    }
+    const found = this.groups[String(params.id)];
+    if (!found) throw new Error(`No group ${params.id}`);
+    return found;
+  }
+}
+
+async function clearData() {
+  resetTranscodeState();
+  await fs.rm(process.env.GAPLIST_DATA, { recursive: true, force: true });
+}
+
+describe("transcode search jobs", { concurrency: false }, () => {
+  test("seeding search keeps the five fixture outcomes and skips checked groups next time", async () => {
+    await clearData();
+    const entries = [fixture.only24, fixture.has16, fixture.otherEdition, fixture.lossyMaster];
+    const longGroupBase = {
+      group: { id: 5, name: "Long Path", year: 2001, recordLabel: "Sample", catalogueNumber: "SP-05", musicInfo: { artists: [{ name: "Sample Artist" }] } },
+      torrents: [{
+        id: 501,
+        media: "CD",
+        format: "FLAC",
+        encoding: "24bit Lossless",
+        remasterYear: 2001,
+        remasterTitle: "",
+        remasterRecordLabel: "Sample",
+        remasterCatalogueNumber: "SP-05",
+      }],
+    };
+    longGroupBase.torrents[0].fileList = `${longFlacName(longGroupBase.group, longGroupBase.torrents[0], 181)}{{{1000}}}`;
+    const longGroup = longGroupBase;
+    const all = [...entries.map(groupOf), longGroup];
+    const groups = Object.fromEntries(all.map((entry) => [String(entry.group.id), entry]));
+    const client = new RedactedFixture({
+      seeding: all.map((entry) => ({
+        groupId: entry.group.id,
+        torrentId: entry.torrents[0].id,
+        format: "FLAC",
+        encoding: "24bit Lossless",
+      })),
+      groups,
+      requests: [{
+        requestId: 55,
+        title: "Only Twenty Four",
+        categoryId: 1,
+        year: 2020,
+        bounty: 1024 ** 3,
+        formatList: ["FLAC"],
+        bitrateList: ["Lossless"],
+        mediaList: ["CD"],
+        artists: [[{ name: "Sample Artist" }]],
+      }],
+    });
+    const started = await startTranscodeScan({ sources: ["seeding"], maxGroups: 10 }, hooks(client));
+    const done = await waitForTranscodeScan(started.id);
+    assert.equal(done.status, "done");
+    assert.deepEqual(done.opportunities.map((item) => item.torrentId).sort(), [101, 301]);
+    const shown = done.opportunities.find((item) => item.torrentId === 101);
+    assert.equal(shown.seeding, true);
+    assert.equal(shown.sampleRateText, "96 kHz, converts to 48 kHz");
+    assert.equal(shown.targetText, "16-bit at 48 kHz");
+    assert.equal(shown.folder, "Sample Artist - Only Twenty Four [2020] [CD FLAC]");
+    assert.equal(shown.longestPath, "Sample Artist - Only Twenty Four [2020] [CD FLAC]/02 Second.flac");
+    assert.equal(shown.openRequests.length, 1);
+    assert.equal(shown.openRequests[0].requestId, 55);
+    assert.equal(done.opportunities.find((item) => item.torrentId === 301).sampleRate.khz, 88.2);
+    assert.equal(done.opportunities.find((item) => item.torrentId === 301).folder, "Sample Artist - Other Pressing (Remaster) [2011] [CD FLAC]");
+    const hidden = Object.fromEntries(done.excluded.map((item) => [item.torrentId, item.reasons.join(" ")]));
+    assert.match(hidden[201], /16-bit FLAC/);
+    assert.match(hidden[401], /Lossy master/);
+    assert.match(hidden[501], /181 characters/);
+    assert.deepEqual(done.copyTorrentIds.sort(), ["101", "301"]);
+    assert.equal(client.calls.some((call) => call.action === "better"), false);
+
+    const groupCalls = client.calls.filter((call) => call.action === "torrentgroup").length;
+    const again = await startTranscodeScan({ sources: ["seeding"], maxGroups: 10 }, hooks(client));
+    const second = await waitForTranscodeScan(again.id);
+    assert.equal(client.calls.filter((call) => call.action === "torrentgroup").length, groupCalls + 3);
+    assert.equal(second.skippedCached, 2);
+    assert.deepEqual(second.opportunities.map((item) => item.torrentId).sort(), [101, 301]);
+    assert.deepEqual(second.copyTorrentIds.sort(), ["101", "301"]);
+  });
+
+  test("browse reads newest and random 24-bit FLAC pages and does not call better", async () => {
+    await clearData();
+    const client = new RedactedFixture({
+      browse: [{ groupId: 1, groupName: "Only Twenty Four" }],
+      groups: { 1: groupOf(fixture.only24) },
+    });
+    const started = await startTranscodeScan({
+      sources: ["browse"],
+      media: "CD",
+      year: "2020",
+      maxGroups: 5,
+    }, hooks(client, {
+      lookupOfficialSixteenBit: async () => [{ store: "Qobuz", sixteenBit: true }],
+    }));
+    const done = await waitForTranscodeScan(started.id);
+    assert.equal(done.status, "done");
+    assert.equal(done.opportunities[0].torrentId, 101);
+    assert.equal(done.opportunities[0].seeding, null);
+    assert.equal(done.opportunities[0].warnings.length, 0);
+    const browseCalls = client.calls.filter((call) => call.action === "browse");
+    assert.deepEqual(browseCalls.map((call) => call.order_by), ["time", "random"]);
+    assert.equal(browseCalls[0].format, "FLAC");
+    assert.equal(browseCalls[0].encoding, "24bit Lossless");
+    assert.equal(browseCalls[0].media, "CD");
+    assert.equal(browseCalls[0].year, "2020");
+    assert.equal(client.calls.some((call) => call.action === "user_torrents" || call.action === "better"), false);
+  });
+
+  test("upload blocks and generated matches stay out of the copied ids", async () => {
+    await clearData();
+    const blocked = {
+      group: { id: 9, name: "Spam", year: 2020, recordLabel: "Sample", catalogueNumber: "SP-09", musicInfo: { artists: [{ name: "Paul_DVR" }] } },
+      torrents: [{
+        id: 901,
+        media: "CD",
+        format: "FLAC",
+        encoding: "24bit Lossless",
+        remasterYear: 2020,
+        filePath: "Spam",
+        fileList: "01.flac{{{10}}}",
+      }],
+    };
+    const generated = {
+      group: { id: 10, name: "Generated Piece", year: 2024, recordLabel: "Sample", catalogueNumber: "SP-10", musicInfo: { artists: [{ name: "Sample Artist" }] } },
+      torrents: [{
+        id: 1001,
+        media: "WEB",
+        format: "FLAC",
+        encoding: "24bit Lossless",
+        remasterYear: 2024,
+        description: "https://sample.bandcamp.com/album/generated-piece",
+        filePath: "Generated",
+        fileList: "01.flac{{{10}}}",
+      }],
+    };
+    const client = new RedactedFixture({
+      seeding: [
+        { groupId: 9, torrentId: 901, format: "FLAC", encoding: "24bit Lossless" },
+        { groupId: 10, torrentId: 1001, format: "FLAC", encoding: "24bit Lossless" },
+      ],
+      groups: { 9: blocked, 10: generated },
+    });
+    const started = await startTranscodeScan({ sources: ["seeding"] }, hooks(client, {
+      generatedContent: async (album) => ({ matched: album.title === "Generated Piece", quote: "made with AI" }),
+      lookupOfficialSixteenBit: async () => [{ store: "Deezer", sixteenBit: true }],
+    }));
+    const done = await waitForTranscodeScan(started.id);
+    assert.deepEqual(done.opportunities, []);
+    assert.deepEqual(done.copyTorrentIds, []);
+    const reasons = Object.fromEntries(done.excluded.map((item) => [item.torrentId, item.reasons.join(" ")]));
+    assert.match(reasons[901], /Do Not Upload/);
+    assert.match(reasons[1001], /generated/);
+  });
+
+  test("a WEB store that sells 16-bit adds a warning and leaves the row", async () => {
+    await clearData();
+    const web = structuredClone(fixture.only24);
+    web.group.id = 11;
+    web.torrents[0].id = 1101;
+    web.torrents[0].media = "WEB";
+    const client = new RedactedFixture({
+      seeding: [{ groupId: 11, torrentId: 1101, format: "FLAC", encoding: "24bit Lossless" }],
+      groups: { 11: groupOf(web) },
+    });
+    const started = await startTranscodeScan({ sources: ["seeding"] }, hooks(client, {
+      lookupOfficialSixteenBit: async () => [{ store: "Qobuz", sixteenBit: true }],
+    }));
+    const done = await waitForTranscodeScan(started.id);
+    assert.equal(done.opportunities.length, 1);
+    assert.match(done.opportunities[0].warnings.join(" "), /Qobuz sells a 16-bit/);
+    assert.deepEqual(done.copyTorrentIds, ["1101"]);
+  });
+
+  test("cancel stops the search and resume finishes the remaining groups", async () => {
+    await clearData();
+    const client = new RedactedFixture({
+      seeding: [
+        { groupId: 1, torrentId: 101, format: "FLAC", encoding: "24bit Lossless" },
+        { groupId: 3, torrentId: 301, format: "FLAC", encoding: "24bit Lossless" },
+      ],
+      groups: { 1: groupOf(fixture.only24), 3: groupOf(fixture.otherEdition) },
+    });
+    client.holdGroup = 3;
+    const started = await startTranscodeScan({ sources: ["seeding"], maxGroups: 5 }, hooks(client));
+    const sawHold = await new Promise((resolve, reject) => {
+      const timer = setInterval(() => {
+        if (client.releaseHold && client.calls.some((call) => call.action === "torrentgroup" && String(call.id) === "1")) {
+          clearInterval(timer);
+          resolve(true);
+        }
+      }, 10);
+      setTimeout(() => {
+        clearInterval(timer);
+        reject(new Error("The search did not reach the held group."));
+      }, 4000);
+    });
+    assert.equal(sawHold, true);
+    cancelTranscodeScan(started.id);
+    client.releaseHold();
+    const stopped = await waitForTranscodeScan(started.id);
+    assert.equal(stopped.status, "cancelled");
+    client.holdGroup = null;
+    const resumed = await resumeTranscodeScan(started.id, hooks(client));
+    const done = await waitForTranscodeScan(resumed.id);
+    assert.equal(done.status, "done");
+    assert.deepEqual(done.opportunities.map((item) => item.torrentId).sort(), [101, 301]);
+  });
+
+  test("marking a candidate as uploaded hides it, and a new 16-bit from anyone hides the edition", async () => {
+    await clearData();
+    const uploaded = structuredClone(fixture.only24);
+    const added = structuredClone(fixture.otherEdition);
+    const client = new RedactedFixture({
+      seeding: [
+        { groupId: 1, torrentId: 101, format: "FLAC", encoding: "24bit Lossless" },
+        { groupId: 3, torrentId: 301, format: "FLAC", encoding: "24bit Lossless" },
+      ],
+      groups: { 1: groupOf(uploaded), 3: groupOf(added) },
+    });
+    const started = await startTranscodeScan({ sources: ["seeding"], maxGroups: 10 }, hooks(client));
+    const done = await waitForTranscodeScan(started.id);
+    assert.deepEqual(done.opportunities.map((item) => item.torrentId).sort(), [101, 301]);
+    const calls = client.calls.length;
+    const marked = await markTranscodeUploaded(101, 9001);
+    assert.equal(client.calls.length, calls);
+    assert.equal(marked.opportunities.some((item) => String(item.torrentId) === "101"), false);
+    assert.match(marked.excluded.find((item) => String(item.torrentId) === "101").reasons.join(" "), /9001/);
+    await assert.rejects(() => markTranscodeUploaded(301, "nope"), /RED torrent ID/);
+    await assert.rejects(() => markTranscodeUploaded(301, 301), /not the 24-bit source/);
+
+    added.torrents.push({
+      ...added.torrents[0],
+      id: 399,
+      encoding: "Lossless",
+      description: "16-bit",
+    });
+    const again = await startTranscodeScan({ sources: ["seeding"], maxGroups: 10 }, hooks(client));
+    const second = await waitForTranscodeScan(again.id);
+    assert.equal(second.opportunities.some((item) => String(item.torrentId) === "101" || String(item.torrentId) === "301"), false);
+    assert.match(second.excluded.find((item) => String(item.torrentId) === "301").reasons.join(" "), /16-bit FLAC/);
+    assert.equal(client.calls.some((call) => call.action === "download" || call.action === "upload"), false);
+  });
+});

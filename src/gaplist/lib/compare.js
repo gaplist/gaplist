@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { GazelleClient, TRACKERS } from "./gazelle.js";
 import { lookupAlbumWithTrace, hasPendingJobs, splitArtistNames } from "./jobs.js";
-import { decodeEntities, releaseStats } from "./match.js";
+import { basicNormalize, decodeEntities, releaseStats } from "./match.js";
 import { traceForResult } from "./lookup-trace.js";
 import { distinctiveTrackNames } from "./torrent-download.js";
 import { readConfig } from "./config.js";
@@ -845,6 +845,26 @@ function flagValue(value) {
   return value === true || value === 1 || value === "1" || value === "true";
 }
 
+export function albumForLookup(candidate) {
+  return {
+    artist: candidate.artist,
+    title: candidate.title,
+    year: candidate.year,
+    ...(candidate.originalYear ? { originalYear: candidate.originalYear } : {}),
+    ...(candidate.editionYear ? { editionYear: candidate.editionYear } : {}),
+    releaseType: candidate.releaseType,
+    label: candidate.label,
+    media: candidate.media,
+    catalogueNumber: candidate.catalogueNumber,
+    ...(candidate.upc ? { upc: candidate.upc } : {}),
+    ...(candidate.contributors?.length ? { contributors: candidate.contributors } : {}),
+    ...(candidate.fileNames?.length ? { fileNames: candidate.fileNames } : {}),
+    ...(candidate.musicInfo ? { musicInfo: candidate.musicInfo } : {}),
+    ...(candidate.fileCount ? { fileCount: candidate.fileCount } : {}),
+    ...(candidate.size ? { size: candidate.size } : {}),
+  };
+}
+
 export function sourceGroup(item, torrent, source) {
   const artist = String(item.artist || "").trim() || torrentsOf(item)
     .flatMap((entry) => (Array.isArray(entry.artists) ? entry.artists : []))
@@ -907,7 +927,7 @@ export async function loadSourceDetails(client, candidate, signal) {
   const torrents = Array.isArray(response?.torrents) ? response.torrents : [];
   const torrent = torrents.find((entry) => String(entry.id ?? entry.torrentId) === String(candidate.torrentId)) || {};
   const details = sourceGroup(
-    { ...group, groupId: candidate.groupId, groupName: candidate.title, artist: candidate.artist, groupYear: candidate.year, releaseType: candidate.releaseType, torrents },
+    { ...group, groupId: candidate.groupId, groupName: candidate.title, artist: candidate.artist, groupYear: candidate.year, releaseType: candidate.releaseType || group.releaseType, torrents },
     { ...torrent, torrentId: candidate.torrentId },
     client.tracker.id,
   );
@@ -927,6 +947,7 @@ export async function loadSourceDetails(client, candidate, signal) {
   if (!merged.catalogueNumber && details.catalogueNumber) merged.catalogueNumber = details.catalogueNumber;
   if (!merged.label && group.recordLabel) merged.label = decodeEntities(String(group.recordLabel));
   if (!merged.catalogueNumber && group.catalogueNumber) merged.catalogueNumber = String(group.catalogueNumber);
+  if (!merged.releaseType && details.releaseType) merged.releaseType = details.releaseType;
   if (details.fileCount) merged.fileCount = details.fileCount;
   if (details.size) merged.size = details.size;
   const fileNames = distinctiveTrackNames(torrent.fileList);
@@ -970,6 +991,123 @@ export async function addTrustChecks(item, { targetClient, target, config, signa
 
 function hasFlac(formats) {
   return Array.isArray(formats) && formats.some((format) => String(format).trim().toUpperCase() === "FLAC");
+}
+
+function targetEditionText(torrent) {
+  const media = String(torrent?.media || "").trim();
+  const format = String(torrent?.format || "").trim();
+  const tail = [torrent?.remasterYear, torrent?.remasterRecordLabel, torrent?.remasterCatalogueNumber]
+    .filter((part) => part !== null && part !== undefined && String(part).trim() !== "")
+    .join(" ");
+  return [media, format, tail].filter(Boolean).join(" / ");
+}
+
+function validGroupId(value) {
+  if (typeof value === "boolean" || value === null || value === undefined) return null;
+  const text = String(value).trim();
+  if (!/^\d+$/.test(text)) return null;
+  const number = Number(text);
+  return Number.isSafeInteger(number) && number > 0 ? number : null;
+}
+
+function groupHasSourceMedia(group, media) {
+  const wanted = basicNormalize(media);
+  if (!wanted) return false;
+  const torrents = Array.isArray(group?.torrents) ? group.torrents : [];
+  if (torrents.some((torrent) => basicNormalize(torrent?.media) === wanted)) return true;
+  const editions = Array.isArray(group?.editions) ? group.editions : [];
+  return editions.some((edition) => basicNormalize(edition?.media) === wanted);
+}
+
+function placedFromGroup(candidate, group, targetName) {
+  const torrents = Array.isArray(group.torrents) ? group.torrents : null;
+  const formats = Array.isArray(group.formats) ? group.formats : null;
+  if (torrents) {
+    const flac = torrents.filter((torrent) => String(torrent.format || "").trim().toUpperCase() === "FLAC");
+    const sourceMedia = basicNormalize(candidate?.media);
+    const sameMedia = (torrent) => Boolean(sourceMedia) && basicNormalize(torrent.media) === sourceMedia;
+    const flacInSource = Boolean(sourceMedia) && flac.some(sameMedia);
+    const hasSourceMedia = Boolean(sourceMedia) && (torrents.some(sameMedia) || groupHasSourceMedia(group, candidate?.media));
+    const flacMediaKnown = flac.every((torrent) => basicNormalize(torrent.media));
+    if (flac.length && (flacInSource || !sourceMedia || !flacMediaKnown)) return { bucket: "present" };
+    if (hasSourceMedia || !flac.length) {
+      return {
+        bucket: "missing-flac",
+        fields: {
+          destination: "missing-flac",
+          targetUrl: group.url || null,
+          targetFormats: formats || [...new Set(torrents.map((torrent) => String(torrent.format || "").trim()).filter(Boolean))],
+          targetTitle: decodeEntities(group.title || ""),
+        },
+      };
+    }
+    const targetGroupId = validGroupId(group.groupId);
+    if (!targetGroupId) {
+      return {
+        bucket: "unverified",
+        fields: {
+          reason: `${targetName} has FLAC in another media, but did not provide a group id.`,
+          targetUrl: group.url || null,
+        },
+      };
+    }
+    return {
+      bucket: "add-format",
+      fields: {
+        destination: "add-format",
+        targetUrl: group.url || null,
+        targetGroupId,
+        targetTitle: decodeEntities(group.title || ""),
+        targetEditions: torrents.map(targetEditionText).filter(Boolean),
+      },
+    };
+  }
+  if (formats === null || formats.length === 0) {
+    return {
+      bucket: "unverified",
+      fields: {
+        reason: `${targetName} did not list the formats for the matching release.`,
+        targetUrl: group.url || null,
+      },
+    };
+  }
+  if (hasFlac(formats)) return { bucket: "present" };
+  return {
+    bucket: "missing-flac",
+    fields: {
+      destination: "missing-flac",
+      targetUrl: group.url || null,
+      targetFormats: formats,
+      targetTitle: decodeEntities(group.title || ""),
+    },
+  };
+}
+
+export function destinationRelease(candidate, match, targetName) {
+  const group = match?.group || {};
+  if (match?.differentMedia && !match?.matched) {
+    if (groupHasSourceMedia(group, candidate?.media)) return placedFromGroup(candidate, group, targetName);
+    const targetGroupId = validGroupId(group.groupId);
+    if (!targetGroupId) {
+      return {
+        bucket: "unverified",
+        fields: {
+          reason: `${targetName} has this release by the same artist and label in ${match.differentMedia}, but did not provide a group id.`,
+          targetUrl: group.url || null,
+        },
+      };
+    }
+    return {
+      bucket: "unverified",
+      fields: {
+        reason: `${targetName} has this release by the same artist and label in ${match.differentMedia}. If it is the same album, upload it with Add Format into group ${targetGroupId}, not as a new group.`,
+        targetUrl: group.url || null,
+        targetGroupId,
+      },
+    };
+  }
+  if (!match?.matched) return null;
+  return placedFromGroup(candidate, group, targetName);
 }
 
 async function runComparison(job, config) {
@@ -1102,21 +1240,7 @@ async function runComparison(job, config) {
     }
     job.message = `Checking ${job.checked + 1} of ${candidates.length} on ${TRACKERS[options.target].name}: ${sourceCandidate.artist} – ${sourceCandidate.title}`;
     const candidate = await loadSourceDetails(sourceClient, sourceCandidate, signal);
-    const album = {
-      artist: candidate.artist,
-      title: candidate.title,
-      year: candidate.year,
-      ...(candidate.originalYear ? { originalYear: candidate.originalYear } : {}),
-      ...(candidate.editionYear ? { editionYear: candidate.editionYear } : {}),
-      releaseType: candidate.releaseType,
-      label: candidate.label,
-      media: candidate.media,
-      catalogueNumber: candidate.catalogueNumber,
-      ...(candidate.upc ? { upc: candidate.upc } : {}),
-      ...(candidate.contributors?.length ? { contributors: candidate.contributors } : {}),
-      ...(candidate.fileNames?.length ? { fileNames: candidate.fileNames } : {}),
-      ...(candidate.musicInfo ? { musicInfo: candidate.musicInfo } : {}),
-    };
+    const album = albumForLookup(candidate);
     let match;
     let trace;
     try {
@@ -1153,6 +1277,22 @@ async function runComparison(job, config) {
         targetGroupId: match.group?.groupId ?? null,
         trace: traceForResult("review", trace),
       }, options.target, signal), { targetClient, target: options.target, config, signal }));
+    } else if (!match?.matched && match?.differentMedia) {
+      const placed = destinationRelease(candidate, match, TRACKERS[options.target].name);
+      if (placed.bucket === "present") {
+        job.present += 1;
+      } else if (placed.bucket === "unverified") {
+        job.unverified.push(await addTrustChecks(await withGeneratedContent({
+          ...candidate,
+          ...placed.fields,
+        }, options.target, signal), { targetClient, target: options.target, config, signal }));
+      } else {
+        job.results.push(await addTrustChecks(await withGeneratedContent({
+          ...candidate,
+          ...placed.fields,
+          trace: traceForResult(placed.fields.destination, trace),
+        }, options.target, signal), { targetClient, target: options.target, config, signal }));
+      }
     } else if (isUncertainCheck(check, album, options.threshold)) {
       job.unverified.push(await addTrustChecks(await withGeneratedContent({
         ...candidate,
@@ -1162,23 +1302,19 @@ async function runComparison(job, config) {
     } else if (!match?.matched) {
       job.results.push(await addTrustChecks(await withGeneratedContent({ ...candidate, destination: "missing", targetUrl: null, targetFormats: [], trace: traceForResult("missing", trace) }, options.target, signal), { targetClient, target: options.target, config, signal }));
     } else {
-      const formats = Array.isArray(match.group.formats) ? match.group.formats : null;
-      if (formats === null || formats.length === 0) {
+      const placed = destinationRelease(candidate, match, TRACKERS[options.target].name);
+      if (placed.bucket === "present") {
+        job.present += 1;
+      } else if (placed.bucket === "unverified") {
         job.unverified.push(await addTrustChecks(await withGeneratedContent({
           ...candidate,
-          reason: `${TRACKERS[options.target].name} did not list the formats for the matching release.`,
-          targetUrl: match.group.url || null,
+          ...placed.fields,
         }, options.target, signal), { targetClient, target: options.target, config, signal }));
-      } else if (hasFlac(formats)) {
-        job.present += 1;
       } else {
         job.results.push(await addTrustChecks(await withGeneratedContent({
           ...candidate,
-          destination: "missing-flac",
-          targetUrl: match.group.url || null,
-          targetFormats: formats,
-          targetTitle: decodeEntities(match.group.title || ""),
-          trace: traceForResult("missing-flac", trace),
+          ...placed.fields,
+          trace: traceForResult(placed.fields.destination, trace),
         }, options.target, signal), { targetClient, target: options.target, config, signal }));
       }
     }
