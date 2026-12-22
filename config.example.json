@@ -30,6 +30,18 @@
   "tidalClientSecret": "",
 
   /*
+   * qBittorrent
+   *
+   * Optional. Used by Transcode to confirm a seeding torrent's files are in the client.
+   * The password stays in this file, the same way as the other keys.
+   */
+
+  // WebUI address, such as http://127.0.0.1:8080
+  "qbitUrl": "",
+  "qbitUser": "",
+  "qbitPassword": "",
+
+  /*
    * Links shown on releases
    *
    * Link services to hide.

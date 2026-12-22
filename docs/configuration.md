@@ -14,6 +14,9 @@ The first start creates this file from [`config.example.json`](../config.example
 | `discogsToken` | Discogs personal access token |
 | `tidalClientId` | TIDAL client ID |
 | `tidalClientSecret` | TIDAL client secret |
+| `qbitUrl` | qBittorrent WebUI address, such as `http://127.0.0.1:8080`. Optional. Transcode uses it to confirm seeding files |
+| `qbitUser` | qBittorrent WebUI username |
+| `qbitPassword` | qBittorrent WebUI password |
 | `hiddenLinkServices` | Link services to hide. Hidden services are left out of exports. Hidden Apple Music and Discogs links aren't looked up. Discogs stays hidden until a token is saved |
 | `historyRetention` | How many finished and stopped discovery runs to keep. Comparisons use the same limit, counted separately |
 | `hideMarkedReleases` | `true` leaves uploaded and skipped releases out of new searches |

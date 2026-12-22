@@ -66,6 +66,34 @@ function releaseDetailsLine(item) {
   return `${item.artist || ""} – ${item.title || ""}${year}${barcode}`;
 }
 
+function addFormatCommand(item) {
+  const id = item?.torrentId;
+  const group = item?.targetGroupId;
+  if (id === null || id === undefined || id === "" || group === null || group === undefined || group === "") return "";
+  const source = comparison?.source || comparison?.options?.source;
+  const target = comparison?.target || comparison?.options?.target;
+  if (source === "redacted" && target === "orpheus") return `curry ${id} red ops --group ${group}`;
+  return `curry ${id} --group ${group}`;
+}
+
+function addFormatButton(item, label) {
+  const command = addFormatCommand(item);
+  if (!command) return "";
+  return `<div class="add-format-command"><code>${escapeHtml(command)}</code><button type="button" class="link-button copy-add-format" data-command="${escapeHtml(command)}">${escapeHtml(label)}</button></div>`;
+}
+
+function addFormatHtml(item) {
+  const targetName = comparison?.targetName || "destination tracker";
+  const editions = Array.isArray(item.targetEditions) ? item.targetEditions.filter(Boolean) : [];
+  const editionList = editions.length
+    ? `<ul class="add-format-editions">${editions.map((edition) => `<li>${escapeHtml(edition)}</li>`).join("")}</ul>`
+    : "";
+  const groupLink = item.targetUrl
+    ? `<a href="${escapeHtml(safeUrl(item.targetUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.targetTitle || `${targetName} group`)} ↗</a>`
+    : escapeHtml(item.targetTitle || "");
+  return `<div class="match-info"><strong>Existing group on ${escapeHtml(targetName)}</strong>${groupLink ? ` · ${groupLink}` : ""}${editionList}${addFormatButton(item, "Copy Add Format command")}</div>`;
+}
+
 function compareItemMenu(item) {
   const logQuery = encodeURIComponent([item.artist, item.title].filter(Boolean).join(" "));
   const orpheus = compareLogTracker() === "orpheus";
@@ -161,8 +189,11 @@ function itemHtml(item, { selectable = true } = {}) {
     ? lookupTraceHtml(item.trace, key, openTraces)
     : "";
   const checks = `${scores}${evidence}${hidden}${compareWarningsHtml(item)}${vinyl}${compareTrustHtml(item)}${review}${missingTrace}`;
-  if (item.reason) {
-    destination = `<div class="match-info">${escapeHtml(item.reason)}${item.uploadBlocked && !item.uploadWarning?.length ? bandcamp : ""}${item.targetUrl ? ` · <a href="${escapeHtml(safeUrl(item.targetUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(targetName)} ↗</a>` : ""}${rules}${checks}</div>`;
+  const sameAlbumCommand = item.destination !== "add-format" && item.targetGroupId ? addFormatButton(item, "If same album: Add Format command") : "";
+  if (item.destination === "add-format") {
+    destination = `${addFormatHtml(item)}${rules ? `<div class="match-info">${rules}${checks}</div>` : checks ? `<div class="match-info">${checks}</div>` : ""}`;
+  } else if (item.reason) {
+    destination = `<div class="match-info">${escapeHtml(item.reason)}${item.uploadBlocked && !item.uploadWarning?.length ? bandcamp : ""}${item.targetUrl ? ` · <a href="${escapeHtml(safeUrl(item.targetUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(targetName)} ↗</a>` : ""}${sameAlbumCommand}${rules}${checks}</div>`;
   } else if (item.destination === "missing-flac") {
     const formats = (item.targetFormats || []).join(", ");
     destination = `<div class="match-info"><strong>On ${escapeHtml(targetName)} without FLAC</strong>${formats ? ` · ${escapeHtml(formats)}` : ""}${item.targetUrl ? ` · <a href="${escapeHtml(safeUrl(item.targetUrl))}" target="_blank" rel="noopener noreferrer">${escapeHtml(targetName)} ↗</a>` : ""}${rules}${checks}</div>`;
@@ -211,6 +242,14 @@ function comparisonResults() {
   return (comparison?.results || []).filter(releaseTypeAllowed);
 }
 
+function comparisonMissingResults() {
+  return comparisonResults().filter((item) => item.destination !== "add-format");
+}
+
+function comparisonAddFormat() {
+  return comparisonResults().filter((item) => item.destination === "add-format");
+}
+
 function comparisonUnverified() {
   return (comparison?.unverified || []).filter(releaseTypeAllowed);
 }
@@ -231,7 +270,7 @@ function hasWarnings(item) {
 }
 
 function visibleResults() {
-  const results = comparisonResults().filter((item) => !document.querySelector("#compare-no-warnings")?.checked || !hasWarnings(item));
+  const results = comparisonMissingResults().filter((item) => !document.querySelector("#compare-no-warnings")?.checked || !hasWarnings(item));
   const query = document.querySelector("#compare-filter").value.trim().toLowerCase();
   const shown = query
     ? results.filter((item) => `${item.artist || ""} ${item.title || ""} ${item.year || ""}`.toLowerCase().includes(query))
@@ -273,7 +312,7 @@ function selectedPossible() {
 }
 
 function selectedForUpload() {
-  return [...selectedVisible(), ...selectedPossible()].filter((item) => !item.hidden && !item.uploadBlocked && item.torrentId);
+  return [...selectedVisible(), ...selectedPossible()].filter((item) => !item.hidden && !item.uploadBlocked && item.torrentId && item.destination !== "add-format" && !(typeof item.reason === "string" && item.reason.includes("Add Format into group")));
 }
 
 function renderSelection() {
@@ -398,7 +437,8 @@ function render() {
   const percent = comparison.total ? Math.min(100, Math.round((comparison.checked / comparison.total) * 100)) : 0;
   document.querySelector("#compare-bar").style.width = `${comparison.status === "done" ? 100 : percent}%`;
 
-  const results = comparisonResults();
+  const results = comparisonMissingResults();
+  const addFormat = comparisonAddFormat();
   const filtered = visibleResults();
   const shown = batchResults();
   const possible = comparisonPossible();
@@ -416,7 +456,7 @@ function render() {
   }
 
   const hiddenItems = comparisonHidden();
-  const showResults = results.length > 0 || possible.length > 0 || comparisonUnverified().length > 0 || hiddenItems.length > 0 || ["done", "cancelled", "interrupted"].includes(comparison.status);
+  const showResults = results.length > 0 || addFormat.length > 0 || possible.length > 0 || comparisonUnverified().length > 0 || hiddenItems.length > 0 || ["done", "cancelled", "interrupted"].includes(comparison.status);
   const hiddenSection = document.querySelector("#compare-hidden");
   if (hiddenSection) {
     hiddenSection.hidden = hiddenItems.length === 0;
@@ -432,9 +472,13 @@ function render() {
   document.querySelector("#compare-selection-bar").hidden = results.length === 0 && !possible.some((item) => item.notDuplicate);
   document.querySelector("#compare-tools").hidden = results.length === 0;
   document.querySelector("#compare-filter-empty").hidden = results.length === 0 || filtered.length > 0;
+  const addFormatSection = document.querySelector("#compare-add-format");
+  addFormatSection.hidden = addFormat.length === 0;
+  document.querySelector("#compare-add-format-count").textContent = addFormat.length;
+  document.querySelector("#compare-add-format-items").innerHTML = addFormat.map((item) => itemHtml(item, { selectable: false })).join("");
   updateCompareExport();
   const empty = document.querySelector("#compare-empty");
-  empty.hidden = results.length > 0 || possible.length > 0 || comparisonUnverified().length > 0 || hiddenItems.length > 0 || active;
+  empty.hidden = results.length > 0 || addFormat.length > 0 || possible.length > 0 || comparisonUnverified().length > 0 || hiddenItems.length > 0 || active;
   if (comparison.status === "done") {
     empty.textContent = `No FLAC releases from ${comparison.sourceName} were missing FLAC on ${comparison.targetName}.`;
   } else {
@@ -667,9 +711,12 @@ function compareCsv(items) {
     comparison: `FLAC on ${sourceName}, missing FLAC on ${targetName}`,
     sourceFlac: item.sourceUrl || "",
     torrentId: item.torrentId ?? "",
+    destination: item.destination || "",
+    targetGroupId: item.targetGroupId ?? "",
+    targetEditions: Array.isArray(item.targetEditions) ? item.targetEditions.join(" | ") : "",
   }));
-  const headers = ["Artist", "Release", "Year", "Type", "Uploaded", "Comparison", "Source FLAC", "Torrent ID"];
-  const keys = ["artist", "release", "year", "type", "uploaded", "comparison", "sourceFlac", "torrentId"];
+  const headers = ["Artist", "Release", "Year", "Type", "Uploaded", "Comparison", "Source FLAC", "Torrent ID", "Destination", "Target group ID", "Target editions"];
+  const keys = ["artist", "release", "year", "type", "uploaded", "comparison", "sourceFlac", "torrentId", "destination", "targetGroupId", "targetEditions"];
   return "\uFEFF" + [headers, ...rows.map((row) => keys.map((key) => row[key]))]
     .map((row) => row.map(csvCell).join(","))
     .join("\r\n");
@@ -777,6 +824,17 @@ document.addEventListener("toggle", (event) => {
 }, true);
 
 document.addEventListener("click", async (event) => {
+  const addFormatCopy = event.target.closest(".copy-add-format");
+  if (addFormatCopy) {
+    const command = addFormatCopy.dataset.command || "";
+    try {
+      await navigator.clipboard.writeText(command);
+      window.showToast("Add Format command copied.", null, 3000);
+    } catch {
+      await showMessage(command);
+    }
+    return;
+  }
   const details = event.target.closest(".copy-details");
   if (details) {
     details.closest(".more-links").open = false;

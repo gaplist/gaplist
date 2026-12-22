@@ -12,6 +12,9 @@ const KEY_FIELDS = {
   discogs: "discogsToken",
   tidalClientId: "tidalClientId",
   tidalClientSecret: "tidalClientSecret",
+  qbitUrl: "qbitUrl",
+  qbitUser: "qbitUser",
+  qbitPassword: "qbitPassword",
 };
 
 async function readJson(file) {

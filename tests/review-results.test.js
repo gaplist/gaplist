@@ -50,16 +50,21 @@ test("torrent actions exclude matched and unmarked review results", () => {
   const matched = { groupId: 2, torrentId: 22, destination: "matched", matched: true };
   const review = { groupId: 3, torrentId: 33, review: true };
   const cleared = { groupId: 4, torrentId: 44, review: true, notDuplicate: true };
+  const addFormat = { groupId: 5, torrentId: 55, destination: "add-format", targetGroupId: 5 };
+  const addFormatNote = { groupId: 6, torrentId: 66, reason: "Redacted has this release by the same artist and label in CD. If it is the same album, upload it with Add Format into group 61, not as a new group.", targetGroupId: 61 };
   assert.equal(comparisonActionAllowed(missing), true);
   assert.equal(comparisonActionAllowed(matched), false);
   assert.equal(comparisonActionAllowed(review), false);
   assert.equal(comparisonActionAllowed(cleared), true);
+  assert.equal(comparisonActionAllowed(addFormat), false);
+  assert.equal(comparisonActionAllowed(addFormatNote), false);
 
   const comparison = {
-    results: [missing, matched],
+    results: [missing, matched, addFormat],
     possibleDuplicates: [review, cleared],
+    unverified: [addFormatNote],
   };
-  const allowed = comparisonActionItems(comparison, ["1:11", "2:22", "3:33", "4:44"]);
+  const allowed = comparisonActionItems(comparison, ["1:11", "2:22", "3:33", "4:44", "5:55", "6:66"]);
   assert.deepEqual(allowed.map((item) => item.torrentId), [11, 44]);
 });
 

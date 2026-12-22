@@ -424,8 +424,36 @@ export class GazelleClient {
     return groups;
   }
 
+  numericGroupId(item) {
+    const value = item?.groupId ?? item?.groupid;
+    if (value === undefined || value === null || String(value).trim() === "") return null;
+    const number = Number(value);
+    return Number.isSafeInteger(number) ? number : value;
+  }
+
+  torrentList(item) {
+    if (Array.isArray(item?.torrent)) return item.torrent;
+    if (Array.isArray(item?.torrents)) return item.torrents;
+    return null;
+  }
+
+  torrentsOf(item) {
+    const torrents = this.torrentList(item);
+    if (!torrents) return null;
+    const groupId = this.numericGroupId(item);
+    return torrents.map((torrent) => ({
+      media: String(torrent?.media || "").trim(),
+      format: String(torrent?.format || "").trim(),
+      encoding: String(torrent?.encoding || "").trim(),
+      remasterYear: torrent?.remasterYear ?? null,
+      remasterRecordLabel: String(torrent?.remasterRecordLabel || "").trim(),
+      remasterCatalogueNumber: String(torrent?.remasterCatalogueNumber || "").trim(),
+      groupId,
+    }));
+  }
+
   formatsOf(item) {
-    const torrents = Array.isArray(item?.torrent) ? item.torrent : Array.isArray(item?.torrents) ? item.torrents : null;
+    const torrents = this.torrentList(item);
     if (!torrents) return null;
     return [...new Set(torrents.map((torrent) => {
       const format = String(torrent?.format || "").trim().toUpperCase();
@@ -465,13 +493,14 @@ export class GazelleClient {
           }
         }
         return {
-          groupId: item.groupId ?? item.groupid ?? null,
+          groupId: this.numericGroupId(item),
           title: decodeEntities(String(item.groupName ?? item.groupname ?? "").trim()),
           artist: decodeEntities(String(item.artist ?? "").trim()),
           artists: [...new Set([decodeEntities(String(item.artist ?? "").trim()), ...torrentArtists.map((name) => decodeEntities(name))].filter(Boolean))],
           year: item.groupYear ?? null,
           releaseType: item.releaseType ?? null,
           formats: this.formatsOf(item),
+          torrents: this.torrentsOf(item),
           editions: this.editionsOf(item),
         };
       })
@@ -495,13 +524,14 @@ export class GazelleClient {
           }
         }
         return {
-          groupId: item.groupId ?? null,
+          groupId: this.numericGroupId(item),
           title: decodeEntities(String(item.groupName ?? "").trim()),
           artist: artistName,
           artists: [...new Set(names.map((name) => decodeEntities(name)).filter(Boolean))],
           year: item.groupYear ?? null,
           releaseType: item.releaseType ?? null,
           formats: this.formatsOf(item),
+          torrents: this.torrentsOf(item),
           editions: this.editionsOf(item),
         };
       })

@@ -20,6 +20,7 @@
       <a href="/">Discover</a>
       <a href="/compare" data-compare-link hidden>Compare</a>
       <a href="/uploads" data-uploads-link hidden>Uploads</a>
+      <a href="/transcode" data-transcode-link hidden>Transcode</a>
       <a href="/lists">Lists</a>
       <a href="/history">History</a>
       <a href="/settings" class="active" aria-current="page">Settings</a>
@@ -124,6 +125,32 @@
           <p class="hint">Used for TIDAL release links, 16-bit and 24-bit quality, and discovery when Deezer is unavailable. Create an app at <a href="https://developer.tidal.com/" target="_blank" rel="noopener noreferrer">developer.tidal.com</a>.</p>
         </form>
       </div>
+    </section>
+
+    <section class="panel" aria-labelledby="qbit-title">
+      <h2 id="qbit-title">qBittorrent</h2>
+      <p class="hint">Optional. Transcode checks this WebUI to see whether a seeding torrent's files are actually in the client. The address, username, and password are stored in the config file, the same way as the other keys, and are not shown again.</p>
+      <form class="tracker" id="qbit-form">
+        <p class="key-status" id="saved-qbit">Loading…</p>
+        <label class="field">
+          <span>WebUI address</span>
+          <input id="key-qbitUrl" type="text" placeholder="http://127.0.0.1:8080" autocomplete="off" spellcheck="false" />
+        </label>
+        <label class="field">
+          <span>Username</span>
+          <input id="key-qbitUser" type="text" placeholder="qBittorrent username" autocomplete="off" spellcheck="false" />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="key-qbitPassword" type="password" placeholder="qBittorrent password" autocomplete="off" spellcheck="false" />
+        </label>
+        <div class="key-row">
+          <button type="submit" class="secondary">Save qBittorrent</button>
+          <button type="button" class="link-button" id="qbit-test">Test connection</button>
+          <button type="button" class="link-button" id="qbit-clear">Remove qBittorrent</button>
+        </div>
+        <span class="key-status" id="status-qbit" role="status"></span>
+      </form>
     </section>
 
     <section class="panel" aria-labelledby="visible-links-title">
