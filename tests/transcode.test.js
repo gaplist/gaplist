@@ -326,8 +326,9 @@ describe("transcode search jobs", { concurrency: false }, () => {
     const groupCalls = client.calls.filter((call) => call.action === "torrentgroup").length;
     const again = await startTranscodeScan({ sources: ["seeding"], maxGroups: 10 }, hooks(client));
     const second = await waitForTranscodeScan(again.id);
-    assert.equal(client.calls.filter((call) => call.action === "torrentgroup").length, groupCalls + 3);
-    assert.equal(second.skippedCached, 2);
+    assert.equal(client.calls.filter((call) => call.action === "torrentgroup").length, groupCalls + 2);
+    assert.equal(second.skippedCached, 3);
+    assert.deepEqual(second.counts, { new: 0, open: 2, recheck: 0 });
     assert.deepEqual(second.opportunities.map((item) => item.torrentId).sort(), [101, 301]);
     assert.deepEqual(second.copyTorrentIds.sort(), ["101", "301"]);
   });

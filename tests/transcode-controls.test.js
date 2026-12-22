@@ -1,0 +1,317 @@
+import test, { describe } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import requireFs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import vm from "node:vm";
+
+const root = await fs.mkdtemp(path.join(os.tmpdir(), "gaplist-transcode-controls-"));
+process.env.GAPLIST_DATA = path.join(root, "data");
+process.env.GAPLIST_CONFIG = path.join(root, "config.json");
+await fs.writeFile(process.env.GAPLIST_CONFIG, JSON.stringify({
+  setupCompleted: true,
+  redactedApiKey: "fixture-redacted",
+}));
+
+const {
+  startTranscodeScan,
+  waitForTranscodeScan,
+  resetTranscodeState,
+  resetTranscodeChecks,
+  skipTranscodeOpportunity,
+  unskipTranscodeOpportunity,
+  clearTranscodeSkips,
+  detectTranscodeUpload,
+  latestTranscodeScan,
+} = await import("../src/gaplist/lib/transcode.js");
+
+function hooks(client) {
+  return {
+    clients: { redacted: client },
+    generatedContent: async () => ({ matched: false }),
+    lookupOfficialSixteenBit: async () => [],
+  };
+}
+
+function torrent(id, extra = {}) {
+  return {
+    id,
+    media: "CD",
+    format: "FLAC",
+    encoding: "24bit Lossless",
+    remasterYear: 2020,
+    remasterTitle: "",
+    remasterRecordLabel: "Sample",
+    remasterCatalogueNumber: "SP-01",
+    description: "96 kHz",
+    filePath: "Album",
+    fileList: "01 Track.flac{{{1000}}}",
+    username: "someone",
+    ...extra,
+  };
+}
+
+class RedactedFixture {
+  constructor({ seeding = [], groups = {}, username = "gaplist" } = {}) {
+    this.seeding = seeding;
+    this.groups = groups;
+    this.username = username;
+    this.calls = [];
+    this.tracker = { id: "redacted", name: "Redacted", baseUrl: "https://redacted.sh" };
+  }
+
+  async request(params) {
+    this.calls.push({ ...params });
+    if (params.action === "index") return { id: 7, username: this.username };
+    if (params.action === "user_torrents") return { seeding: this.seeding, total: this.seeding.length };
+    if (params.action === "comments") return { comments: [] };
+    if (params.action === "requests") return { results: [] };
+    if (params.action === "browse") return { results: [] };
+    const found = this.groups[String(params.id)];
+    if (!found) throw new Error(`No group ${params.id}`);
+    return found;
+  }
+}
+
+async function clearData() {
+  resetTranscodeState();
+  await fs.rm(process.env.GAPLIST_DATA, { recursive: true, force: true });
+}
+
+async function scanOne(client) {
+  return waitForTranscodeScan((await startTranscodeScan({ sources: ["seeding"], maxGroups: 5 }, hooks(client))).id);
+}
+
+function loadUi(storage = {}) {
+  const elements = new Map();
+  const sources = [
+    { value: "seeding", checked: true },
+    { value: "browse", checked: true },
+  ];
+  function stub(id = "") {
+    if (id && elements.has(id)) return elements.get(id);
+    const node = {
+      id,
+      hidden: true,
+      _text: "",
+      innerHTML: "",
+      get textContent() { return this._text; },
+      set textContent(value) { this._text = String(value ?? ""); },
+      value: id === "transcode-max" ? "40" : "",
+      checked: false,
+      disabled: false,
+      style: {},
+      addEventListener() {},
+      querySelector(selector) {
+        if (String(selector).startsWith("#")) return stub(selector.slice(1));
+        return null;
+      },
+      querySelectorAll(selector) {
+        if (selector === 'input[name="source"]' || selector === 'input[name="source"]:checked') {
+          return selector.endsWith(":checked") ? sources.filter((item) => item.checked) : sources;
+        }
+        if (selector === "input, select") return sources;
+        return [];
+      },
+      closest() { return this; },
+    };
+    if (id) elements.set(id, node);
+    return node;
+  }
+  const store = { ...storage };
+  const context = {
+    document: {
+      querySelector(selector) {
+        if (String(selector).startsWith("#")) return stub(selector.slice(1));
+        return null;
+      },
+      querySelectorAll() { return []; },
+    },
+    localStorage: {
+      getItem(key) { return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null; },
+      setItem(key, value) { store[key] = String(value); },
+    },
+    fetch: async () => ({ ok: true, json: async () => ({ scan: null }) }),
+    navigator: { clipboard: { async writeText(value) { context.copied = value; } } },
+    window: {},
+    setTimeout,
+    clearTimeout,
+    Date,
+    URL,
+  };
+  context.window = context;
+  const source = fsSync(new URL("../webui/transcode.js", import.meta.url));
+  vm.runInNewContext(`${source}
+globalThis.__ui = { render, selectedSources, applyStoredControls, writeStoredControls, commandFor, setScan(value) { scan = value; resultsCleared = false; render(); }, clear() { resultsCleared = true; render(); } };`, context);
+  return { ui: context.__ui, elements, sources, store, context };
+}
+
+function fsSync(url) {
+  return requireFs.readFileSync(url, "utf8");
+}
+
+describe("transcode page controls", { concurrency: false }, () => {
+  test("both sources start ticked, and the page remembers the last controls", async () => {
+    const html = await fs.readFile(new URL("../webui/transcode.html", import.meta.url), "utf8");
+    assert.match(html, /name="source" value="seeding" checked/);
+    assert.match(html, /name="source" value="browse" checked/);
+    assert.match(html, /Tick at least one source/);
+    assert.match(html, /Clear results/);
+    assert.match(html, /Reset checked groups/);
+    assert.match(html, /Copy commands/);
+    const { ui, sources, store, elements } = loadUi({
+      "gaplist.transcode.controls": JSON.stringify({ sources: ["browse"], media: "WEB", year: "2019", maxGroups: "12" }),
+    });
+    ui.applyStoredControls();
+    assert.equal([...ui.selectedSources()].join(","), "browse");
+    assert.equal(elements.get("transcode-media").value, "WEB");
+    assert.equal(elements.get("transcode-year").value, "2019");
+    assert.equal(elements.get("transcode-max").value, "12");
+    sources[0].checked = false;
+    sources[1].checked = false;
+    ui.render();
+    assert.equal(elements.get("transcode-start").disabled, true);
+    assert.equal(elements.get("transcode-source-hint").hidden, false);
+    assert.equal(elements.get("transcode-source-hint").textContent || "Tick at least one source", "Tick at least one source");
+    sources[1].checked = true;
+    ui.writeStoredControls();
+    assert.equal(JSON.parse(store["gaplist.transcode.controls"]).sources.join(","), "browse");
+  });
+
+  test("clear results hides the list and leaves the cache alone", async () => {
+    await clearData();
+    const client = new RedactedFixture({
+      seeding: [{ groupId: 1, torrentId: 101, format: "FLAC", encoding: "24bit Lossless" }],
+      groups: { 1: { group: { id: 1, name: "Only Twenty Four", year: 2020, musicInfo: { artists: [{ name: "Sample Artist" }] } }, torrents: [torrent(101)] } },
+    });
+    const done = await scanOne(client);
+    const before = await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8");
+    const { ui, elements } = loadUi();
+    ui.setScan(done);
+    assert.equal(elements.get("transcode-results").hidden, false);
+    ui.clear();
+    assert.equal(elements.get("transcode-results").hidden, true);
+    assert.equal(elements.get("transcode-progress").hidden, true);
+    const after = await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8");
+    assert.equal(after, before);
+    const html = await fs.readFile(new URL("../webui/transcode.html", import.meta.url), "utf8");
+    const js = await fs.readFile(new URL("../webui/transcode.js", import.meta.url), "utf8");
+    assert.match(html, /id="transcode-clear"/);
+    assert.match(js, /resultsCleared = true/);
+    assert.equal(js.includes("/api/transcode/reset"), true);
+  });
+
+  test("reset checked groups keeps uploads and skips", async () => {
+    await clearData();
+    await fs.mkdir(process.env.GAPLIST_DATA, { recursive: true });
+    await fs.writeFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), JSON.stringify({
+      groups: { 1: { complete: true, opportunities: [], seenTorrentIds: ["101"], sixteenBitIds: [] } },
+      uploads: { 101: { sourceTorrentId: "101", uploadedTorrentId: "9001" } },
+      skips: { 202: { torrentId: "202", reason: "other", skippedAt: 1 } },
+      browsePage: 4,
+      seedingOffset: 500,
+    }));
+    const server = await fs.readFile(new URL("../src/gaplist/server.js", import.meta.url), "utf8");
+    assert.match(server, /\/api\/transcode\/reset/);
+    const result = await resetTranscodeChecks();
+    assert.equal(result.ok, true);
+    const cache = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    assert.deepEqual(cache.groups, {});
+    assert.equal(cache.browsePage, 1);
+    assert.equal(cache.seedingOffset, 0);
+    assert.equal(cache.uploads["101"].uploadedTorrentId, "9001");
+    assert.equal(cache.skips["202"].reason, "other");
+    const js = await fs.readFile(new URL("../webui/transcode.js", import.meta.url), "utf8");
+    assert.match(js, /Forget every group Gaplist has checked\? The next run checks them again\. Marked uploads and skips are kept\./);
+  });
+
+  test("skip stores a reason, hides the row from copy, and undo restores it", async () => {
+    await clearData();
+    const client = new RedactedFixture({
+      seeding: [{ groupId: 1, torrentId: 101, format: "FLAC", encoding: "24bit Lossless" }],
+      groups: { 1: { group: { id: 1, name: "Only Twenty Four", year: 2020, musicInfo: { artists: [{ name: "Sample Artist" }] } }, torrents: [torrent(101)] } },
+    });
+    const done = await scanOne(client);
+    assert.equal(done.opportunities.length, 1);
+    const skipped = await skipTranscodeOpportunity(101, "bad spectrogram");
+    assert.equal(skipped.opportunities.length, 0);
+    assert.equal(skipped.skipped.length, 1);
+    assert.equal(skipped.skipped[0].skippedReason, "bad spectrogram");
+    assert.deepEqual(skipped.copyTorrentIds, []);
+    const cache = JSON.parse(await fs.readFile(path.join(process.env.GAPLIST_DATA, "transcode-cache.json"), "utf8"));
+    assert.equal(cache.skips["101"].reason, "bad spectrogram");
+    assert.equal(typeof cache.skips["101"].skippedAt, "number");
+    const restored = await unskipTranscodeOpportunity(101);
+    assert.equal(restored.opportunities.length, 1);
+    assert.equal(restored.skipped.length, 0);
+    assert.equal(restored.opportunities[0].skippedReason, undefined);
+    await skipTranscodeOpportunity(101, "not interested");
+    const cleared = await clearTranscodeSkips();
+    assert.equal(cleared.skipped.length, 0);
+    assert.equal(cleared.opportunities.length, 1);
+    const html = await fs.readFile(new URL("../webui/transcode.html", import.meta.url), "utf8");
+    const js = await fs.readFile(new URL("../webui/transcode.js", import.meta.url), "utf8");
+    assert.match(html, /Skipped \(0\)/);
+    assert.match(html, /Clear skips/);
+    assert.match(js, /bad spectrogram/);
+    assert.match(js, /not interested/);
+    assert.match(js, /data-undo-skip/);
+  });
+
+  test("mark as uploaded finds one matching 16-bit, preferring the current user", async () => {
+    await clearData();
+    const source = torrent(101);
+    const mine = torrent(901, { encoding: "Lossless", username: "gaplist" });
+    const other = torrent(902, { encoding: "Lossless", username: "someone" });
+    const client = new RedactedFixture({
+      seeding: [{ groupId: 1, torrentId: 101, format: "FLAC", encoding: "24bit Lossless" }],
+      groups: { 1: { group: { id: 1, name: "Only Twenty Four", year: 2020, musicInfo: { artists: [{ name: "Sample Artist" }] } }, torrents: [source] } },
+    });
+    await scanOne(client);
+    client.groups["1"].torrents = [source, mine, other];
+    const detected = await detectTranscodeUpload(101, hooks(client));
+    assert.equal(detected.marked, true);
+    assert.equal(detected.uploadedTorrentId, "901");
+    const latest = await latestTranscodeScan();
+    assert.equal(latest.opportunities.some((item) => String(item.torrentId) === "101"), false);
+    const server = await fs.readFile(new URL("../src/gaplist/server.js", import.meta.url), "utf8");
+    assert.match(server, /\/api\/transcode\/detect-upload/);
+    const js = await fs.readFile(new URL("../webui/transcode.js", import.meta.url), "utf8");
+    assert.match(js, /Found your 16-bit: torrent /);
+  });
+
+  test("several or no matching 16-bit uploads fall back to the ID prompt", async () => {
+    await clearData();
+    const source = torrent(101);
+    const client = new RedactedFixture({
+      seeding: [{ groupId: 1, torrentId: 101, format: "FLAC", encoding: "24bit Lossless" }],
+      groups: { 1: { group: { id: 1, name: "Only Twenty Four", year: 2020, musicInfo: { artists: [{ name: "Sample Artist" }] } }, torrents: [source] } },
+    });
+    await scanOne(client);
+    const none = await detectTranscodeUpload(101, hooks(client));
+    assert.equal(none.marked, false);
+    assert.deepEqual(none.found, []);
+    client.groups["1"].torrents = [
+      source,
+      torrent(901, { encoding: "Lossless", username: "one" }),
+      torrent(902, { encoding: "Lossless", username: "two" }),
+    ];
+    const several = await detectTranscodeUpload(101, hooks(client));
+    assert.equal(several.marked, false);
+    assert.deepEqual(several.found.map((item) => item.torrentId).sort(), ["901", "902"]);
+    const js = await fs.readFile(new URL("../webui/transcode.js", import.meta.url), "utf8");
+    assert.match(js, /foundUploadText/);
+    assert.match(js, /RED torrent ID of the new 16-bit/);
+  });
+
+  test("copy command uses transcode and the torrent id", async () => {
+    const { ui } = loadUi();
+    assert.equal(ui.commandFor(101), "transcode 101");
+    const js = await fs.readFile(new URL("../webui/transcode.js", import.meta.url), "utf8");
+    const html = await fs.readFile(new URL("../webui/transcode.html", import.meta.url), "utf8");
+    assert.match(js, /transcode \$\{torrentId\}/);
+    assert.match(js, /Copy command/);
+    assert.match(html, /Copy commands/);
+  });
+});

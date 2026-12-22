@@ -71,6 +71,11 @@ import {
   cancelTranscodeScan,
   resumeTranscodeScan,
   markTranscodeUploaded,
+  detectTranscodeUpload,
+  skipTranscodeOpportunity,
+  unskipTranscodeOpportunity,
+  clearTranscodeSkips,
+  resetTranscodeChecks,
   transcodeAvailable,
 } from "./lib/transcode.js";
 import { readConfig, saveApiKey, saveHiddenLinkServices, saveHistoryRetention, saveHideMarkedReleases, configIsWritable, formatStoredConfig, saveSetupCompleted, initializeSetupState } from "./lib/config.js";
@@ -1126,6 +1131,49 @@ async function handleApi(req, res, url) {
     try {
       const scan = await markTranscodeUploaded(body.sourceTorrentId, body.uploadedTorrentId);
       return sendJson(res, 200, scan || { opportunities: [], excluded: [] });
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
+  if (pathname === "/api/transcode/detect-upload" && req.method === "POST") {
+    const body = await readBody(req);
+    try {
+      return sendJson(res, 200, await detectTranscodeUpload(body.sourceTorrentId));
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
+  if (pathname === "/api/transcode/skip" && req.method === "POST") {
+    const body = await readBody(req);
+    try {
+      return sendJson(res, 200, await skipTranscodeOpportunity(body.sourceTorrentId, body.reason));
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
+  if (pathname === "/api/transcode/unskip" && req.method === "POST") {
+    const body = await readBody(req);
+    try {
+      return sendJson(res, 200, await unskipTranscodeOpportunity(body.sourceTorrentId));
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
+  if (pathname === "/api/transcode/clear-skips" && req.method === "POST") {
+    try {
+      return sendJson(res, 200, await clearTranscodeSkips());
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+  }
+
+  if (pathname === "/api/transcode/reset" && req.method === "POST") {
+    try {
+      return sendJson(res, 200, await resetTranscodeChecks());
     } catch (error) {
       return sendJson(res, 400, { error: error.message });
     }

@@ -1,6 +1,7 @@
 import { artistSimilarity, normalizeArtist, normalizeTitle } from "./match.js";
 import { blocklistMatches } from "./upload-blocklist.js";
-import { artistHistoryNote, catalogueWarning, sourceAgeNote, trustRisks, trustSignals } from "./trust-checks.js";
+import { parseTorrentFileList } from "./torrent-download.js";
+import { artistHistoryNote, catalogueWarning, cdRipNeedsEdition, sourceAgeNote, trustRisks, trustSignals, webStoreSoldAtRate } from "./trust-checks.js";
 
 function plain(value) {
   return String(value || "")
@@ -112,6 +113,7 @@ export function riskSummary(item) {
   if (item.trumpable) risks.push("Trumpable source");
   if (Array.isArray(item.traitWarnings) && item.traitWarnings.length) risks.push("Generated-music traits");
   if (Array.isArray(item.uploadWarning) && item.uploadWarning.length) risks.push("Upload rules");
+  if (Array.isArray(item.ruleWarnings) && item.ruleWarnings.length) risks.push("Upload rules");
   if (item.uploadBlocked) risks.push("Do Not Upload");
   risks.push(...trustRisks(item));
   return [...new Set(risks)];
@@ -141,6 +143,13 @@ export function annotateUploadChecks(item, sourceName) {
   copy.trustSignals = trustSignals(copy);
   const vinyl = vinylNote(copy);
   if (vinyl) copy.vinylNote = vinyl;
+  const rules = compareSourceRules(copy);
+  if (rules.warn.length) copy.ruleWarnings = rules.warn;
+  else if (!copy.fileList && !copy.description && Array.isArray(copy.ruleWarnings) && copy.ruleWarnings.length) {
+    // Saved list items keep the warning after the source files and description are left out.
+  } else {
+    delete copy.ruleWarnings;
+  }
   copy.hidden = Boolean(copy.blocklist.length || copy.generatedContent?.matched);
   if (copy.hidden) {
     copy.hiddenReasons = [
@@ -154,6 +163,225 @@ export function annotateUploadChecks(item, sourceName) {
   }
   copy.riskSummary = riskSummary(copy);
   return copy;
+}
+
+const AUDIO_FILE = /\.(?:flac|wav|ape|wv|mp3|m4a|aiff?)$/i;
+const SAMPLE_RATES = new Set([22.05, 32, 44.1, 48, 64, 88.2, 96, 176.4, 192]);
+
+function tagText(value) {
+  if (Array.isArray(value)) return value.map((item) => (typeof item === "string" ? item : item?.name || "")).filter(Boolean).join(" ");
+  return String(value || "");
+}
+
+function rawFileEntries(item) {
+  return String(item?.fileList || "")
+    .split("|||")
+    .map((entry) => entry.replace(/\{\{\{\d+\}\}\}\s*$/, ""))
+    .filter((entry) => entry.trim());
+}
+
+function torrentPaths(item) {
+  const folder = String(item?.filePath || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  return parseTorrentFileList(item?.fileList).map((name) => {
+    const file = String(name).replace(/\\/g, "/").replace(/^\/+/, "");
+    return folder ? `${folder}/${file}` : file;
+  });
+}
+
+function pathSegments(item) {
+  const segments = [];
+  const folder = String(item?.filePath || "").replace(/\\/g, "/");
+  if (folder) segments.push(...folder.split("/"));
+  for (const entry of rawFileEntries(item)) segments.push(...String(entry).replace(/\\/g, "/").split("/"));
+  return segments;
+}
+
+function audioPaths(item) {
+  return torrentPaths(item).filter((name) => AUDIO_FILE.test(name));
+}
+
+function ratesIn(text) {
+  const found = new Set();
+  const source = String(text || "");
+  for (const match of source.matchAll(/(\d{2,3}(?:\.\d+)?)\s*k(?:hz)?\b/gi)) {
+    const rate = Number(match[1]);
+    if (SAMPLE_RATES.has(rate)) found.add(rate);
+  }
+  for (const match of source.matchAll(/\b24\s*[-/]\s*(22\.05|32|44\.1|48|64|88\.2|96|176\.4|192)\b/gi)) found.add(Number(match[1]));
+  for (const match of source.matchAll(/\b(22\.05|32|44\.1|48|64|88\.2|96|176\.4|192)\s*[-/]\s*24\b/gi)) found.add(Number(match[1]));
+  for (const match of source.matchAll(/\b16\s*[-/]\s*(44\.1|48)\b/gi)) found.add(Number(match[1]));
+  return found;
+}
+
+function depthsIn(text) {
+  const found = new Set();
+  const source = String(text || "");
+  if (/\b16\s*-?\s*bit\b/i.test(source) || /^lossless$/i.test(source.trim())) found.add(16);
+  if (/\b24\s*-?\s*bit\b/i.test(source) || /24\s*-?\s*bit/i.test(source)) found.add(24);
+  return found;
+}
+
+export function releaseRateInfo(item) {
+  const text = [item?.encoding, item?.description, item?.filePath, item?.fileList].map((value) => String(value || "")).join("\n");
+  const rates = ratesIn(text);
+  const depths = depthsIn(text);
+  if (/24\s*-?\s*bit/i.test(String(item?.encoding || ""))) depths.add(24);
+  else if (/^lossless$/i.test(String(item?.encoding || "").trim())) depths.add(16);
+  const rate = rates.size === 1 ? [...rates][0] : (rates.size ? Math.max(...rates) : null);
+  const depth = depths.size === 1 ? [...depths][0] : (depths.has(24) ? 24 : (depths.has(16) ? 16 : null));
+  return { rate, depth, rates, depths };
+}
+
+function analogRip(item) {
+  const media = String(item?.media || "").trim();
+  if (/^(vinyl|cassette)$/i.test(media)) return true;
+  return /soundboard|\bSBD\b|\banalog\b/i.test(`${media} ${item?.edition || ""} ${item?.description || ""}`);
+}
+
+function hasTrackNumber(name) {
+  const base = String(name).split(/[/\\]/).pop() || "";
+  return /(?:^|[\s._\-\[(])(?:\d{1,3}|[A-D]\d{1,2})(?:[\s._\-\])]|$)/i.test(base)
+    || /(?:CD|DISC)\s*\d+/i.test(base);
+}
+
+function discFolder(name) {
+  return /^(?:cd|disc)\s*\d+$/i.test(String(name || "").trim());
+}
+
+function mentionsMqa(item) {
+  return /\bMQA\b/i.test([
+    item?.edition,
+    item?.remasterTitle,
+    item?.title,
+    item?.description,
+    tagText(item?.tags),
+    tagText(item?.torrentTags),
+    item?.fileList,
+    item?.filePath,
+  ].map((value) => String(value || "")).join("\n"));
+}
+
+export function compareSourceRules(item) {
+  const block = [];
+  const warn = [];
+  const paths = torrentPaths(item);
+  const audio = audioPaths(item);
+  const segments = pathSegments(item);
+  if (segments.some((segment) => segment.startsWith(" "))) {
+    block.push("Rule 2.3.20: a file or folder name starts with a space.");
+  }
+  if (segments.some((segment) => /www\.|https?:|\.com\b|\.net\b|\.org\b|\.info\b|\.ru\b/i.test(segment))) {
+    block.push("Rule 1.1.5.1: a file or folder name contains a site name or URL.");
+  }
+  if (audio.length > 1 && audio.some((name) => !hasTrackNumber(name))) {
+    block.push("Rule 2.3.13: an audio file has no track number in its name.");
+  }
+  const flac = paths.filter((name) => /\.flac$/i.test(name));
+  const cues = paths.filter((name) => /\.cue$/i.test(name));
+  if (flac.length === 1 && cues.length >= 1) {
+    block.push("Rule 2.1.6.1: one FLAC plus a .cue is an unsplit image rip.");
+  }
+  const bootlegText = `${tagText(item?.tags)} ${tagText(item?.torrentTags)} ${item?.description || ""}`;
+  if (/\bAUD\b|\baudience\b|\bIEM\b|\bmatrix\b|\bFM\b|\bradio broadcast\b|\bpodcast\b/i.test(bootlegText)) {
+    block.push("Rule 2.1.12 / 2.1.11: audience recordings, radio rips, and podcasts need a closer look.");
+  }
+  if (mentionsMqa(item)) {
+    block.push("Rule 2.13.3: MQA releases are not allowed.");
+  }
+
+  const info = releaseRateInfo(item);
+  if ((info.depth === 24) && (info.rate === 44.1 || info.rate === 48) && !analogRip(item)) {
+    const web = /^web$/i.test(String(item?.media || "").trim());
+    if (!web || !webStoreSoldAtRate(item, info.rate)) {
+      warn.push(`Rule 2.11.2.6.3: 24-bit at ${info.rate} kHz is allowed for vinyl, cassette, and analog soundboard rips, and for WEB only when the store sells it that way.`);
+    }
+  }
+  if (audio.length) {
+    const folder = String(item?.filePath || "").replace(/\\/g, "/").replace(/\/+$/, "");
+    const nested = audio.some((name) => {
+      const relative = folder && name.startsWith(`${folder}/`) ? name.slice(folder.length + 1) : name;
+      const parts = relative.split("/");
+      const depth = parts.length - 1;
+      if (depth <= 0) return false;
+      if (depth === 1 && discFolder(parts[0])) return false;
+      return true;
+    });
+    if (nested) {
+      warn.push("Rule 2.3.3: the audio files sit in an unnecessary nested folder.");
+    }
+  }
+  if (!/^web$/i.test(String(item?.media || "").trim()) && (info.rates.size > 1 || info.depths.size > 1)) {
+    warn.push("Rule 2.1.6.1: this non-WEB release mixes sample rates or bit depths.");
+  }
+  if (cdRipNeedsEdition(item)) {
+    warn.push("Rule 2.1.22: a CD rip from before 1983 needs remaster year and label, or Unknown Release.");
+  }
+  return { block, warn };
+}
+
+export function torrentSlot(torrent) {
+  const info = releaseRateInfo(torrent || {});
+  if (info.depth === 16) return "16";
+  if (info.depth !== 24 || !info.rate) return "";
+  if (info.rate === 88.2 || info.rate === 96) return "24/96";
+  if (info.rate === 176.4 || info.rate === 192) return "24/192";
+  if (info.rate === 44.1) return "24/44.1";
+  if (info.rate === 48) return "24/48";
+  return `24/${info.rate}`;
+}
+
+function groupTorrents(group) {
+  return Array.isArray(group?.torrents) ? group.torrents : [];
+}
+
+function destinationHasRelease(group) {
+  if (groupTorrents(group).length) return true;
+  if (Array.isArray(group?.formats) && group.formats.length) return true;
+  if (Array.isArray(group?.editions) && group.editions.length) return true;
+  return false;
+}
+
+export function slotsConflict(source, dest) {
+  const sourceSlot = torrentSlot(source);
+  const destSlot = torrentSlot(dest);
+  if (!sourceSlot || !destSlot || sourceSlot !== destSlot) return false;
+  if (sourceSlot === "24/96" && (analogRip(source) || analogRip(dest))) {
+    const sourceRate = releaseRateInfo(source).rate;
+    const destRate = releaseRateInfo(dest).rate;
+    if (sourceRate === 96 && destRate === 88.2) return false;
+  }
+  return true;
+}
+
+export function destinationRuleBlock(candidate, group, placed) {
+  const torrents = groupTorrents(group);
+  if (!placed || placed.bucket === "present" || !destinationHasRelease(group)) return "";
+  const media = String(candidate?.media || "").trim();
+  if (/^cassette$/i.test(media)) {
+    return "Rule 2.10.1.1: a cassette rip can't be uploaded when the destination already has this release in any other format or media.";
+  }
+  if (/^cd-?r$/i.test(media) && (torrents.some((torrent) => /^cd$/i.test(String(torrent?.media || "").trim())) || (Array.isArray(group?.editions) && group.editions.some((edition) => /^cd$/i.test(String(edition?.media || "").trim()))))) {
+    return "Rule 2.12.1.1: a CD-R can't be uploaded when the destination already has the same tracks on CD.";
+  }
+  if (mentionsMqa(candidate)) {
+    return /^web$/i.test(media)
+      ? "Rule 2.13.5.1: WEB MQA needs exclusive content, and the destination already has this release in another format."
+      : "Rule 2.13.3: MQA releases are not allowed.";
+  }
+  if (placed.bucket === "add-format") {
+    const sourceSlot = torrentSlot(candidate);
+    if (!sourceSlot) return "";
+    const analog = analogRip(candidate);
+    const sourceInfo = releaseRateInfo(candidate);
+    for (const torrent of torrents) {
+      if (String(torrent?.format || "").trim().toUpperCase() !== "FLAC") continue;
+      if (String(torrent?.media || "").trim().toLowerCase() !== String(candidate?.media || "").trim().toLowerCase()) continue;
+      if (slotsConflict(candidate, torrent)) {
+        return "Rule 2.11.2.6.1 / 2.11.2.6.4 / 2.11.2.6.5: this sample-rate tier is already filled, so the release is a dupe rather than Add Format.";
+      }
+    }
+  }
+  return "";
 }
 
 export function siteLogUrl(item, tracker = "redacted") {
