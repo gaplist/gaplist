@@ -342,9 +342,34 @@ async function checkBackgroundRuns() {
   }
 }
 
+const TRANSCODE_BACKGROUND_KEY = "gaplist-transcode-background";
+
+async function checkTranscodeBackground() {
+  if (location.pathname === "/transcode" || location.pathname === "/transcode.html") return;
+  try {
+    const response = await fetch("/api/transcode/latest");
+    if (!response.ok) return;
+    const data = await response.json();
+    const scan = data.scan;
+    if (!scan?.id || !scan.background) return;
+    const previous = sessionStorage.getItem(TRANSCODE_BACKGROUND_KEY);
+    const active = scan.status === "running" || scan.status === "queued";
+    if (previous && (previous === "running" || previous === "queued") && !active) {
+      const outcome = scan.status === "done"
+        ? "finished"
+        : scan.status === "cancelled" || scan.status === "interrupted" ? "was stopped" : "failed";
+      showToast(`Background transcode search ${outcome}.`, "/transcode");
+    }
+    sessionStorage.setItem(TRANSCODE_BACKGROUND_KEY, scan.status);
+  } catch {
+  }
+}
+
 if (location.pathname !== "/login") {
   checkBackgroundRuns();
+  checkTranscodeBackground();
   setInterval(checkBackgroundRuns, 5000);
+  setInterval(checkTranscodeBackground, 5000);
 }
 
 fetch("/api/session")
