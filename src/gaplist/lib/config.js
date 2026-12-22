@@ -38,7 +38,8 @@ export async function readConfig() {
   const keys = {};
   const sources = {};
   for (const [id, field] of Object.entries(KEY_FIELDS)) {
-    const fromConfig = String(config[field] ?? "").trim();
+    const raw = String(config[field] ?? "");
+    const fromConfig = id === "qbitPassword" ? raw : raw.trim();
     keys[id] = fromConfig;
     sources[id] = fromConfig ? "config/config.json" : null;
   }
@@ -197,7 +198,7 @@ async function writeJson(file, value) {
 export async function saveApiKey(trackerId, apiKey) {
   const field = KEY_FIELDS[trackerId];
   if (!field) throw new Error("Unknown tracker.");
-  const value = String(apiKey ?? "").trim();
+  const value = trackerId === "qbitPassword" ? String(apiKey ?? "") : String(apiKey ?? "").trim();
   await updateConfig((config) => {
     const hadDiscogsToken = Boolean(String(config.discogsToken ?? "").trim());
     config[field] = value;

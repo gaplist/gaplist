@@ -1106,6 +1106,53 @@ function creditIsPrefix(leftNames, rightNames) {
   return false;
 }
 
+function prefixEvidenceAgrees(candidate, group) {
+  const years = sourceYears(candidate);
+  const editions = groupEditions(group);
+  const pools = editions.length ? editions : [group];
+  if (years.length) {
+    const groupYears = new Set(positiveYears(group?.year, group?.originalYear, group?.editionYear));
+    for (const edition of pools) {
+      for (const year of targetYears(group, edition)) groupYears.add(year);
+    }
+    if (years.some((year) => groupYears.has(year))) return true;
+  }
+  const label = normalizeLabel(candidate?.label);
+  if (label) {
+    const labels = [group?.label, ...pools.map((edition) => edition?.label)];
+    if (labels.some((item) => normalizeLabel(item) === label)) return true;
+  }
+  for (const edition of pools) {
+    if (sameCatalogue(candidate?.catalogueNumber, edition?.catalogueNumber || group?.catalogueNumber) === true) return true;
+    if (sameIdentifier(candidate?.upc, edition?.upc || group?.upc) === true) return true;
+  }
+  const candidateCount = releaseStats(candidate)?.count;
+  if (candidateCount) {
+    const counts = [
+      releaseStats(group)?.count,
+      ...pools.map((edition) => releaseStats(edition)?.count),
+    ].filter(Boolean);
+    if (counts.includes(candidateCount)) return true;
+  }
+  return false;
+}
+
+function titleEndsWithEp(title) {
+  const text = String(title ?? "").trim();
+  return /\s+-\s*EP\s*$/i.test(text) || /\(\s*EP\s*\)\s*$/i.test(text);
+}
+
+function epAlbumTypeMismatch(candidate, group) {
+  const leftCore = normalizeTitle(splitReleaseAffixes(candidate?.title).core);
+  const rightCore = normalizeTitle(splitReleaseAffixes(group?.title).core);
+  if (!leftCore || leftCore !== rightCore) return false;
+  const leftType = explicitReleaseFormat(candidate);
+  const rightType = explicitReleaseFormat(group);
+  if (titleEndsWithEp(candidate?.title) && rightType === "album") return true;
+  if (titleEndsWithEp(group?.title) && leftType === "album") return true;
+  return false;
+}
+
 function worthScoring(candidate, group) {
   if (identifierEvidence(candidate, group)) return true;
   const details = sameReleaseDetails(candidate, group);
@@ -1341,6 +1388,9 @@ export function findBestMatch(candidate, groups, threshold = 88) {
     if (affix.differentEdition) titleScore = Math.min(titleScore, threshold - 1);
     else if (affix.sameFormat) titleScore = Math.max(titleScore, 100);
 
+    const typeMismatch = epAlbumTypeMismatch(candidate, group);
+    if (typeMismatch) titleScore = Math.min(titleScore, threshold - 1);
+
     const titleBeforeIdentifier = titleScore;
     const artistPreview = artistMatchScore(candidateArtists, group);
     const scoreContext = { titleScore: titleBeforeIdentifier, artistScore: artistPreview, catalogueSize: groups.length };
@@ -1348,12 +1398,28 @@ export function findBestMatch(candidate, groups, threshold = 88) {
     if (evidence === "matched") titleScore = Math.max(titleScore, 100);
     if (evidence === "review" || conflict) titleScore = Math.min(titleScore, threshold - 1);
 
+    if (!conflict && typeMismatch && artistPreview >= 82) {
+      const combined = titleScore * 0.65 + artistPreview * 0.35;
+      if (!review || combined > review.combined || !review.releaseTypeReview) {
+        review = {
+          matched: false,
+          review: true,
+          releaseTypeReview: true,
+          combined,
+          titleScore: Math.round(titleScore),
+          artistScore: Math.round(artistPreview),
+          evidence: reviewEvidence(candidate, group, scoreContext),
+          group,
+        };
+      }
+    }
+
     if (titleScore < threshold - 12) {
       const skippedArtistScore = artistMatchScore(candidateArtists, group);
       noteMedia(otherMedia, group, skippedArtistScore, titleScore);
       if (skippedArtistScore >= 82 && containedTitle(candidateTitle, groupTitle)) {
         const combined = titleScore * 0.65 + skippedArtistScore * 0.35;
-        if (!review || combined > review.combined) {
+        if (!review?.releaseTypeReview && (!review || combined > review.combined)) {
           review = {
             matched: false,
             review: true,
@@ -1367,7 +1433,7 @@ export function findBestMatch(candidate, groups, threshold = 88) {
       }
       if (!conflict && (evidence === "review" || (skippedArtistScore >= 82 && (sameDetails || sameReleaseShape(candidate, group) || affix.differentEdition || differentScriptRelease(candidate, group, groups.length))))) {
         const combined = titleScore * 0.65 + skippedArtistScore * 0.35;
-        if (!review || combined > review.combined) {
+        if (!review?.releaseTypeReview && (!review || combined > review.combined)) {
           review = {
             matched: false,
             review: true,
@@ -1402,17 +1468,35 @@ export function findBestMatch(candidate, groups, threshold = 88) {
       if (adjusted >= threshold) artistScore = 100;
     }
 
-    if (normalizeTitle(candidate.title) === normalizeTitle(group.title) && creditIsPrefix(candidateArtists, groupArtists)) {
+    const creditPrefix = normalizeTitle(candidate.title) === normalizeTitle(group.title) && creditIsPrefix(candidateArtists, groupArtists);
+    const prefixAllowed = !creditPrefix || prefixEvidenceAgrees(candidate, group);
+    if (creditPrefix && prefixAllowed) {
       artistScore = Math.max(artistScore, 100);
     }
 
     const requiredTitle = candidate.title && normalizeTitle(candidate.title).length <= 4 ? Math.max(threshold, 96) : threshold;
     const requiredArtist = 82;
-    const matched = !conflict && evidence !== "review" && (evidence === "matched" || (titleScore >= requiredTitle && artistScore >= requiredArtist));
+    const matched = !conflict && evidence !== "review" && prefixAllowed && !typeMismatch && (evidence === "matched" || (titleScore >= requiredTitle && artistScore >= requiredArtist));
     if (!matched) noteMedia(otherMedia, group, artistScore, titleScore);
+    if (!conflict && !matched && creditPrefix && !prefixAllowed) {
+      const reviewArtist = Math.max(artistScore, requiredArtist);
+      const reviewCombined = titleScore * 0.65 + reviewArtist * 0.35;
+      if (!review || reviewCombined > review.combined) {
+        review = {
+          matched: false,
+          review: true,
+          creditPrefix: true,
+          combined: reviewCombined,
+          titleScore: Math.round(titleScore),
+          artistScore: Math.round(reviewArtist),
+          evidence: reviewEvidence(candidate, group, scoreContext),
+          group,
+        };
+      }
+    }
     if (!conflict && !matched && artistScore >= requiredArtist && containedTitle(candidateTitle, groupTitle)) {
       const reviewCombined = titleScore * 0.65 + artistScore * 0.35;
-      if (!review || reviewCombined > review.combined) {
+      if (!review?.releaseTypeReview && (!review || reviewCombined > review.combined)) {
         review = {
           matched: false,
           review: true,
@@ -1426,7 +1510,7 @@ export function findBestMatch(candidate, groups, threshold = 88) {
     }
     if (!conflict && !matched && (evidence === "review" || (titleScore < requiredTitle && artistScore >= requiredArtist && sameDetails) || (artistScore >= requiredArtist && (sameReleaseShape(candidate, group) || affix.differentEdition || differentScriptRelease(candidate, group, groups.length))))) {
       const reviewCombined = titleScore * 0.65 + artistScore * 0.35;
-      if (!review || reviewCombined > review.combined) {
+      if (!review?.releaseTypeReview && (!review || reviewCombined > review.combined)) {
         review = {
           matched: false,
           review: true,
@@ -1464,7 +1548,7 @@ export function findBestMatch(candidate, groups, threshold = 88) {
   }
   if (review && !best?.matched) {
     const identifierReview = Array.isArray(review.evidence) && review.evidence.some((entry) => entry === "same catalogue number" || entry === "same UPC");
-    if (!best || review.artistScore >= 82 || identifierReview) return { ...review, closest: best };
+    if (!best || review.artistScore >= 82 || identifierReview || review.creditPrefix || review.releaseTypeReview) return { ...review, closest: best };
   }
   if (differentMediaHit && !best?.matched) {
     return {

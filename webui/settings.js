@@ -77,7 +77,7 @@ function showSaved(settings) {
 function qbitPayload() {
   const url = document.querySelector("#key-qbitUrl").value.trim();
   const user = document.querySelector("#key-qbitUser").value.trim();
-  const password = document.querySelector("#key-qbitPassword").value.trim();
+  const password = document.querySelector("#key-qbitPassword").value;
   const payload = {};
   if (url) payload.qbitUrl = url;
   if (user) payload.qbitUser = user;

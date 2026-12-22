@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { GazelleClient, TRACKERS } from "./gazelle.js";
 import { readTorrentBytes } from "./torrent-download.js";
 import { caesuraPaths } from "./caesura-name.js";
+import { normalizeLabel } from "./match.js";
+import { PATH_LIMIT, longestPath } from "./path-limit.js";
 import { infoHashFromTorrent } from "./torrent-hash.js";
 import { classifyQbitTorrent, qbitConfigured, qbitTorrents } from "./qbit.js";
 import { readConfig } from "./config.js";
@@ -15,7 +17,7 @@ import { generatedTraitWarnings } from "./upload-checks.js";
 import { findOpenRequests, formatBounty } from "./trust-checks.js";
 import { log, logError, shortId, duration, count } from "./log.js";
 
-export const PATH_LIMIT = 180;
+export { PATH_LIMIT };
 export const DEFAULT_MAX_GROUPS = 40;
 const MAX_GROUPS_CAP = 100;
 const MAX_LIST_PAGES = 4;
@@ -139,6 +141,23 @@ export function sameEdition(left, right) {
     && left.title === right.title;
 }
 
+function nearIdenticalEdition(left, right) {
+  if (left.media !== right.media || left.year !== right.year) return false;
+  if (sameEdition(left, right)) return false;
+  const leftLabel = normalizeLabel(left.label);
+  const rightLabel = normalizeLabel(right.label);
+  const labelsMatch = Boolean(leftLabel && rightLabel && leftLabel === rightLabel);
+  const catalogueEmpty = !left.catalogue || !right.catalogue;
+  return labelsMatch || catalogueEmpty;
+}
+
+function editionWarningText(torrent, group) {
+  const edition = editionOf(torrent, group);
+  const label = text(torrent?.remasterRecordLabel || group?.recordLabel || "");
+  const media = text(torrent?.media);
+  return [edition.year || "", label, media].filter(Boolean).join(" / ");
+}
+
 export function torrentFlagReasons(torrent) {
   const reasons = [];
   const entries = Object.entries(torrent || {});
@@ -155,13 +174,9 @@ export function sixteenBitPaths(group, torrent) {
 }
 
 export function pathBlockReason(paths) {
-  let longest = "";
-  for (const item of paths || []) {
-    if ([...item].length > [...longest].length) longest = item;
-  }
-  const length = [...longest].length;
-  if (length > PATH_LIMIT) {
-    return `The 16-bit path is ${length} characters. Caesura and Redacted keep each path to ${PATH_LIMIT} characters.`;
+  const longest = longestPath(paths);
+  if (longest.length > PATH_LIMIT) {
+    return `The 16-bit path is ${longest.length} characters. Caesura and Redacted keep each path to ${PATH_LIMIT} characters.`;
   }
   return "";
 }
@@ -219,6 +234,11 @@ export function assessTranscode(group, torrent, torrents) {
     return sameEdition(editionOf(other, group), edition);
   });
   if (has16) reasons.push("This edition already has a 16-bit FLAC.");
+  const near16 = has16 ? null : (torrents || []).find((other) => {
+    if (String(torrentIdOf(other) ?? "") === torrentId) return false;
+    if (!is16BitFlac(other)) return false;
+    return nearIdenticalEdition(editionOf(other, group), edition);
+  });
   const flags = torrentFlagReasons(torrent);
   if (flags.length) reasons.push(`Flagged: ${flags.join(", ")}.`);
   const conversion = caesuraPaths(group, torrent);
@@ -228,6 +248,9 @@ export function assessTranscode(group, torrent, torrents) {
   const editionNotes = [];
   if (/^vinyl$/i.test(String(torrent?.media || ""))) {
     editionNotes.push("vinyl: check for clicks and pops before converting");
+  }
+  if (near16) {
+    editionNotes.push(`A 16-bit FLAC exists in a near-identical edition (${editionWarningText(near16, group)}). Check it is a different edition before uploading.`);
   }
   return {
     show: reasons.length === 0,
