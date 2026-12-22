@@ -72,6 +72,7 @@ function writeStoredControls() {
     media: document.querySelector("#transcode-media").value,
     year: document.querySelector("#transcode-year").value,
     maxGroups: document.querySelector("#transcode-max").value,
+    background: document.querySelector("#transcode-background").checked,
   });
 }
 
@@ -87,6 +88,7 @@ function applyStoredControls() {
   if (saved.media != null) document.querySelector("#transcode-media").value = saved.media;
   if (saved.year != null) document.querySelector("#transcode-year").value = saved.year;
   if (saved.maxGroups != null && saved.maxGroups !== "") document.querySelector("#transcode-max").value = saved.maxGroups;
+  if (saved.background != null) document.querySelector("#transcode-background").checked = Boolean(saved.background);
 }
 
 function currentView() {
@@ -372,6 +374,12 @@ function render() {
   browseFields.hidden = !sources.includes("browse");
   sourceHint.hidden = sources.length > 0;
   for (const input of form.querySelectorAll("input, select")) input.disabled = active;
+  const backgroundNote = document.querySelector("#transcode-background-note");
+  if (backgroundNote) {
+    const showNote = Boolean(scan?.background && active);
+    backgroundNote.hidden = !showNote;
+    backgroundNote.textContent = showNote ? "Transcode is running in the background. You can leave this page and come back later." : "";
+  }
 
   const progress = document.querySelector("#transcode-progress");
   progress.hidden = resultsCleared || !scan || (!active && !["error", "cancelled", "interrupted", "done"].includes(scan.status));
@@ -525,6 +533,7 @@ form.addEventListener("submit", async (event) => {
       media: document.querySelector("#transcode-media").value,
       year: document.querySelector("#transcode-year").value.trim(),
       maxGroups: Number(document.querySelector("#transcode-max").value) || 40,
+      background: document.querySelector("#transcode-background").checked,
     };
     scan = await api("/api/transcode", { method: "POST", body: JSON.stringify(body) });
     if (version !== viewVersion) return;

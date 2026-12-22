@@ -22,9 +22,9 @@ export const DEFAULT_MAX_GROUPS = 40;
 export const RECHECK_LIMIT = 10;
 export const OPEN_LIMIT = 20;
 const RECHECK_AGE_MS = 14 * 24 * 60 * 60 * 1000;
-const MAX_GROUPS_CAP = 100;
-const MAX_LIST_PAGES = 4;
+const MAX_GROUPS_CAP = 1000;
 const PAGE_SIZE = 500;
+const BROWSE_PAGE_SIZE = 50;
 const SAVE_EVERY_MS = 5000;
 const CALL_ACTIONS = ["torrentgroup", "comments", "requests", "download", "browse", "user_torrents"];
 const READ_ACTIONS = new Set(["index", "user_torrents", "torrentgroup", "browse", "requests", "comments"]);
@@ -771,7 +771,6 @@ async function listSeeding(job, client, cache, signal) {
   if (!userId) throw new Error("Redacted did not return the current user.");
   job.userId = userId;
   let offset = job.listing.seedingOffset || 0;
-  let pages = 0;
   if (offset > 0 && !job.listing.scannedFirst) {
     const first = await limitedRequest(client, {
       action: "user_torrents",
@@ -785,7 +784,7 @@ async function listSeeding(job, client, cache, signal) {
     if (!first) return;
     absorbSeedingPage(job, cache, seedingRows(first));
   }
-  while (pages < MAX_LIST_PAGES && pendingCount(job, "new") < job.maxGroups) {
+  while (pendingCount(job, "new") < job.maxGroups) {
     if (signal.aborted) throw abortError();
     const response = await limitedRequest(client, {
       action: "user_torrents",
@@ -797,7 +796,6 @@ async function listSeeding(job, client, cache, signal) {
     }, signal);
     if (!response) return;
     const rows = seedingRows(response);
-    pages += 1;
     const full = absorbSeedingPage(job, cache, rows);
     job.message = `Looking through seeding torrents. ${pendingCount(job, "new")} new groups to check.`;
     scheduleSave(job, cache);
@@ -891,53 +889,78 @@ async function listBrowse(job, client, cache, signal) {
     if (job.listing[order.name]) continue;
     if (pendingCount(job, "new") >= job.maxGroups || job.capped) break;
     if (signal.aborted) throw abortError();
-    const page = order.name === "newest" ? (cache.browsePage || 1) : 1;
-    let response = null;
-    try {
-      response = await limitedRequest(client, {
-        action: "browse",
-        format: "FLAC",
-        encoding: "24bit Lossless",
-        order_by: order.orderBy,
-        order_way: "desc",
-        media: job.media || undefined,
-        year: job.year || undefined,
-        page,
-      }, signal);
-    } catch (error) {
-      if (signal?.aborted || error?.name === "AbortError" || isRetryableTranscodeError(error)) throw error;
-      job.notes.push(`Browse (${order.name}) was skipped: ${error.message}`);
-      job.listing[order.name] = true;
-      continue;
-    }
-    job.listing[order.name] = true;
-    if (!response) return;
-    for (const row of browseResults(response)) {
-      const groupId = String(row.groupId ?? row.groupid ?? row.id ?? "");
-      if (!groupId) continue;
-      const item = { groupId, scope: "any", seedingTorrentIds: [] };
-      if (cacheCovers(cache.groups[groupId], item, cache.uploads, cache.skips) || (skipKnownGroup(cache, groupId) && !job.queue.some((queued) => queued.groupId === groupId))) {
-        if (!job.queue.some((queued) => queued.groupId === groupId)) job.skippedCached += 1;
-        continue;
+    const pageKey = order.name === "newest" ? "browsePage" : "randomPage";
+    let page = order.name === "newest"
+      ? (job.listing.browsePage || cache.browsePage || 1)
+      : (job.listing.randomPage || 1);
+    while (pendingCount(job, "new") < job.maxGroups && !job.capped) {
+      if (signal.aborted) throw abortError();
+      let response = null;
+      try {
+        response = await limitedRequest(client, {
+          action: "browse",
+          format: "FLAC",
+          encoding: "24bit Lossless",
+          order_by: order.orderBy,
+          order_way: "desc",
+          media: job.media || undefined,
+          year: job.year || undefined,
+          page,
+        }, signal);
+      } catch (error) {
+        if (signal?.aborted || error?.name === "AbortError" || isRetryableTranscodeError(error)) throw error;
+        job.notes.push(`Browse (${order.name}) was skipped: ${error.message}`);
+        job.listing[order.name] = true;
+        break;
       }
-      const decided = browseGroupDecided(row);
-      if (decided) {
-        cache.groups[groupId] = {
-          complete: true,
-          seenTorrentIds: decided.seenTorrentIds,
-          sixteenBitIds: decided.sixteenBitIds,
-          checkedAt: Date.now(),
-          opportunities: [],
-        };
-        job.skippedCached += 1;
-        continue;
+      if (!response) return;
+      const rows = browseResults(response);
+      let filled = false;
+      for (const row of rows) {
+        const groupId = String(row.groupId ?? row.groupid ?? row.id ?? "");
+        if (!groupId) continue;
+        const item = { groupId, scope: "any", seedingTorrentIds: [] };
+        if (cacheCovers(cache.groups[groupId], item, cache.uploads, cache.skips) || (skipKnownGroup(cache, groupId) && !job.queue.some((queued) => queued.groupId === groupId))) {
+          if (!job.queue.some((queued) => queued.groupId === groupId)) job.skippedCached += 1;
+          continue;
+        }
+        const decided = browseGroupDecided(row);
+        if (decided) {
+          cache.groups[groupId] = {
+            complete: true,
+            seenTorrentIds: decided.seenTorrentIds,
+            sixteenBitIds: decided.sixteenBitIds,
+            checkedAt: Date.now(),
+            opportunities: [],
+          };
+          job.skippedCached += 1;
+          continue;
+        }
+        const result = rememberGroup(job, groupId, [], "any", { kind: "new" });
+        if (result === "full") {
+          filled = true;
+          break;
+        }
       }
-      const result = rememberGroup(job, groupId, [], "any", { kind: "new" });
-      if (result === "full") break;
+      const lastPage = !rows.length
+        || rows.length < BROWSE_PAGE_SIZE
+        || (Number(response.pages) > 0 && page >= Number(response.pages));
+      if (order.name === "newest") {
+        cache.browsePage = page + 1;
+        job.listing.browsePage = page + 1;
+      } else {
+        job.listing.randomPage = page + 1;
+      }
+      job.message = `Browsing 24-bit FLAC groups. ${pendingCount(job, "new")} new groups to check.`;
+      scheduleSave(job, cache);
+      if (filled || lastPage || pendingCount(job, "new") >= job.maxGroups) {
+        job.listing[order.name] = true;
+        break;
+      }
+      page += 1;
+      job.listing[pageKey] = page;
     }
-    if (order.name === "newest") cache.browsePage = page + 1;
-    job.message = `Browsing 24-bit FLAC groups. ${pendingCount(job, "new")} new groups to check.`;
-    scheduleSave(job, cache);
+    if (pendingCount(job, "new") >= job.maxGroups) job.listing[order.name] = true;
   }
   scheduleSave(job, cache);
 }
@@ -1618,6 +1641,8 @@ function blankListing() {
     browseDone: false,
     newest: false,
     random: false,
+    browsePage: 1,
+    randomPage: 1,
   };
 }
 
@@ -1747,6 +1772,7 @@ export async function startTranscodeScan(input = {}, hooks = {}) {
       media: text(input.media || ""),
       year: text(input.year || ""),
       maxGroups,
+      background: input.background === true || input.background === "true",
       maxApiCalls: Number(input.maxApiCalls) > 0 ? Math.round(Number(input.maxApiCalls)) : Math.max(80, maxGroups * 4),
       apiCalls: 0,
       apiCallsByAction: emptyCallCounts(),
