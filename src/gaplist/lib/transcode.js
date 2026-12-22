@@ -33,6 +33,20 @@ const BROWSE_HINT_PAGES = 20;
 const BROWSE_HINT_RATE = 0.03;
 const CACHE_BACKUP_KEEP = 3;
 const MEDIA_HINT = "Most 24-bit WEB already has a 16-bit. Try Media = Vinyl or SACD for more opportunities.";
+export const TRANSCODE_MEDIA = ["CD", "WEB", "Vinyl", "SACD", "DVD", "Blu-Ray", "Cassette", "Soundboard", "DAT"];
+const MEDIA_ALIASES = new Map([
+  ["cd", "CD"],
+  ["web", "WEB"],
+  ["vinyl", "Vinyl"],
+  ["sacd", "SACD"],
+  ["dvd", "DVD"],
+  ["blu-ray", "Blu-Ray"],
+  ["bluray", "Blu-Ray"],
+  ["blu ray", "Blu-Ray"],
+  ["cassette", "Cassette"],
+  ["soundboard", "Soundboard"],
+  ["dat", "DAT"],
+]);
 const SAVE_EVERY_MS = 5000;
 const CALL_ACTIONS = ["torrentgroup", "comments", "requests", "download", "browse", "user_torrents"];
 const READ_ACTIONS = new Set(["index", "user_torrents", "torrentgroup", "browse", "requests", "comments"]);
@@ -968,17 +982,116 @@ function browseHitRate(job) {
   return (Number(job.browseNewFound) || 0) / seen;
 }
 
-function browseProgressLine(job, page) {
+function mediaLabel(media) {
+  return media === "Blu-Ray" ? "Blu-ray" : media;
+}
+
+function browseProgressLine(job, page, media = "") {
   const seen = Number(job.browseGroupsSeen) || 0;
   const found = Number(job.browseNewFound) || 0;
   const rate = seen ? (found / seen) * 100 : 0;
   const rateText = Number.isInteger(rate) ? String(rate) : rate.toFixed(1);
   const calls = Number(job.apiCallsTotal ?? job.apiCalls) || 0;
-  return `browse page ${page} · groups seen ${seen} · new ${found} (hit rate ${rateText}%) · calls ${calls}`;
+  const mediaText = media ? ` · ${mediaLabel(media)}` : "";
+  return `browse page ${page}${mediaText} · groups seen ${seen} · new ${found} (hit rate ${rateText}%) · calls ${calls}`;
+}
+
+function mediaTokens(value) {
+  if (Array.isArray(value)) return value.flatMap(mediaTokens);
+  const item = String(value || "").trim();
+  return item ? [item] : [];
+}
+
+function normalizeMediaList(value) {
+  const seen = new Set();
+  for (const item of mediaTokens(value)) {
+    const key = item.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+    const mapped = MEDIA_ALIASES.get(key) || MEDIA_ALIASES.get(key.replace(/ /g, "-"));
+    if (mapped) seen.add(mapped);
+  }
+  return TRANSCODE_MEDIA.filter((item) => seen.has(item));
+}
+
+function browseMediaChoices(job) {
+  const selected = normalizeMediaList(job?.media);
+  if (!selected.length || selected.length === TRANSCODE_MEDIA.length) return [""];
+  return selected;
+}
+
+function mediaHasFilter(job) {
+  return browseMediaChoices(job)[0] !== "";
+}
+
+function mediaStateKey(media) {
+  return media || "any";
+}
+
+function blankMediaBrowse() {
+  return {
+    newest: false,
+    random: false,
+    browsePage: 1,
+    randomPage: 1,
+    newestCachedPages: 0,
+    newestEmptyPages: 0,
+    randomEmptyPages: 0,
+  };
+}
+
+function ensureMediaBrowse(job) {
+  if (!job.listing) job.listing = blankListing();
+  if (!job.listing.mediaBrowse || typeof job.listing.mediaBrowse !== "object") job.listing.mediaBrowse = {};
+  const choices = browseMediaChoices(job);
+  const inherit = choices.length === 1 && !Object.keys(job.listing.mediaBrowse).length;
+  for (const media of choices) {
+    const key = mediaStateKey(media);
+    const saved = job.listing.mediaBrowse[key];
+    if (saved && typeof saved === "object") {
+      saved.browsePage = Number(saved.browsePage) || 1;
+      saved.randomPage = Number(saved.randomPage) || 1;
+      saved.newestCachedPages = Number(saved.newestCachedPages) || 0;
+      saved.newestEmptyPages = Number(saved.newestEmptyPages) || 0;
+      saved.randomEmptyPages = Number(saved.randomEmptyPages) || 0;
+      saved.newest = Boolean(saved.newest);
+      saved.random = Boolean(saved.random);
+      continue;
+    }
+    job.listing.mediaBrowse[key] = inherit ? {
+      newest: Boolean(job.listing.newest),
+      random: Boolean(job.listing.random),
+      browsePage: Number(job.listing.browsePage) || 1,
+      randomPage: Number(job.listing.randomPage) || 1,
+      newestCachedPages: Number(job.listing.newestCachedPages) || 0,
+      newestEmptyPages: Number(job.listing.newestEmptyPages) || 0,
+      randomEmptyPages: Number(job.listing.randomEmptyPages) || 0,
+    } : blankMediaBrowse();
+  }
+}
+
+function mediaState(job, media) {
+  ensureMediaBrowse(job);
+  return job.listing.mediaBrowse[mediaStateKey(media)];
+}
+
+function syncListingFromMedia(job) {
+  const choices = browseMediaChoices(job);
+  if (choices.length !== 1) {
+    job.listing.newest = choices.every((media) => mediaState(job, media).newest);
+    job.listing.random = choices.every((media) => mediaState(job, media).random);
+    return;
+  }
+  const state = mediaState(job, choices[0]);
+  job.listing.browsePage = state.browsePage;
+  job.listing.randomPage = state.randomPage;
+  job.listing.newestCachedPages = state.newestCachedPages;
+  job.listing.newestEmptyPages = state.newestEmptyPages;
+  job.listing.randomEmptyPages = state.randomEmptyPages;
+  job.listing.newest = Boolean(state.newest);
+  job.listing.random = Boolean(state.random);
 }
 
 function maybeBrowseHint(job) {
-  if (job.media || job.listing?.mediaHintShown) return;
+  if (mediaHasFilter(job) || job.listing?.mediaHintShown) return;
   if ((Number(job.browsePages) || 0) < BROWSE_HINT_PAGES) return;
   if (browseHitRate(job) >= BROWSE_HINT_RATE) return;
   job.listing.mediaHintShown = true;
@@ -1008,7 +1121,107 @@ async function checkQueued(job, client, rawClient, cache, signal, hooks) {
   }
 }
 
+async function browseMediaPage(job, client, rawClient, cache, signal, hooks, order, media) {
+  const state = mediaState(job, media);
+  if (state[order.name]) return "done";
+  const pageKey = order.name === "newest" ? "browsePage" : "randomPage";
+  const emptyKey = order.name === "newest" ? "newestEmptyPages" : "randomEmptyPages";
+  const page = Number(state[pageKey]) || 1;
+  let cachedStreak = order.name === "newest" ? (Number(state.newestCachedPages) || 0) : 0;
+  let emptyStreak = Number(state[emptyKey]) || 0;
+  const label = media ? `${order.name}, ${mediaLabel(media)}` : order.name;
+  if (signal.aborted) throw abortError();
+  let response = null;
+  try {
+    const params = {
+      action: "browse",
+      format: "FLAC",
+      encoding: "24bit Lossless",
+      order_by: order.orderBy,
+      order_way: "desc",
+      year: job.year || undefined,
+      page,
+    };
+    if (media) params.media = media;
+    response = await limitedRequest(client, params, signal);
+  } catch (error) {
+    if (signal?.aborted || error?.name === "AbortError" || isRetryableTranscodeError(error)) throw error;
+    job.notes.push(`Browse (${label}) was skipped: ${error.message}`);
+    state[order.name] = true;
+    syncListingFromMedia(job);
+    return "done";
+  }
+  if (!response) return "stop";
+  const rows = browseResults(response);
+  const pageIds = rows.map((row) => String(row.groupId ?? row.groupid ?? row.id ?? "")).filter(Boolean);
+  const pageCached = pageIds.length > 0 && pageIds.every((groupId) => cache.groups[groupId]);
+  const newBefore = pendingCount(job, "new");
+  job.browsePages = (Number(job.browsePages) || 0) + 1;
+  job.browseGroupsSeen = (Number(job.browseGroupsSeen) || 0) + pageIds.length;
+  let filled = false;
+  for (const row of rows) {
+    const groupId = String(row.groupId ?? row.groupid ?? row.id ?? "");
+    if (!groupId) continue;
+    const item = { groupId, scope: "any", seedingTorrentIds: [] };
+    if (cacheCovers(cache.groups[groupId], item, cache.uploads, cache.skips) || (skipKnownGroup(cache, groupId) && !job.queue.some((queued) => queued.groupId === groupId))) {
+      if (!job.queue.some((queued) => queued.groupId === groupId)) job.skippedCached += 1;
+      continue;
+    }
+    const decided = browseGroupDecided(row);
+    if (decided) {
+      cache.groups[groupId] = {
+        complete: true,
+        seenTorrentIds: decided.seenTorrentIds,
+        sixteenBitIds: decided.sixteenBitIds,
+        checkedAt: Date.now(),
+        opportunities: [],
+      };
+      job.decidedFromBrowse = (Number(job.decidedFromBrowse) || 0) + 1;
+      continue;
+    }
+    const result = rememberGroup(job, groupId, [], "any", { kind: "new" });
+    if (result === "added") job.browseNewFound = (Number(job.browseNewFound) || 0) + 1;
+    if (result === "full") {
+      filled = true;
+      break;
+    }
+  }
+  const added = pendingCount(job, "new") - newBefore;
+  emptyStreak = added ? 0 : emptyStreak + 1;
+  state[emptyKey] = emptyStreak;
+  const lastPage = !rows.length
+    || rows.length < BROWSE_PAGE_SIZE
+    || (Number(response.pages) > 0 && page >= Number(response.pages));
+  state[pageKey] = page + 1;
+  if (order.name === "newest") {
+    cachedStreak = pageCached ? cachedStreak + 1 : 0;
+    state.newestCachedPages = cachedStreak;
+  }
+  syncListingFromMedia(job);
+  job.browseProgress = browseProgressLine(job, page, media);
+  job.message = job.browseProgress;
+  maybeBrowseHint(job);
+  scheduleSave(job, cache);
+  await checkQueued(job, client, rawClient, cache, signal, hooks);
+  if (job.capped) return "stop";
+  if (emptyStreak >= EMPTY_BROWSE_PAGE_STOP) {
+    const note = `Browse (${label}) stopped: 40 pages in a row had nothing new`;
+    if (!job.notes.includes(note)) job.notes.push(note);
+    state[order.name] = true;
+    syncListingFromMedia(job);
+    return "done";
+  }
+  if (filled || lastPage || checkedCounts(job).new >= job.maxGroups || pendingCount(job, "new") >= job.maxGroups || (order.name === "newest" && cachedStreak >= NEWEST_CACHED_PAGE_STOP)) {
+    state[order.name] = true;
+    syncListingFromMedia(job);
+    return "done";
+  }
+  return "more";
+}
+
 async function listBrowse(job, client, rawClient, cache, signal, hooks) {
+  ensureMediaBrowse(job);
+  const medias = browseMediaChoices(job);
   const orders = [
     { name: "newest", orderBy: "time" },
     { name: "random", orderBy: "random" },
@@ -1017,101 +1230,26 @@ async function listBrowse(job, client, rawClient, cache, signal, hooks) {
     if (job.listing[order.name]) continue;
     if (checkedCounts(job).new >= job.maxGroups || job.capped) break;
     if (signal.aborted) throw abortError();
-    const pageKey = order.name === "newest" ? "browsePage" : "randomPage";
-    const emptyKey = order.name === "newest" ? "newestEmptyPages" : "randomEmptyPages";
-    let page = order.name === "newest"
-      ? (job.listing.browsePage || 1)
-      : (job.listing.randomPage || 1);
-    let cachedStreak = order.name === "newest" ? (Number(job.listing.newestCachedPages) || 0) : 0;
-    let emptyStreak = Number(job.listing[emptyKey]) || 0;
     while (checkedCounts(job).new < job.maxGroups && pendingCount(job, "new") < job.maxGroups && !job.capped) {
-      if (signal.aborted) throw abortError();
-      let response = null;
-      try {
-        response = await limitedRequest(client, {
-          action: "browse",
-          format: "FLAC",
-          encoding: "24bit Lossless",
-          order_by: order.orderBy,
-          order_way: "desc",
-          media: job.media || undefined,
-          year: job.year || undefined,
-          page,
-        }, signal);
-      } catch (error) {
-        if (signal?.aborted || error?.name === "AbortError" || isRetryableTranscodeError(error)) throw error;
-        job.notes.push(`Browse (${order.name}) was skipped: ${error.message}`);
+      const open = medias.filter((media) => !mediaState(job, media)[order.name]);
+      if (!open.length) {
         job.listing[order.name] = true;
         break;
       }
-      if (!response) return;
-      const rows = browseResults(response);
-      const pageIds = rows.map((row) => String(row.groupId ?? row.groupid ?? row.id ?? "")).filter(Boolean);
-      const pageCached = pageIds.length > 0 && pageIds.every((groupId) => cache.groups[groupId]);
-      const newBefore = pendingCount(job, "new");
-      job.browsePages = (Number(job.browsePages) || 0) + 1;
-      job.browseGroupsSeen = (Number(job.browseGroupsSeen) || 0) + pageIds.length;
-      let filled = false;
-      for (const row of rows) {
-        const groupId = String(row.groupId ?? row.groupid ?? row.id ?? "");
-        if (!groupId) continue;
-        const item = { groupId, scope: "any", seedingTorrentIds: [] };
-        if (cacheCovers(cache.groups[groupId], item, cache.uploads, cache.skips) || (skipKnownGroup(cache, groupId) && !job.queue.some((queued) => queued.groupId === groupId))) {
-          if (!job.queue.some((queued) => queued.groupId === groupId)) job.skippedCached += 1;
-          continue;
-        }
-        const decided = browseGroupDecided(row);
-        if (decided) {
-          cache.groups[groupId] = {
-            complete: true,
-            seenTorrentIds: decided.seenTorrentIds,
-            sixteenBitIds: decided.sixteenBitIds,
-            checkedAt: Date.now(),
-            opportunities: [],
-          };
-          job.decidedFromBrowse = (Number(job.decidedFromBrowse) || 0) + 1;
-          continue;
-        }
-        const result = rememberGroup(job, groupId, [], "any", { kind: "new" });
-        if (result === "added") job.browseNewFound = (Number(job.browseNewFound) || 0) + 1;
-        if (result === "full") {
-          filled = true;
-          break;
-        }
+      for (const media of open) {
+        if (signal.aborted) throw abortError();
+        if (checkedCounts(job).new >= job.maxGroups || pendingCount(job, "new") >= job.maxGroups || job.capped) break;
+        const result = await browseMediaPage(job, client, rawClient, cache, signal, hooks, order, media);
+        if (result === "stop") return;
       }
-      const added = pendingCount(job, "new") - newBefore;
-      emptyStreak = added ? 0 : emptyStreak + 1;
-      job.listing[emptyKey] = emptyStreak;
-      const lastPage = !rows.length
-        || rows.length < BROWSE_PAGE_SIZE
-        || (Number(response.pages) > 0 && page >= Number(response.pages));
-      if (order.name === "newest") {
-        job.listing.browsePage = page + 1;
-        cachedStreak = pageCached ? cachedStreak + 1 : 0;
-        job.listing.newestCachedPages = cachedStreak;
-      } else {
-        job.listing.randomPage = page + 1;
-      }
-      job.browseProgress = browseProgressLine(job, page);
-      job.message = job.browseProgress;
-      maybeBrowseHint(job);
-      scheduleSave(job, cache);
-      await checkQueued(job, client, rawClient, cache, signal, hooks);
-      if (job.capped) return;
-      if (emptyStreak >= EMPTY_BROWSE_PAGE_STOP) {
-        const note = `Browse (${order.name}) stopped: 40 pages in a row had nothing new`;
-        if (!job.notes.includes(note)) job.notes.push(note);
-        job.listing[order.name] = true;
-        break;
-      }
-      if (filled || lastPage || checkedCounts(job).new >= job.maxGroups || pendingCount(job, "new") >= job.maxGroups || (order.name === "newest" && cachedStreak >= NEWEST_CACHED_PAGE_STOP)) {
-        job.listing[order.name] = true;
-        break;
-      }
-      page += 1;
-      job.listing[pageKey] = page;
     }
-    if (checkedCounts(job).new >= job.maxGroups || pendingCount(job, "new") >= job.maxGroups) job.listing[order.name] = true;
+    if (
+      medias.every((media) => mediaState(job, media)[order.name])
+      || checkedCounts(job).new >= job.maxGroups
+      || pendingCount(job, "new") >= job.maxGroups
+    ) {
+      job.listing[order.name] = true;
+    }
   }
   scheduleSave(job, cache);
 }
@@ -1467,7 +1605,14 @@ function queueOpenGroups(job, cache) {
 }
 
 function markReason(record) {
-  return `Marked as uploaded. The 16-bit torrent is ${record.uploadedTorrentId}.`;
+  return record?.uploadedTorrentId
+    ? `Marked as uploaded. The 16-bit torrent is ${record.uploadedTorrentId}.`
+    : "Marked as uploaded.";
+}
+
+function sourceIds(value) {
+  const list = Array.isArray(value) ? value : [value];
+  return [...new Set(list.map(torrentIdText).filter(Boolean))];
 }
 
 function torrentIdText(value) {
@@ -1524,20 +1669,22 @@ async function presentScan(job) {
   return scan;
 }
 
-export async function markTranscodeUploaded(sourceTorrentId, uploadedTorrentId) {
-  const source = torrentIdText(sourceTorrentId);
-  const uploaded = torrentIdText(uploadedTorrentId);
-  if (!source || !uploaded) throw new Error("Enter the RED torrent ID of the new 16-bit.");
-  if (source === uploaded) throw new Error("Enter the torrent ID of the new 16-bit, not the 24-bit source.");
-  const cache = await writableCache();
-  const job = latestJob();
+function uploadedIdText(value) {
+  if (value == null || String(value).trim() === "") return "";
+  const uploaded = torrentIdText(value);
+  if (!uploaded) throw new Error("Enter the RED torrent ID of the new 16-bit.");
+  return uploaded;
+}
+
+function applyUpload(cache, job, source, uploaded) {
+  if (uploaded && source === uploaded) throw new Error("Enter the torrent ID of the new 16-bit, not the 24-bit source.");
   const live = (job?.opportunities || []).find((item) => String(item.torrentId) === source);
   let saved = null;
   for (const entry of Object.values(cache.groups || {})) {
     saved = (entry.opportunities || []).find((item) => String(item.torrentId) === source) || saved;
   }
   const previous = cache.uploads?.[source];
-  if (!live && !saved && !previous) throw new Error("That opportunity is not in the current transcode list.");
+  if (!live && !saved && !previous) return false;
   const record = {
     sourceTorrentId: source,
     uploadedTorrentId: uploaded,
@@ -1548,7 +1695,6 @@ export async function markTranscodeUploaded(sourceTorrentId, uploadedTorrentId) 
   for (const entry of Object.values(cache.groups || {})) {
     entry.opportunities = (entry.opportunities || []).filter((item) => String(item.torrentId) !== source);
   }
-  await saveCache(cache);
   if (job) {
     const current = live || saved || previous;
     job.opportunities = (job.opportunities || []).filter((item) => String(item.torrentId) !== source);
@@ -1561,8 +1707,27 @@ export async function markTranscodeUploaded(sourceTorrentId, uploadedTorrentId) 
       url: current.url || "",
       reasons: [markReason(record)],
     });
-    await saveJob(job);
   }
+  return true;
+}
+
+export async function markTranscodeUploaded(sourceTorrentId, uploadedTorrentId = "") {
+  return markTranscodeUploads([sourceTorrentId], uploadedTorrentId);
+}
+
+export async function markTranscodeUploads(sourceTorrentIds, uploadedTorrentId = "") {
+  const sources = sourceIds(sourceTorrentIds);
+  if (!sources.length) throw new Error("That opportunity is not in the current transcode list.");
+  const uploaded = sources.length === 1 ? uploadedIdText(uploadedTorrentId) : "";
+  const cache = await writableCache();
+  const job = latestJob();
+  let marked = 0;
+  for (const source of sources) {
+    if (applyUpload(cache, job, source, uploaded)) marked += 1;
+  }
+  if (!marked) throw new Error("That opportunity is not in the current transcode list.");
+  await saveCache(cache);
+  if (job) await saveJob(job);
   return job ? presentScan(job) : null;
 }
 
@@ -1617,31 +1782,43 @@ export async function detectTranscodeUpload(sourceTorrentId, hooks = {}) {
   return { marked: false, uploadedTorrentId: "", found, scan: job ? await presentScan(job) : null };
 }
 
-export async function skipTranscodeOpportunity(sourceTorrentId, reason = "") {
-  const source = torrentIdText(sourceTorrentId);
-  const chosen = String(reason ?? "").trim().toLowerCase();
-  if (!source) throw new Error("That opportunity is not in the current transcode list.");
-  if (!SKIP_REASONS.has(chosen)) throw new Error("Choose a skip reason or leave it blank.");
-  const cache = await writableCache();
-  const job = latestJob();
+function applySkip(cache, job, source, reason) {
   const current = findOpportunity(job, cache, source);
-  if (!current) throw new Error("That opportunity is not in the current transcode list.");
-  const skippedAt = Date.now();
+  if (!current) return false;
   cache.skips[source] = {
     torrentId: source,
-    reason: chosen,
-    skippedAt,
+    reason,
+    skippedAt: Date.now(),
     opportunity: restoredOpportunity({ opportunity: current }) || { ...current },
   };
   for (const entry of Object.values(cache.groups || {})) {
     entry.opportunities = (entry.opportunities || []).filter((item) => String(item.torrentId) !== source);
   }
-  await saveCache(cache);
   if (job) {
     job.opportunities = (job.opportunities || []).filter((item) => String(item.torrentId) !== source);
     job.skipped = skippedFrom(cache);
-    await saveJob(job);
   }
+  return true;
+}
+
+export async function skipTranscodeOpportunity(sourceTorrentId, reason = "") {
+  return skipTranscodeOpportunities([sourceTorrentId], reason);
+}
+
+export async function skipTranscodeOpportunities(sourceTorrentIds, reason = "") {
+  const sources = sourceIds(sourceTorrentIds);
+  const chosen = String(reason ?? "").trim().toLowerCase();
+  if (!sources.length) throw new Error("That opportunity is not in the current transcode list.");
+  if (!SKIP_REASONS.has(chosen)) throw new Error("Choose a skip reason or leave it blank.");
+  const cache = await writableCache();
+  const job = latestJob();
+  let skipped = 0;
+  for (const source of sources) {
+    if (applySkip(cache, job, source, chosen)) skipped += 1;
+  }
+  if (!skipped) throw new Error("That opportunity is not in the current transcode list.");
+  await saveCache(cache);
+  if (job) await saveJob(job);
   return job ? presentScan(job) : { opportunities: [], skipped: skippedFrom(cache), copyTorrentIds: [] };
 }
 
@@ -1826,6 +2003,7 @@ function blankListing() {
     newestEmptyPages: 0,
     randomEmptyPages: 0,
     mediaHintShown: false,
+    mediaBrowse: {},
   };
 }
 
@@ -1856,6 +2034,9 @@ function normalizeSavedJob(saved) {
   listing.newestEmptyPages = Number(listing.newestEmptyPages) || 0;
   listing.randomEmptyPages = Number(listing.randomEmptyPages) || 0;
   listing.mediaHintShown = Boolean(listing.mediaHintShown);
+  listing.mediaBrowse = listing.mediaBrowse && typeof listing.mediaBrowse === "object" && !Array.isArray(listing.mediaBrowse)
+    ? listing.mediaBrowse
+    : {};
   const queue = Array.isArray(saved.queue) ? saved.queue.map((item) => ({
     ...item,
     groupId: String(item?.groupId || ""),
@@ -1868,7 +2049,7 @@ function normalizeSavedJob(saved) {
   return {
     ...saved,
     sources: normalizeSources(saved),
-    media: text(saved.media || ""),
+    media: normalizeMediaList(saved.media),
     year: text(saved.year || ""),
     maxGroups: clampGroups(saved.maxGroups),
     maxApiCalls: clampCalls(saved.maxApiCalls),
@@ -2016,7 +2197,7 @@ export async function startTranscodeScan(input = {}, hooks = {}) {
       message: "Queued.",
       error: null,
       sources: normalizeSources(input),
-      media: text(input.media || ""),
+      media: normalizeMediaList(input.media),
       year: text(input.year || ""),
       maxGroups,
       background: input.background === true || input.background === "true",

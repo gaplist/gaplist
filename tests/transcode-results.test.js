@@ -137,6 +137,7 @@ function loadUi(storage = {}) {
         return null;
       },
       querySelectorAll() { return []; },
+      addEventListener() {},
     },
     localStorage: {
       getItem(key) { return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null; },

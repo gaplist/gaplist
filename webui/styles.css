@@ -531,11 +531,17 @@ button.secondary, .button-link {
 
 .check-dropdown {
   position: relative;
+  display: block;
+  width: 100%;
 }
 
 .check-dropdown summary {
   list-style: none;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
   background: #10141d;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -592,6 +598,27 @@ button.secondary, .button-link {
 
 .check-dropdown-menu label:hover {
   background: #222938;
+}
+
+.check-dropdown.disabled {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.check-dropdown.disabled summary {
+  cursor: default;
+}
+
+#transcode-media .check-dropdown-menu {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  #transcode-media .check-dropdown-menu {
+    max-height: min(360px, 60vh);
+    overflow: auto;
+  }
 }
 
 .results-tools .check-dropdown summary {
@@ -4236,4 +4263,114 @@ body:has(#compare-selection-bar .selection-actions-right:not([hidden])) .toast-a
 
 #transcode-progress-detail {
   margin: 8px 0 0;
+}
+
+#transcode-selection-bar {
+  margin: 8px 0 12px;
+}
+
+#transcode-selection-bar .check {
+  font-weight: 600;
+}
+
+.results.list-view .transcode-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.results.list-view .transcode-card .card-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title actions"
+    "meta actions"
+    "extra extra";
+  gap: 4px 16px;
+  align-items: start;
+  padding: 12px 14px 14px 4px;
+}
+
+.transcode-card .result-title { grid-area: title; }
+.transcode-card .meta { grid-area: meta; }
+.transcode-card .transcode-extra {
+  grid-area: extra;
+}
+.transcode-card .action-buttons {
+  grid-area: actions;
+  justify-content: flex-end;
+  align-self: center;
+  margin-top: 0;
+}
+
+.transcode-card .result-title a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.transcode-card .result-title a:hover {
+  color: var(--accent-2);
+}
+
+.transcode-card .action-buttons {
+  margin-top: 6px;
+}
+
+.transcode-card .action-buttons .secondary,
+.transcode-card .action-buttons .link-button {
+  min-height: 32px;
+}
+
+#transcode-selection-bar .selection-actions-right:not([hidden]) {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  right: auto;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #1d1d1d;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+body:has(#transcode-selection-bar .selection-actions-right:not([hidden])) {
+  padding-bottom: 76px;
+}
+
+body:has(#transcode-selection-bar .selection-actions-right:not([hidden])) .toast-area {
+  bottom: 84px;
+}
+
+@media (max-width: 640px) {
+  .results.list-view .transcode-card .card-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "title"
+      "meta"
+      "extra"
+      "actions";
+    padding: 12px 12px 12px 2px;
+  }
+
+  .transcode-card .action-buttons {
+    justify-content: flex-start;
+  }
+
+  .transcode-card .action-buttons {
+    gap: 8px;
+  }
 }
