@@ -154,6 +154,7 @@ function loadUi({ throwStorage = false } = {}) {
         return null;
       },
       querySelectorAll() { return []; },
+      addEventListener() {},
     },
     localStorage: {
       getItem() {
