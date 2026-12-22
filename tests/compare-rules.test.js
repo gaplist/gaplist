@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { destinationRelease } from "../src/gaplist/lib/compare.js";
+import { destinationRelease, mqaUnverifiedReason } from "../src/gaplist/lib/compare.js";
 import { annotateUploadChecks, compareSourceRules } from "../src/gaplist/lib/upload-checks.js";
 
 function release(extra = {}) {
@@ -62,7 +62,7 @@ test("rule 2.13.5.1 blocks WEB MQA when the destination has the release in anoth
   assert.match(placed.fields.reason, /2\.13\.5\.1/);
   assert.match(placed.fields.reason, /exclusive content/);
   const cdMqa = compareSourceRules(release({ media: "CD", edition: "MQA", description: "MQA" }));
-  assert.match(cdMqa.block.join(" "), /2\.13\.3/);
+  assert.match(cdMqa.block.join(" "), /Rule 2\.13: MQA is allowed only under strict conditions/);
 });
 
 test("rules 2.11.2.6.1, 2.11.2.6.4, and 2.11.2.6.5 treat sample-rate tiers as one slot", () => {
@@ -204,9 +204,9 @@ test("rule 2.3.13 blocks audio files with no track number", () => {
   assert.equal(single.block.some((note) => /2\.3\.13/.test(note)), false);
 });
 
-test("rule 2.1.6.1 blocks one FLAC plus a cue sheet", () => {
+test("rule 2.1.5.1 blocks one FLAC plus a cue sheet", () => {
   const rules = compareSourceRules(release({ fileList: "Rule Album.flac{{{1000}}}|||Rule Album.cue{{{100}}}" }));
-  assert.match(rules.block.join(" "), /2\.1\.6\.1/);
+  assert.match(rules.block.join(" "), /2\.1\.5\.1/);
 });
 
 test("rule 2.3.3 warns on unnecessary nested folders", () => {
@@ -243,4 +243,59 @@ test("rules 2.1.12 and 2.1.11 send audience recordings, radio rips, and podcasts
   assert.match(radio.block.join(" "), /2\.1\.11/);
   const podcast = compareSourceRules(release({ description: "Taken from the podcast" }));
   assert.match(podcast.block.join(" "), /2\.1\.12/);
+});
+
+test("rule 2.13 sends MQA to unverified without treating it as banned outright", () => {
+  const cdMqa = compareSourceRules(release({ media: "CD", edition: "MQA", description: "MQA CD" }));
+  assert.match(cdMqa.block.join(" "), /Rule 2\.13: MQA is allowed only under strict conditions \(MQA CD, or WEB MQA with exclusive content or no other version on the site; never a transcode\)\. Check before uploading\./);
+  assert.doesNotMatch(cdMqa.block.join(" "), /not allowed/);
+  const fileOnly = compareSourceRules(release({
+    filePath: "Sample Artist - Rule Album MQA",
+    fileList: "01 First MQA.flac{{{1000}}}|||02 Second.flac{{{1000}}}",
+  }));
+  assert.equal(fileOnly.block.some((note) => /2\.13/.test(note)), false);
+  const web = release({ media: "WEB", edition: "MQA", description: "WEB MQA" });
+  const placed = matched(web, [{ media: "CD", format: "FLAC", encoding: "Lossless", groupId: 77 }]);
+  assert.equal(placed.bucket, "unverified");
+  assert.match(placed.fields.reason, /2\.13\.5\.1/);
+  const cdPlaced = destinationRelease(release({ media: "CD", edition: "MQA", description: "MQA CD" }), {
+    matched: true,
+    group: {
+      groupId: 77,
+      url: "https://redacted.sh/torrents.php?id=77",
+      title: "Rule Album",
+      artist: "Sample Artist",
+      torrents: [{ media: "Vinyl", format: "FLAC", encoding: "Lossless", groupId: 77 }],
+    },
+  }, "Redacted");
+  assert.match(cdPlaced.fields.reason, /Rule 2\.13: MQA is allowed only under strict conditions/);
+  const webMatch = {
+    matched: true,
+    group: {
+      groupId: 77,
+      url: "https://redacted.sh/torrents.php?id=77",
+      title: "Rule Album",
+      artist: "Sample Artist",
+      torrents: [{ media: "CD", format: "FLAC", encoding: "Lossless", groupId: 77 }],
+    },
+  };
+  assert.match(mqaUnverifiedReason(web, webMatch, "Redacted"), /2\.13\.5\.1/);
+  assert.match(mqaUnverifiedReason(web, { matched: false }, "Redacted"), /Rule 2\.13: MQA is allowed only under strict conditions/);
+});
+
+test("rule 2.1.5.1 is the unsplit image check for one FLAC plus a cue sheet", () => {
+  const rules = compareSourceRules(release({ fileList: "Rule Album.flac{{{1000}}}|||Rule Album.cue{{{100}}}" }));
+  assert.match(rules.block.join(" "), /Rule 2\.1\.5\.1: one FLAC plus a \.cue is an unsplit image rip\./);
+  assert.equal(rules.block.some((note) => /2\.1\.6\.1/.test(note)), false);
+});
+
+test("audience and radio checks ignore incidental description words", () => {
+  const matrix = compareSourceRules(release({ description: "The Matrix soundtrack, 16-bit 44.1 kHz" }));
+  assert.equal(matrix.block.some((note) => /2\.1\.12|2\.1\.11/.test(note)), false);
+  const fm84 = compareSourceRules(release({ description: "FM-84 inspired synthwave, 16-bit 44.1 kHz" }));
+  assert.equal(fm84.block.some((note) => /2\.1\.12|2\.1\.11/.test(note)), false);
+  const tagged = compareSourceRules(release({ tags: ["audience"] }));
+  assert.match(tagged.block.join(" "), /2\.1\.12/);
+  const phrase = compareSourceRules(release({ description: "audience recording from the balcony" }));
+  assert.match(phrase.block.join(" "), /2\.1\.12/);
 });

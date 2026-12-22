@@ -13,7 +13,7 @@ import { isUncertainCheck } from "./results.js";
 import { yearInRange } from "./deezer.js";
 import { comparisonRestriction } from "./upload-rules.js";
 import { checkGeneratedContent, sourceStoreLinks } from "./generated-content.js";
-import { annotateUploadChecks, compareSourceRules, destinationRuleBlock, slotsConflict, torrentSlot } from "./upload-checks.js";
+import { annotateUploadChecks, compareSourceRules, destinationRuleBlock, MQA_REVIEW, slotsConflict, torrentSlot } from "./upload-checks.js";
 import { blocklistMatches, ensureBlocklistFile } from "./upload-blocklist.js";
 import {
   checkCatalogue,
@@ -1163,6 +1163,16 @@ function withDestinationRules(candidate, group, placed, targetName) {
   };
 }
 
+export function mqaUnverifiedReason(candidate, match, targetName) {
+  if (match?.matched || match?.differentMedia) {
+    const placed = destinationRelease(candidate, match, targetName);
+    if (placed?.bucket === "unverified" && /Rule 2\.13/.test(String(placed.fields?.reason || ""))) {
+      return placed.fields.reason;
+    }
+  }
+  return MQA_REVIEW;
+}
+
 export function destinationRelease(candidate, match, targetName) {
   const group = match?.group || {};
   if (match?.differentMedia && !match?.matched) {
@@ -1322,7 +1332,8 @@ async function runComparison(job, config) {
     const candidate = await loadSourceDetails(sourceClient, sourceCandidate, signal);
     const sourceRules = compareSourceRules(candidate);
     if (sourceRules.warn.length) candidate.ruleWarnings = sourceRules.warn;
-    if (sourceRules.block.length) {
+    const mqaOnly = sourceRules.block.length === 1 && sourceRules.block[0] === MQA_REVIEW;
+    if (sourceRules.block.length && !mqaOnly) {
       job.unverified.push(await addTrustChecks(await withGeneratedContent({
         ...candidate,
         reason: sourceRules.block.join(" "),
@@ -1337,7 +1348,7 @@ async function runComparison(job, config) {
     if (pathProblem) {
       job.unverified.push(await addTrustChecks(await withGeneratedContent({
         ...candidate,
-        reason: comparePathUnverifiedReason(pathProblem),
+        reason: [mqaOnly ? MQA_REVIEW : "", comparePathUnverifiedReason(pathProblem)].filter(Boolean).join(" "),
         longestPath: pathProblem.longestPath,
         longestLength: pathProblem.longestLength,
       }, options.target, signal), { targetClient, target: options.target, config, signal }));
@@ -1357,7 +1368,20 @@ async function runComparison(job, config) {
     } catch (error) {
       if (error.name === "AbortError" || signal.aborted) throw error;
       if (error.auth) throw error;
-      job.unverified.push({ ...candidate, reason: error.message });
+      job.unverified.push({ ...candidate, reason: [mqaOnly ? MQA_REVIEW : "", error.message].filter(Boolean).join(" ") });
+      job.checked += 1;
+      job.checkedGroups.push(groupKey(candidate));
+      await rememberCheckedGroups(job);
+      await saveLatest(job);
+      continue;
+    }
+
+    if (mqaOnly) {
+      job.unverified.push(await addTrustChecks(await withGeneratedContent({
+        ...candidate,
+        reason: mqaUnverifiedReason(candidate, match, TRACKERS[options.target].name),
+        targetUrl: match?.group?.url || null,
+      }, options.target, signal), { targetClient, target: options.target, config, signal }));
       job.checked += 1;
       job.checkedGroups.push(groupKey(candidate));
       await rememberCheckedGroups(job);
