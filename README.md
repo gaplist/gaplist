@@ -213,8 +213,8 @@ Open **Fillable** to see open Redacted requests that one of your uploads can fil
 Open **Snipe** to see open Redacted requests that an existing torrent on the site already fills. Gaplist does not fill the request. Check Redacted's request rules, then open the request and paste the torrent permalink yourself.
 
 1. Save a Redacted API key on **Settings**.
-2. Leave the order at highest bounty first, or pick newest, oldest, or random. Optional filters are minimum bounty, media, and format.
-3. Press **Find snipeable requests**. **Stop** pauses a run. **Resume** continues it.
+2. Leave the order at highest bounty first, or pick newest, oldest, or random. Optional filters are minimum bounty, media, and format. **Requests to check this run** defaults to 100.
+3. Press **Find snipeable requests**. A run checks that many requests, then stops. **Stop** pauses a run. **Resume** or the next search continues where it left off. **Start from the top** begins again at the first request.
 4. Each row shows the bounty, the request, the requirements, the torrent's edition, the uploader, and the upload age. **Open request** opens Redacted. **Copy permalink** copies `https://redacted.sh/torrents.php?torrentid=` and the torrent ID.
 5. **Wait** lists matching torrents that are still inside the grace period, with **fillable in Xh**. Your own uploads stay on Fillable.
 

@@ -1,6 +1,7 @@
 const form = document.querySelector("#snipe-form");
 const startButton = document.querySelector("#snipe-start");
 const resumeButton = document.querySelector("#snipe-resume");
+const topButton = document.querySelector("#snipe-top");
 const stopButton = document.querySelector("#snipe-stop");
 const errorText = document.querySelector("#snipe-error");
 const STORAGE_KEY = "gaplist.snipe.controls";
@@ -74,6 +75,7 @@ function writeStored() {
       media: document.querySelector("#snipe-media").value,
       format: document.querySelector("#snipe-format").value,
       graceHours: document.querySelector("#snipe-grace").value,
+      requestsToCheck: document.querySelector("#snipe-requests").value,
       maxApiCalls: document.querySelector("#snipe-calls").value,
       requireAfterRequest: document.querySelector("#snipe-after").checked,
       recheck: document.querySelector("#snipe-recheck").checked,
@@ -90,6 +92,7 @@ function applyStored() {
   if (saved.media != null) document.querySelector("#snipe-media").value = saved.media;
   if (saved.format != null) document.querySelector("#snipe-format").value = saved.format;
   if (saved.graceHours != null && saved.graceHours !== "") document.querySelector("#snipe-grace").value = saved.graceHours;
+  if (saved.requestsToCheck != null && saved.requestsToCheck !== "") document.querySelector("#snipe-requests").value = saved.requestsToCheck;
   if (saved.maxApiCalls != null && saved.maxApiCalls !== "") document.querySelector("#snipe-calls").value = saved.maxApiCalls;
   if (saved.requireAfterRequest != null) document.querySelector("#snipe-after").checked = Boolean(saved.requireAfterRequest);
   if (saved.recheck != null) document.querySelector("#snipe-recheck").checked = Boolean(saved.recheck);
@@ -156,6 +159,7 @@ function render() {
   startButton.disabled = active;
   resumeButton.hidden = active || !canResume(scan);
   resumeButton.textContent = scan?.status === "interrupted" ? "Resume to continue" : "Resume";
+  topButton.disabled = active;
   stopButton.hidden = !active;
 
   const progress = document.querySelector("#snipe-progress");
@@ -168,15 +172,17 @@ function render() {
 
   progress.hidden = false;
   document.querySelector("#snipe-message").textContent = scan.error || scan.message || "";
-  document.querySelector("#snipe-count").textContent = scan.total ? `${scan.checked || 0} / ${scan.total}` : "";
-  document.querySelector("#snipe-progress-detail").textContent = progressDetail(scan);
+  document.querySelector("#snipe-count").textContent = scan.requestsToCheck ? `${scan.checked || 0} / ${scan.requestsToCheck}` : "";
+  document.querySelector("#snipe-progress-detail").textContent = scan.currentRequest?.title && active
+    ? `Checking: ${scan.currentRequest.title}`
+    : progressDetail(scan);
   const bar = document.querySelector("#snipe-bar");
   const ratio = scan.total ? Math.min(1, (scan.checked || 0) / scan.total) : (active ? 0.08 : 1);
   bar.style.width = `${Math.round(ratio * 100)}%`;
 
   const snipeable = Array.isArray(scan.snipeable) ? scan.snipeable : [];
   const wait = Array.isArray(scan.wait) ? scan.wait : [];
-  const showResults = snipeable.length || wait.length || scan.status === "done" || scan.status === "cancelled" || scan.status === "interrupted";
+  const showResults = snipeable.length || wait.length || active || scan.status === "done" || scan.status === "cancelled" || scan.status === "interrupted";
   results.hidden = !showResults;
   document.querySelector("#snipe-summary").textContent = [
     `${snipeable.length} snipeable`,
@@ -225,6 +231,7 @@ form.addEventListener("submit", async (event) => {
         media: document.querySelector("#snipe-media").value,
         format: document.querySelector("#snipe-format").value,
         graceHours: document.querySelector("#snipe-grace").value === "" ? 24 : Number(document.querySelector("#snipe-grace").value),
+        requestsToCheck: Number(document.querySelector("#snipe-requests").value) || 100,
         maxApiCalls: Number(document.querySelector("#snipe-calls").value) || 400,
         requireAfterRequest: document.querySelector("#snipe-after").checked,
         recheck: document.querySelector("#snipe-recheck").checked,
@@ -248,6 +255,16 @@ resumeButton.addEventListener("click", async () => {
     if (version !== viewVersion) return;
     render();
     poll(scan.id, version);
+  } catch (error) {
+    showError(error);
+  }
+});
+
+topButton.addEventListener("click", async () => {
+  errorText.hidden = true;
+  try {
+    await api("/api/snipe/reset", { method: "POST", body: "{}" });
+    window.showToast?.("Next search starts from the top.", null, 2500);
   } catch (error) {
     showError(error);
   }
