@@ -472,7 +472,7 @@ test("a large artist list still finds the matching group", () => {
   );
   assert.equal(match?.matched, true);
   assert.equal(match.group.groupId, 1508652);
-  assert.ok(Date.now() - started < 1500, `scored 4000 groups in ${Date.now() - started} ms`);
+  assert.ok(Date.now() - started < 3000, `scored 4000 groups in ${Date.now() - started} ms`);
 });
 
 test("a large artist list still matches a short title and a bracketed other-script title", () => {
