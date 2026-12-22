@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Request sniping · Gaplist</title>
+  <link rel="stylesheet" href="/styles.css?v=snipe-1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23141923' stroke='%23c94a4a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c94a4a'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" title="Back to Discover">
+      <span class="disc" aria-hidden="true"></span>
+      <span>
+        <h1>Gaplist</h1>
+        <span class="brand-subtitle">Request sniping</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Pages">
+      <a href="/">Discover</a>
+      <a href="/compare" data-compare-link hidden>Compare</a>
+      <a href="/uploads" data-uploads-link hidden>Uploads</a>
+      <a href="/transcode" data-transcode-link hidden>Transcode</a>
+      <a href="/fillable" data-fillable-link hidden>Fillable</a>
+      <a href="/snipe" class="active" aria-current="page" data-snipe-link hidden>Snipe</a>
+      <a href="/lists">Lists</a>
+      <a href="/history">History</a>
+      <a href="/settings">Settings</a>
+      <a href="/login" data-logout hidden>Log out</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="panel controls" id="snipe-controls" aria-labelledby="snipe-title">
+      <div class="controls-head">
+        <h2 id="snipe-title">Request sniping</h2>
+      </div>
+      <p class="compare-intro">Open Redacted requests that an existing torrent on the site already satisfies. Gaplist only reads Redacted. Open the request and paste the torrent permalink yourself.</p>
+      <p class="disclaimer" id="snipe-banner">Check Redacted's request rules before filling with someone else's upload.</p>
+      <form id="snipe-form" autocomplete="off">
+        <div class="grid search-grid">
+          <label class="field">
+            <span>Order</span>
+            <select name="order" id="snipe-order">
+              <option value="bounty" selected>Highest bounty first</option>
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="random">Random</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Minimum bounty (GiB)</span>
+            <input name="minBountyGib" id="snipe-bounty" type="number" min="0" step="0.01" value="0" />
+          </label>
+          <label class="field">
+            <span>Media</span>
+            <select name="media" id="snipe-media">
+              <option value="" selected>Any</option>
+              <option value="CD">CD</option>
+              <option value="WEB">WEB</option>
+              <option value="Vinyl">Vinyl</option>
+              <option value="SACD">SACD</option>
+              <option value="DVD">DVD</option>
+              <option value="Cassette">Cassette</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Format</span>
+            <select name="format" id="snipe-format">
+              <option value="" selected>Any</option>
+              <option value="FLAC">FLAC</option>
+              <option value="MP3">MP3</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Grace period (hours)</span>
+            <input name="graceHours" id="snipe-grace" type="number" min="0" step="1" value="24" />
+          </label>
+          <label class="field">
+            <span>Redacted calls this run</span>
+            <input name="maxApiCalls" id="snipe-calls" type="number" min="1" value="400" />
+          </label>
+        </div>
+        <div class="field inline-options">
+          <span>When the torrent counts</span>
+          <div class="choices">
+            <label><input type="checkbox" name="requireAfterRequest" id="snipe-after" checked /> Only torrents uploaded after the request was created</label>
+            <label><input type="checkbox" name="recheck" id="snipe-recheck" /> Recheck requests checked in the last 24 hours</label>
+          </div>
+        </div>
+        <div class="actions">
+          <div class="action-buttons">
+            <button id="snipe-start" class="primary" type="submit">Find snipeable requests</button>
+            <button id="snipe-resume" class="secondary" type="button" hidden>Resume</button>
+            <button id="snipe-stop" class="secondary" type="button" hidden>Stop</button>
+          </div>
+        </div>
+        <p class="disclaimer search-disclaimer">A run stops at the call cap so you can resume later. Request and group lookups are reused for 24 hours. Requests checked in the last 24 hours are skipped unless Recheck is on.</p>
+        <p class="error start-error" id="snipe-error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section class="panel progress-panel" id="snipe-progress" hidden aria-live="polite">
+      <div class="progress-head">
+        <strong id="snipe-message">Working…</strong>
+        <span id="snipe-count"></span>
+      </div>
+      <p class="note" id="snipe-progress-detail"></p>
+      <div class="bar"><div id="snipe-bar"></div></div>
+    </section>
+
+    <section class="panel results-panel" id="snipe-results" hidden aria-labelledby="snipe-results-title">
+      <div class="results-head">
+        <h2 id="snipe-results-title">Snipeable</h2>
+      </div>
+      <p class="disclaimer" id="snipe-results-banner">Check Redacted's request rules before filling with someone else's upload.</p>
+      <p class="note" id="snipe-summary"></p>
+      <div id="snipe-items" class="results list-view"></div>
+      <p id="snipe-empty" class="empty" hidden>No open request is already filled by a site torrent.</p>
+      <details id="snipe-wait" hidden>
+        <summary id="snipe-wait-summary">Wait</summary>
+        <div id="snipe-wait-items" class="results list-view"></div>
+      </details>
+    </section>
+  </main>
+
+  <script src="/dialog.js"></script>
+  <script src="/snipe.js?v=snipe-2"></script>
+</body>
+</html>
